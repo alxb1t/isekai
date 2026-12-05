@@ -10,7 +10,6 @@ dependencies = [
     "insightface==0.7.3",
     "onnxruntime==1.30.0",
     "comfyui-frontend-package==1.51.9",
-    "comfyui-workflow-templates==0.11.55",
     "comfyui-embedded-docs==0.5.10",
     "torchsde",
     "numpy>=1.25.0",
@@ -58,6 +57,34 @@ dependencies = [
     "albumentations",
     "scikit-learn",
     "matplotlib",
+]
+
+[dependency-groups]
+cuda-a = [
+    "nvidia-cublas-cu12",
+    "nvidia-nccl-cu12",
+]
+cuda-b = [
+    "nvidia-cudnn-cu12",
+    "nvidia-cusparselt-cu12",
+]
+cuda-c = [
+    "nvidia-cuda-cupti-cu12",
+    "nvidia-cuda-nvrtc-cu12",
+    "nvidia-cuda-runtime-cu12",
+    "nvidia-cufft-cu12",
+    "nvidia-cufile-cu12",
+    "nvidia-curand-cu12",
+    "nvidia-cusolver-cu12",
+    "nvidia-cusparse-cu12",
+    "nvidia-nvjitlink-cu12",
+    "nvidia-nvtx-cu12",
+    "triton",
+]
+torch = [
+    "torch",
+    "torchvision",
+    "torchaudio",
 ]
 
 [tool.uv]

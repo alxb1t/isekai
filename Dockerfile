@@ -37,6 +37,10 @@ WORKDIR /opt/ComfyUI
 # of ComfyUI's, the preprocessors' and InstantID's packages, and the cu128 torch
 # stack with the Blackwell (sm_120) kernels. `--locked` refuses a stale lock, so
 # nothing resolves at build time. `tools/derive_image_project.py` writes it.
+# Each dependency group, the CUDA libraries first, is a layer of its own, so a host
+# pulls them in parallel and a dropped pull costs one layer. `--inexact` keeps the
+# groups before it, the last line installs the rest, and `--no-cache` keeps uv's
+# cache out of every layer.
 # Before the node clones, so bumping a node's pin does not reinstall torch.
 COPY image/pyproject.toml /opt/isekai/image/pyproject.toml
 COPY image/uv.lock /opt/isekai/image/uv.lock
@@ -44,7 +48,11 @@ COPY image/.python-version /opt/isekai/image/.python-version
 ENV VIRTUAL_ENV=/opt/ComfyUI/.venv
 ENV UV_PROJECT_ENVIRONMENT=$VIRTUAL_ENV
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
-RUN uv sync --locked --project /opt/isekai/image
+RUN uv sync --locked --no-cache --inexact --only-group cuda-a --project /opt/isekai/image
+RUN uv sync --locked --no-cache --inexact --only-group cuda-b --project /opt/isekai/image
+RUN uv sync --locked --no-cache --inexact --only-group cuda-c --project /opt/isekai/image
+RUN uv sync --locked --no-cache --inexact --only-group torch --project /opt/isekai/image
+RUN uv sync --locked --no-cache --project /opt/isekai/image
 
 # InstantID custom nodes — pinned (pack is maintenance-only since Apr 2025)
 RUN git clone https://github.com/cubiq/ComfyUI_InstantID.git \
@@ -79,14 +87,13 @@ COPY config/models.json /opt/isekai/config/models.json
 COPY isekai/boundary/provision.py /opt/isekai/isekai/boundary/provision.py
 COPY isekai/boundary/pod_start.py /opt/isekai/isekai/boundary/pod_start.py
 
-# gpunit's boot script, at the tag `pyproject.toml` pins gpunit at: it arms the
-# pod's stop, serves sshd on a host key made at boot, prints its fingerprint, and
-# runs the start without the provider's key, stopping the pod when it ends.
-ADD --checksum=sha256:517ade6bf20d9869baeb1f1ff1ab45d9ab63c2fa477127ff11dac89611bec842 \
-    https://raw.githubusercontent.com/alxb1t/gpunit/v0.7.0/boot/boot.sh /opt/gpunit/boot.sh
-RUN chmod +x /opt/gpunit/boot.sh
+# gpunit's boot script, at a gpunit tag pinned on its own: it arms the pod's stop,
+# serves sshd on a host key made at boot, prints its fingerprint, and runs the
+# start without the provider's key, stopping the pod when it ends.
+ADD --checksum=sha256:393349c15207ac257ae708eb516d2b92949354a10811c9688fcefd33cf71fd33 \
+    https://raw.githubusercontent.com/alxb1t/gpunit/v0.12.0/boot/boot.py /opt/gpunit/boot.py
 
 EXPOSE 8188 22
 
-ENTRYPOINT ["/opt/gpunit/boot.sh", "--"]
+ENTRYPOINT ["python3", "/opt/gpunit/boot.py", "--"]
 CMD ["python", "/opt/isekai/isekai/boundary/pod_start.py"]

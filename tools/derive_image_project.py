@@ -42,13 +42,35 @@ PINS = (
     "onnxruntime==1.30.0",
 )
 TORCH_STACK = ("torch", "torchvision", "torchaudio")
+# The image installs each group in its own layer, in this order, then the rest:
+# a host pulls the layers in parallel. cudnn needs cublas, so cublas comes first.
+GROUPS = {
+    "cuda-a": ("nvidia-cublas-cu12", "nvidia-nccl-cu12"),
+    "cuda-b": ("nvidia-cudnn-cu12", "nvidia-cusparselt-cu12"),
+    "cuda-c": (
+        "nvidia-cuda-cupti-cu12",
+        "nvidia-cuda-nvrtc-cu12",
+        "nvidia-cuda-runtime-cu12",
+        "nvidia-cufft-cu12",
+        "nvidia-cufile-cu12",
+        "nvidia-curand-cu12",
+        "nvidia-cusolver-cu12",
+        "nvidia-cusparse-cu12",
+        "nvidia-nvjitlink-cu12",
+        "nvidia-nvtx-cu12",
+        "triton",
+    ),
+    "torch": TORCH_STACK,
+}
 TORCH_INDEX = "https://download.pytorch.org/whl/cu128"
 
 # Both ship the `onnxruntime` module. The -gpu build is for CUDA 13, which the image
 # lacks, so it runs on the CPU anyway; the CPU build says so. Not a relabel: without
 # the -gpu build, DWPose runs its box detector on OpenCV, not onnxruntime, which can
 # move `summon-anime-wai`'s pose.
-DROPPED = ("onnxruntime-gpu",)
+# ComfyUI serves no `/templates` route without `comfyui-workflow-templates` and
+# logs an error; isekai calls no template.
+DROPPED = ("onnxruntime-gpu", "comfyui-workflow-templates")
 
 # insightface 0.7.3 is an sdist; its `build-system.requires` names these unpinned.
 # Each carries its wheel hashes from `image/uv.lock`, so uv checks what it builds
@@ -165,6 +187,10 @@ def render(deps: list[str], uv: str) -> str:
     sources = "".join(
         f'{name} = {{ index = "pytorch-cu128" }}\n' for name in TORCH_STACK
     )
+    groups = "".join(
+        f"{name} = {array([json.dumps(p) for p in packages])}\n"
+        for name, packages in GROUPS.items()
+    )
     return (
         "# Derived by `tools/derive_image_project.py`; edit that, not this.\n"
         "[project]\n"
@@ -172,6 +198,9 @@ def render(deps: list[str], uv: str) -> str:
         'version = "0"\n'
         'requires-python = "==3.12.*"\n'
         f"dependencies = {array([json.dumps(dep) for dep in deps])}\n"
+        "\n"
+        "[dependency-groups]\n"
+        f"{groups}"
         "\n"
         "[tool.uv]\n"
         "package = false\n"

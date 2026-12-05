@@ -10,7 +10,7 @@ import io
 import json
 import re
 import tomllib
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 
@@ -33,7 +33,7 @@ from isekai.interface import render
 from isekai.interface.wiring import Wiring
 from tests.conftest import SESSION_CEILING_SECONDS, VOCABULARY
 from tests.stages import FIELD_MAP
-from tools.derive_image_project import CLONE, pinned_commits, uv_required
+from tools.derive_image_project import CLONE, GROUPS, pinned_commits, uv_required
 from tools.image_record import copied, copies, record
 
 REPO = Path(__file__).resolve().parent.parent
@@ -640,6 +640,119 @@ def test_the_check_catches_a_build_tool_by_version_alone() -> None:
     ]
 
 
+def layer_faults(
+    dockerfile: str, project: str, groups: Mapping[str, Sequence[str]]
+) -> list[str]:
+    """Return how the environment's layers depart from `groups`, in their order.
+
+    e.g. the groups `a`, `b` synced as `b`, then `a` ->
+    ["the build file's groups are not the deriver's, in order"]
+    """
+    lines = [ln for ln in joined_lines(dockerfile) if not ln.lstrip().startswith("#")]
+    syncs = [(i, ln) for i, ln in enumerate(lines) if "uv sync" in ln]
+    grouped = [(i, ln) for i, ln in syncs if "--only-group" in ln]
+    plain = [(i, ln) for i, ln in syncs if "--only-group" not in ln]
+    named = [re.findall(r"--only-group\s+(\S+)", ln) for _, ln in grouped]
+    declared = tomllib.loads(project).get("dependency-groups", {})
+    faults = []
+    if [name for names in named for name in names] != list(groups):
+        faults.append("the build file's groups are not the deriver's, in order")
+    if list(declared) != list(groups):
+        faults.append("the image project's groups are not the deriver's, in order")
+    if any(
+        len(names) != 1 or ln.count("uv sync") != 1
+        for names, (_, ln) in zip(named, grouped)
+    ):
+        faults.append("a group's line does not install exactly one group")
+    if any("--inexact" not in ln for _, ln in grouped):
+        faults.append("a group's line does not keep the groups before it")
+    if any("--no-cache" not in ln for _, ln in grouped):
+        faults.append("a group's line keeps uv's cache")
+    if len(plain) != 1:
+        faults.append("not one line installs the rest")
+    elif "--no-cache" not in plain[0][1]:
+        faults.append("the line that installs the rest keeps uv's cache")
+    elif grouped and plain[0][0] < grouped[-1][0]:
+        faults.append("the line that installs the rest comes before a group's")
+    return faults
+
+
+@pytest.mark.spec("pod-image:build:the-environment-is-layered")
+def test_the_environment_is_layered_in_the_derivers_groups(dockerfile: str) -> None:
+    assert layer_faults(dockerfile, IMAGE_PROJECT.read_text(), GROUPS) == []
+
+
+@pytest.mark.spec_exempt(
+    "structural: twin of test_the_environment_is_layered_in_the_derivers_groups"
+)
+def test_the_layered_check_catches_a_group_out_of_order() -> None:
+    groups = {"a": ["x"], "b": ["y"]}
+    project = '[dependency-groups]\na = ["x"]\nb = ["y"]\n'
+    sync = "RUN uv sync --locked --no-cache"
+    a, b = (f"{sync} --inexact --only-group {g} --project p\n" for g in "ab")
+    rest = f"{sync} --project p\n"
+    assert layer_faults(a + b + rest, project, groups) == []
+    assert layer_faults(b + a + rest, project, groups) == [
+        "the build file's groups are not the deriver's, in order"
+    ]
+    swapped = '[dependency-groups]\nb = ["y"]\na = ["x"]\n'
+    assert layer_faults(a + b + rest, swapped, groups) == [
+        "the image project's groups are not the deriver's, in order"
+    ]
+    assert layer_faults(a + b.replace(" --inexact", "") + rest, project, groups) == [
+        "a group's line does not keep the groups before it"
+    ]
+    assert layer_faults(a.replace(" --no-cache", "") + b + rest, project, groups) == [
+        "a group's line keeps uv's cache"
+    ]
+    assert layer_faults(a + b, project, groups) == ["not one line installs the rest"]
+    assert layer_faults(a + b + rest + rest, project, groups) == [
+        "not one line installs the rest"
+    ]
+    assert layer_faults(a + b + rest.replace(" --no-cache", ""), project, groups) == [
+        "the line that installs the rest keeps uv's cache"
+    ]
+    assert layer_faults(a + rest + b, project, groups) == [
+        "the line that installs the rest comes before a group's"
+    ]
+    one_line = f"{sync} --inexact --only-group a --only-group b --project p\n"
+    joined = f"{a.rstrip()} && {b}"
+    one_fault = ["a group's line does not install exactly one group"]
+    assert layer_faults(one_line + rest, project, groups) == one_fault
+    assert layer_faults(joined + rest, project, groups) == one_fault
+
+
+def groups_outside_torch(lock: str, groups: Mapping[str, Sequence[str]]) -> list[str]:
+    """Return the packages of `groups` that `torch` does not depend on in `lock`.
+
+    e.g. a group naming `nvidia-x` where torch's locked dependencies lack it ->
+    ["nvidia-x"]
+    """
+    packages = tomllib.loads(lock).get("package", [])
+    needed = {
+        dep["name"]
+        for package in packages
+        if package["name"] == "torch"
+        for dep in package.get("dependencies", [])
+    }
+    return [name for names in groups.values() for name in names if name not in needed]
+
+
+@pytest.mark.spec("pod-image:build:the-environment-is-layered")
+def test_every_group_package_is_one_torch_depends_on() -> None:
+    cuda = {name: pkgs for name, pkgs in GROUPS.items() if name != "torch"}
+    assert groups_outside_torch(IMAGE_LOCK.read_text(), cuda) == []
+
+
+@pytest.mark.spec_exempt(
+    "structural: twin of test_every_group_package_is_one_torch_depends_on"
+)
+def test_the_torch_check_catches_a_package_torch_dropped() -> None:
+    lock = '[[package]]\nname = "torch"\ndependencies = [{ name = "x" }]\n'
+    assert groups_outside_torch(lock, {"a": ["x"]}) == []
+    assert groups_outside_torch(lock, {"a": ["x", "y"]}) == ["y"]
+
+
 IMAGE_LOCK = REPO / "image" / "uv.lock"
 
 # Each source-only package in the image's lock, by name and version, to the tools its
@@ -766,18 +879,18 @@ def test_the_check_catches_a_host_key_kept_or_made_again() -> None:
         ]
 
 
-BOOT_SCRIPT = "/opt/gpunit/boot.sh"
+BOOT_SCRIPT = "/opt/gpunit/boot.py"
 BOOT_SOURCE = (
-    r"https://raw\.githubusercontent\.com/alxb1t/gpunit/v\d+\.\d+\.\d+/boot/boot\.sh"
+    r"https://raw\.githubusercontent\.com/alxb1t/gpunit/v\d+\.\d+\.\d+/boot/boot\.py"
 )
-# The oldest gpunit tag whose boot script gpunit reads; it refuses an older one.
-BOOT_FLOOR = (0, 6, 0)
+# The first gpunit tag that ships a `boot.py`.
+BOOT_FLOOR = (0, 8, 0)
 
 
 def boots_the_boot_script(dockerfile: str) -> bool:
-    """Return whether the image's one entrypoint is gpunit's boot script, then `--`."""
+    """Return whether the one entrypoint is python3 on the boot script, then `--`."""
     entry = [ln for ln in dockerfile.splitlines() if ln.startswith("ENTRYPOINT")]
-    return entry == [f'ENTRYPOINT ["{BOOT_SCRIPT}", "--"]']
+    return entry == [f'ENTRYPOINT ["python3", "{BOOT_SCRIPT}", "--"]']
 
 
 def boot_script_faults(dockerfile: str) -> list[str]:
@@ -797,10 +910,10 @@ def boot_script_faults(dockerfile: str) -> list[str]:
         faults.append("the boot script is not added from a gpunit tag with a checksum")
     elif any(tuple(map(int, t)) < BOOT_FLOOR for s in sources for t in tag.findall(s)):
         faults.append(
-            "the boot script's gpunit tag is older than v0.6.0, which gpunit refuses"
+            "the boot script's gpunit tag is older than v0.8.0, which ships no boot.py"
         )
     if not boots_the_boot_script(dockerfile):
-        faults.append("the entrypoint is not the boot script followed by --")
+        faults.append("the entrypoint is not python3 running the boot script, then --")
     return faults
 
 
@@ -813,11 +926,11 @@ def test_each_boot_runs_gpunits_boot_script_at_its_pin(dockerfile: str) -> None:
     "structural: twin of test_each_boot_runs_gpunits_boot_script_at_its_pin"
 )
 def test_the_check_catches_a_boot_script_at_another_tag_or_unchecked() -> None:
-    source = "https://raw.githubusercontent.com/alxb1t/gpunit/v9.0.0/boot/boot.sh"
+    source = "https://raw.githubusercontent.com/alxb1t/gpunit/v9.0.0/boot/boot.py"
     pinned = (
         f"ADD --checksum=sha256:{'0' * 64} \\\n    "
         f"{source} {BOOT_SCRIPT}\n"
-        f'ENTRYPOINT ["{BOOT_SCRIPT}", "--"]\n'
+        f'ENTRYPOINT ["python3", "{BOOT_SCRIPT}", "--"]\n'
     )
     assert boot_script_faults(pinned) == []
     elsewhere = pinned.replace("/v9.0.0/", "/main/")
@@ -826,12 +939,15 @@ def test_the_check_catches_a_boot_script_at_another_tag_or_unchecked() -> None:
         assert boot_script_faults(broken) == [
             "the boot script is not added from a gpunit tag with a checksum"
         ]
-    assert boot_script_faults(pinned.replace("/v9.0.0/", "/v0.5.0/")) == [
-        "the boot script's gpunit tag is older than v0.6.0, which gpunit refuses"
+    assert boot_script_faults(pinned.replace('"python3", ', "")) == [
+        "the entrypoint is not python3 running the boot script, then --"
+    ]
+    assert boot_script_faults(pinned.replace("/v9.0.0/", "/v0.7.0/")) == [
+        "the boot script's gpunit tag is older than v0.8.0, which ships no boot.py"
     ]
     assert boot_script_faults('CMD ["python", "serve.py"]\n') == [
         "the boot script is not added from a gpunit tag with a checksum",
-        "the entrypoint is not the boot script followed by --",
+        "the entrypoint is not python3 running the boot script, then --",
     ]
 
 

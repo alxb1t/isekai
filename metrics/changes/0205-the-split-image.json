@@ -1,0 +1,58 @@
+{
+  "change": "0205-the-split-image",
+  "version": "v0.88.15",
+  "base": "103b23df",
+  "analyzed": "920b698a",
+  "measured_on": "local",
+  "collected_at": "2026-12-05T23:45:46+02:00",
+  "mf_version": "v0.138.1",
+  "executor": "unidentified",
+  "model": "unidentified",
+  "values": {
+    "tests-unit": {
+      "value": 2610
+    },
+    "tests-browser": {
+      "value": 22
+    },
+    "gate-seconds": {
+      "value": 71
+    },
+    "open-backlog-cards": {
+      "value": 3
+    },
+    "commits-without-trailer": {
+      "value": 0
+    },
+    "minions-files-tracked": {
+      "value": 0
+    },
+    "amends": {
+      "value": 0
+    },
+    "broken-references": {
+      "value": 0
+    },
+    "diff-lines": {
+      "value": 800
+    },
+    "diff-files": {
+      "value": 17
+    },
+    "phases": {
+      "value": 2
+    },
+    "shared-reading-set": {
+      "value": 18514
+    },
+    "pinned-flows": {
+      "value": 6
+    },
+    "living-scenarios": {
+      "value": 1107
+    },
+    "decisions": {
+      "value": 78
+    }
+  }
+}

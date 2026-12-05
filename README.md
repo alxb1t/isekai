@@ -488,18 +488,18 @@ isekai/
 
 They run in **different places at different times**. `isekai render` downloads and runs nothing itself: it
 opens a gpunit session, which makes **API calls** and checks the pod's SSH host key; **RunPod's GPU host**
-pulls the image and runs it, and inside the container gpunit's `boot.sh` runs the image's
+pulls the image and runs it, and inside the container gpunit's `boot.py` runs the image's
 **`isekai/boundary/pod_start.py`**.
 
 | Script | Runs **where** | Runs **when** | Does what |
 |---|---|---|---|
 | `python -m isekai render` | **on your machine** | when you want renders | assembles every prompt, opens a gpunit session on `gpunit.toml`, waits for ComfyUI through the tunnel, renders each flow, closes the session on every exit |
-| `boot.sh` (gpunit's) | **inside the container, on the pod** | every container boot (the image's entrypoint) | arm the stop at the session's limit → authorize the session's key → start `sshd` on a host key made at boot → print its fingerprint → run `pod_start.py` without the API key; every way out stops the pod |
-| `pod_start.py` | **inside the container, on the pod** | after `boot.sh`'s steps | prove the volume → provision the models onto it with `provision.py fetch` → put ComfyUI's files in memory → `exec` ComfyUI |
+| `boot.py` (gpunit's) | **inside the container, on the pod** | every container boot (the image's entrypoint) | arm the stop at the session's limit → authorize the session's key → start `sshd` on a host key made at boot → print its fingerprint → run `pod_start.py` without the API key; every way out stops the pod |
+| `pod_start.py` | **inside the container, on the pod** | after `boot.py`'s steps | prove the volume → provision the models onto it with `provision.py fetch` → put ComfyUI's files in memory → `exec` ComfyUI |
 
 ```
 BUILD TIME (once, or when the image changes)
-  Dockerfile + pod_start.py + gpunit's boot.sh  ──▶  CI builds on request  ──▶  GHCR
+  Dockerfile + pod_start.py + gpunit's boot.py  ──▶  CI builds on request  ──▶  GHCR
 
 RENDER TIME (every session — this is isekai render)
 
@@ -511,7 +511,7 @@ RENDER TIME (every session — this is isekai render)
     │    create the pod in the volume's data centre ──▶ control plane
     │                                  │ 2  place the pod on a GPU host
     │                                  │ 3  pull image ───────────────▶ ghcr image
-    │                                  │ 4  ENTRYPOINT boot.sh -- pod_start.py:
+    │                                  │ 4  ENTRYPOINT python3 boot.py -- pod_start.py:
     │                                  │      • arm the stop (the session's limit, at most gpunit.toml's ceiling)
     │                                  │      • own host key, start sshd (:22), print it
     │                                  │      • /opt/ComfyUI/models → <volume>/isekai
