@@ -49,7 +49,8 @@ SHA-256 of the build file and of every file it copies, and SHALL agree with the 
 A build on request means every image that exists was asked for, and its digest is known
 ([D28](../../../docs/decisions.md#d28--the-image-carries-code-the-volume-carries-weights)). The lock makes two
 builds of one commit install the same packages; a build tool fetched by version alone runs code the lock never
-checked. A record of the copied files is what says an image is no longer built from this tree.
+checked. A record of the copied files is what says an image is no longer built from this tree. The environment is
+installed in layers, the CUDA libraries first, so a host pulls several at once and a dropped pull costs one layer.
 
 #### Scenario: a merge builds nothing
 - **Key:** `pod-image:build:only-a-request-builds`
@@ -71,6 +72,14 @@ checked. A record of the copied files is what says an image is no longer built f
 - **WHEN** the image's build file is read
 - **THEN** its Python environment is installed from the committed lock, refusing a lock that is out of date
 - **AND** no requirements file is resolved at build time
+
+#### Scenario: the environment is installed in layers
+- **Key:** `pod-image:build:the-environment-is-layered`
+- **Layers:** unit
+- **WHEN** the image's build file and the image project are read beside the deriver's groups
+- **THEN** the project declares those groups, in their order
+- **AND** the build file installs each group on its own line, in that order, keeping the groups installed before it
+- **AND** the line that installs the rest comes after the last group's
 
 #### Scenario: the build tools are checked by hash
 - **Key:** `pod-image:build:the-build-tools-are-hashed`
@@ -173,7 +182,8 @@ check it. The boot script's tag is pinned on its own, so the laptop's gpunit mov
 - **Key:** `pod-image:host-key:each-boot-makes-and-prints-one`
 - **Layers:** unit
 - **WHEN** the image's build file is read
-- **THEN** its entrypoint is gpunit's boot script followed by `--`, added from a pinned gpunit tag, with a checksum
+- **THEN** its entrypoint is `python3` running gpunit's boot script, followed by `--`, the script added from a pinned
+  gpunit tag, with a checksum
 
 ### Requirement: Everything ComfyUI writes lives in the pod's memory
 

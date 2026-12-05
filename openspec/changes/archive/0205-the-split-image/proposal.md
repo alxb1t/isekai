@@ -1,5 +1,6 @@
 ---
 bump: patch
+version: v0.88.15
 ---
 
 # The split image
