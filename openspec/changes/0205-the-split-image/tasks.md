@@ -4,25 +4,25 @@ The deriver's groups and the slimmed lock first, then the image's layers, the bo
 
 ## Progress
 
-- [ ] 1 — The groups · moderate
+- [x] 1 — The groups · moderate
 - [ ] 2 — The image · moderate
 
 ## 1 — The groups
 
-- [ ] 1.1 **HALT CHECK** — the `Dockerfile` installs the environment on one `uv sync` line.
+- [x] 1.1 **HALT CHECK** — the `Dockerfile` installs the environment on one `uv sync` line.
   Verify: `grep -c 'uv sync' Dockerfile` prints `1` and exits `0`.
-- [ ] 1.2 In `tools/derive_image_project.py` add `"comfyui-workflow-templates"` to `DROPPED`, with a comment saying
+- [x] 1.2 In `tools/derive_image_project.py` add `"comfyui-workflow-templates"` to `DROPPED`, with a comment saying
   ComfyUI serves no `/templates` without it and isekai calls none, per [D2](design.md#d2).
   Verify: `grep -c '"comfyui-workflow-templates"' tools/derive_image_project.py` prints `1`.
-- [ ] 1.3 In `tools/derive_image_project.py` add `GROUPS = {…}`, unannotated, under `TORCH_STACK`, and have `render()`
+- [x] 1.3 In `tools/derive_image_project.py` add `GROUPS = {…}`, unannotated, under `TORCH_STACK`, and have `render()`
   write it as `[dependency-groups]` after `[project]`, per [D3](design.md#d3).
   Verify: `grep -c '^GROUPS = ' tools/derive_image_project.py` prints `1`.
-- [ ] 1.4 Run the deriver, `uv run python -m tools.derive_image_project`, which rewrites `image/pyproject.toml` and
+- [x] 1.4 Run the deriver, `uv run python -m tools.derive_image_project`, which rewrites `image/pyproject.toml` and
   re-locks `image/uv.lock`.
   Verify: `grep -c '^\[dependency-groups\]' image/pyproject.toml` prints `1`.
-- [ ] 1.5 Confirm the templates left the lock, per [D2](design.md#d2).
+- [x] 1.5 Confirm the templates left the lock, per [D2](design.md#d2).
   Verify: `git grep -c comfyui-workflow-templates -- image/uv.lock` prints nothing.
-- [ ] 1.6 Run `uv run python -m tools.image_record` and copy its values for `image/pyproject.toml` and `image/uv.lock`
+- [x] 1.6 Run `uv run python -m tools.image_record` and copy its values for `image/pyproject.toml` and `image/uv.lock`
   into `files` of `config/image.json`.
   Verify: `uv run pytest tests/test_infra.py -k record` exits `0`.
 

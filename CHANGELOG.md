@@ -10,6 +10,8 @@ its new digest.
 
 ## [Unreleased]
 
+- The image project drops ComfyUI's workflow templates, which a headless pod never serves, and declares the dependency groups `cuda-a`, `cuda-b`, `cuda-c` and `torch`, derived from the deriver's `GROUPS`; `image/uv.lock` and `config/image.json`'s `files` follow (0205 D2, D3).
+
 ## [0.88.14] - 2026-11-22
 
 Gate: local 1m11s · CI not read under mf-ship · 0.88.13: local 1m13s · CI not read under mf-ship
