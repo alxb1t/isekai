@@ -659,6 +659,11 @@ def layer_faults(
         faults.append("the build file's groups are not the deriver's, in order")
     if list(declared) != list(groups):
         faults.append("the image project's groups are not the deriver's, in order")
+    if any(
+        len(names) != 1 or ln.count("uv sync") != 1
+        for names, (_, ln) in zip(named, grouped)
+    ):
+        faults.append("a group's line does not install exactly one group")
     if any("--inexact" not in ln for _, ln in grouped):
         faults.append("a group's line does not keep the groups before it")
     if any("--no-cache" not in ln for _, ln in grouped):
@@ -710,6 +715,42 @@ def test_the_layered_check_catches_a_group_out_of_order() -> None:
     assert layer_faults(a + rest + b, project, groups) == [
         "the line that installs the rest comes before a group's"
     ]
+    one_line = f"{sync} --inexact --only-group a --only-group b --project p\n"
+    joined = f"{a.rstrip()} && {b}"
+    one_fault = ["a group's line does not install exactly one group"]
+    assert layer_faults(one_line + rest, project, groups) == one_fault
+    assert layer_faults(joined + rest, project, groups) == one_fault
+
+
+def groups_outside_torch(lock: str, groups: Mapping[str, Sequence[str]]) -> list[str]:
+    """Return the packages of `groups` that `torch` does not depend on in `lock`.
+
+    e.g. a group naming `nvidia-x` where torch's locked dependencies lack it ->
+    ["nvidia-x"]
+    """
+    packages = tomllib.loads(lock).get("package", [])
+    needed = {
+        dep["name"]
+        for package in packages
+        if package["name"] == "torch"
+        for dep in package.get("dependencies", [])
+    }
+    return [name for names in groups.values() for name in names if name not in needed]
+
+
+@pytest.mark.spec("pod-image:build:the-environment-is-layered")
+def test_every_group_package_is_one_torch_depends_on() -> None:
+    cuda = {name: pkgs for name, pkgs in GROUPS.items() if name != "torch"}
+    assert groups_outside_torch(IMAGE_LOCK.read_text(), cuda) == []
+
+
+@pytest.mark.spec_exempt(
+    "structural: twin of test_every_group_package_is_one_torch_depends_on"
+)
+def test_the_torch_check_catches_a_package_torch_dropped() -> None:
+    lock = '[[package]]\nname = "torch"\ndependencies = [{ name = "x" }]\n'
+    assert groups_outside_torch(lock, {"a": ["x"]}) == []
+    assert groups_outside_torch(lock, {"a": ["x", "y"]}) == ["y"]
 
 
 IMAGE_LOCK = REPO / "image" / "uv.lock"
