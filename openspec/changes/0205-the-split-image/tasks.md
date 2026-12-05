@@ -5,7 +5,7 @@ The deriver's groups and the slimmed lock first, then the image's layers, the bo
 ## Progress
 
 - [x] 1 — The groups · moderate
-- [ ] 2 — The image · moderate
+- [x] 2 — The image · moderate
 
 ## 1 — The groups
 
@@ -28,24 +28,24 @@ The deriver's groups and the slimmed lock first, then the image's layers, the bo
 
 ## 2 — The image
 
-- [ ] 2.1 In `Dockerfile` write the lines of [D4](design.md#d4) where the `uv sync` line stands, and rewrite the
+- [x] 2.1 In `Dockerfile` write the lines of [D4](design.md#d4) where the `uv sync` line stands, and rewrite the
   comment above them as [D4](design.md#d4) says: why the layers exist, no tag, no `uv sync`, no `--only-group`.
   Verify: `grep -c 'uv sync --locked --no-cache --inexact --only-group' Dockerfile` prints `4`.
-- [ ] 2.2 In `Dockerfile` write the `ADD` and the entrypoint of [D5](design.md#d5) where `boot.sh`'s stand, with
+- [x] 2.2 In `Dockerfile` write the `ADD` and the entrypoint of [D5](design.md#d5) where `boot.sh`'s stand, with
   no `chmod` line, and correct the comment above the `ADD`.
   Verify: `git grep -c boot.sh -- Dockerfile` prints nothing.
-- [ ] 2.3 In `tests/test_infra.py` set the boot constants, `boots_the_boot_script`, `boot_script_faults`' texts and
+- [x] 2.3 In `tests/test_infra.py` set the boot constants, `boots_the_boot_script`, `boot_script_faults`' texts and
   the fixtures of its twin to [D5](design.md#d5).
   Verify: `uv run pytest tests/test_infra.py -k boot` exits `0`.
-- [ ] 2.4 In `tests/test_infra.py` import `GROUPS` beside `CLONE`, and add `layer_faults`,
+- [x] 2.4 In `tests/test_infra.py` import `GROUPS` beside `CLONE`, and add `layer_faults`,
   `test_the_environment_is_layered_in_the_derivers_groups` and its twin, per [D6](design.md#d6).
   Verify: `uv run pytest tests/test_infra.py -k layered` exits `0`.
-- [ ] 2.5 In `README.md` name `boot.py` where it names `boot.sh`, and write the entrypoint step as
+- [x] 2.5 In `README.md` name `boot.py` where it names `boot.sh`, and write the entrypoint step as
   `ENTRYPOINT python3 boot.py -- pod_start.py`.
   Verify: `git grep -c boot.sh -- README.md` prints nothing.
-- [ ] 2.6 In `docs/pins.md` rewrite the gpunit bullet from "gpunit reads a `boot.sh`" on as "the image adds gpunit's
+- [x] 2.6 In `docs/pins.md` rewrite the gpunit bullet from "gpunit reads a `boot.sh`" on as "the image adds gpunit's
   `boot.py`, which gpunit ships from `v0.8.0` on", and name `GROUPS` as the layers in the Python-environment bullet.
   Verify: `git grep -c boot.sh -- docs/pins.md` prints nothing, and `grep -c GROUPS docs/pins.md` prints `1`.
-- [ ] 2.7 Run `uv run python -m tools.image_record` and copy its value for `Dockerfile` into `files` of
+- [x] 2.7 Run `uv run python -m tools.image_record` and copy its value for `Dockerfile` into `files` of
   `config/image.json`.
   Verify: `uv run pytest tests/test_infra.py -k "record or locked or digest"` exits `0`.

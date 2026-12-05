@@ -69,13 +69,14 @@ diff is what to review.
   `image`; `tests/test_infra.py` holds the two equal. A new digest is proved on a pod, in a metered phase,
   before it merges ([D28](decisions.md#d28--the-image-carries-code-the-volume-carries-weights)).
 - **gpunit.** Move its tag in `pyproject.toml` and run `uv lock`. The boot script keeps its own tag in the
-  `Dockerfile`, pinned on its own, and moves only with an image rebuild: gpunit reads a `boot.sh` from `v0.6.0`
-  on, and refuses an older one, whose host-key line carries no session nonce.
+  `Dockerfile`, pinned on its own, and moves only with an image rebuild: the image adds gpunit's `boot.py`, which
+  gpunit ships from `v0.8.0` on.
 - **The base or uv.** Resolve the new reference with `docker buildx imagetools inspect <ref>`, write it with its
   digest into the `Dockerfile`, then rebuild the image.
 - **The image's Python environment.** `make derive` runs `tools/derive_image_project.py`, which re-reads the
-  upstream requirement lists at the commits the `Dockerfile` pins and re-locks `image/`. Review the diff of
-  `image/uv.lock`, then rebuild the image.
+  upstream requirement lists at the commits the `Dockerfile` pins and re-locks `image/`. Its `GROUPS` are the
+  environment's layers: the `Dockerfile` installs each on its own line, in their order, then the rest. Review the
+  diff of `image/uv.lock`, then rebuild the image.
 - **ComfyUI or a custom node.** Move its commit in the `Dockerfile`, then `make derive` and rebuild. A new core
   changes output, so the change carries a render comparison.
 - **isekai's dependencies.** `uv lock --upgrade-package <name>`, and review the diff of `uv.lock`.

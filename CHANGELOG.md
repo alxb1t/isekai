@@ -11,6 +11,8 @@ its new digest.
 ## [Unreleased]
 
 - The image project drops ComfyUI's workflow templates, which a headless pod never serves, and declares the dependency groups `cuda-a`, `cuda-b`, `cuda-c` and `torch`, derived from the deriver's `GROUPS`; `image/uv.lock` and `config/image.json`'s `files` follow (0205 D2, D3).
+- The image installs each dependency group in a layer of its own, then the rest, with no uv cache in any layer, so a cold host pulls the environment in parallel and a dropped pull costs one layer; the gate holds the layers to the deriver's groups (0205 D1, D4, D6).
+- The image boots gpunit's `boot.py` under `python3`, at a gpunit tag pinned on its own, in place of a `boot.sh` gpunit no longer ships (0205 D5).
 
 ## [0.88.14] - 2026-11-22
 
