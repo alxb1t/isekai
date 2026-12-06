@@ -1,7 +1,7 @@
 # The render session's GPU, read by gpunit when `isekai render` opens a session.
 # `image` is `config/image.json`'s reference and digest; a test holds them equal.
 project = "isekai"
-image = "ghcr.io/alxb1t/isekai@sha256:79306642db03daa1e9fd07f103e8bbd779648a2eaa620c0674495d16326c6c2f"
+image = "ghcr.io/alxb1t/isekai@sha256:db86406e54f1e29ae9c1d4fcbde1a89660fb03fb93e2432251597e1108368724"
 gpus = [
     "NVIDIA RTX PRO 4500 Blackwell",
     "NVIDIA L4",

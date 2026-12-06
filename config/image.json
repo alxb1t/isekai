@@ -1,7 +1,7 @@
 {
   "image": "ghcr.io/alxb1t/isekai",
-  "tag": "v0.79-rc1",
-  "digest": "sha256:79306642db03daa1e9fd07f103e8bbd779648a2eaa620c0674495d16326c6c2f",
+  "tag": "v0.88-rc1",
+  "digest": "sha256:db86406e54f1e29ae9c1d4fcbde1a89660fb03fb93e2432251597e1108368724",
   "files": {
     "Dockerfile": "e95431a4cc80039263652ea47bf2d7cb67510e79748c9ca2c761367179e9be5d",
     "image/pyproject.toml": "57a26dc5187d3d52472e70f9ac1defd0beefcbedf292089c2755298b6a14b693",
