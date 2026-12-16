@@ -22,6 +22,7 @@ from tools import (
     derive_manifest,
     derive_placement,
     derive_reader,
+    derive_video_models,
     derive_vocabulary,
 )
 from tools import manifest as shared
@@ -33,6 +34,7 @@ DERIVERS = (
     derive_vocabulary,
     derive_reader,
     derive_placement,
+    derive_video_models,
 )
 
 SHARED_NAMES = ("Manifest", "ManifestEntry", "Source", "Spec")

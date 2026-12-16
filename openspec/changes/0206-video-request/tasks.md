@@ -4,7 +4,7 @@ The request half of the video backend: each phase is free, and none rents a GPU.
 
 ## Progress
 
-- [ ] 1 — the recipe, its digest pinned, and its model list, derived and bound to the graph · moderate
+- [x] 1 — the recipe, its digest pinned, and its model list, derived and bound to the graph · moderate
 - [ ] 2 — a video's file names, its record and the run view that knows them · moderate
 - [ ] 3 — `isekai video`: the request, its refusals and `--again`, free and local · hard
 - [ ] 4 — the delete: a video alone, and every video of a render or an edit that goes · hard
@@ -29,7 +29,7 @@ The request half of the video backend: each phase is free, and none rents a GPU.
 - [x] 1.6 Add `test_video_manifest_*` to `tests/test_video.py`, keyed `video:models:*`: the graph's files against both
   manifests (`graph_model_files`, `undeclared_files`), and `derive()` with `published_digest` replaced.
   Verify: `uv run pytest tests/test_video.py -k video_manifest` passes.
-- [ ] 1.7 Add to the `drift` recipe of `Makefile`, after `tools.derive_placement`, the line below, tab-indented as its
+- [x] 1.7 Add to the `drift` recipe of `Makefile`, after `tools.derive_placement`, the line below, tab-indented as its
   neighbours; `gate` is unchanged.
   ```diff
   + uv run python -m tools.derive_video_models

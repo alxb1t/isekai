@@ -10,6 +10,8 @@ its new digest.
 
 ## [Unreleased]
 
+- A video recipe, `videos/loop-wan`, pinned at `ced7a9f32ec24c857a565ad9d19358838feb949d3a205f852950de864c875b5d`, so what shapes a paid clip reads back; its models are declared in `config/video_models.json`, derived by `make drift`, at no image rebuild (0206 D2, D19).
+
 ## [0.88.15] - 2026-12-05
 
 Gate: local 1m11s · CI 2m0s (ci at 103b23d) · 0.88.14: local 1m11s · CI not read under mf-ship
