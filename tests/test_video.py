@@ -1,6 +1,7 @@
-"""A video: its recipe and the models the recipe's graph names."""
+"""A video: its recipe, the models the recipe's graph names, and its files."""
 
 import json
+import os
 import shutil
 from collections.abc import Callable
 from pathlib import Path
@@ -18,7 +19,26 @@ from isekai.boundary.provision import (
     undeclared_files,
 )
 from isekai.foundation import video as registry
+from isekai.foundation.artifacts import VIDEO_FILE, VideoRecord, read
 from isekai.foundation.refusal import Refusal
+from isekai.foundation.run import (
+    FRAME_NAME,
+    VIDEO_CLIP,
+    VIDEO_RAW,
+    VIDEO_RECORD,
+    VIDEO_SUFFIXES,
+    Run,
+    VideoRef,
+    is_sidecar,
+    is_video_file,
+    next_video,
+    rendered_seeds,
+    video_at,
+    video_file,
+    video_numbers,
+    video_stem,
+)
+from isekai.pipeline.video import publish
 from tools import derive_video_models
 from tools import manifest as shared
 
@@ -217,3 +237,167 @@ def test_video_manifest_a_rerun_writes_the_committed_bytes(
     derive_video_models.main()
 
     assert written.read_bytes() == committed.read_bytes()
+
+
+# --- the files -----------------------------------------------------------------
+
+FLOW = "summon-anime-wai"
+
+
+def _group(tmp_path: Path) -> Path:
+    """Return an empty outputs group of a run that holds its frame."""
+    run = tmp_path / "0123_ada"
+    group = run / FLOW / "outputs" / "001"
+    group.mkdir(parents=True)
+    (run / FRAME_NAME).write_text("{}")
+    return group
+
+
+def _held(group: Path, *names: str) -> None:
+    for name in names:
+        (group / name).write_bytes(b"x")
+
+
+@pytest.mark.spec_exempt(
+    "structural: a video's file names, in the order a delete takes"
+)
+def test_video_files_are_named_for_the_seed_and_the_number(tmp_path: Path) -> None:
+    assert video_stem(42, 2) == "42.video-2"
+    assert [video_file(tmp_path, 42, 1, suffix) for suffix in VIDEO_SUFFIXES] == [
+        tmp_path / "42.video-1.mp4",
+        tmp_path / "42.video-1.raw.mp4",
+        tmp_path / "42.video-1.json",
+    ]
+    assert VIDEO_SUFFIXES == (VIDEO_CLIP, VIDEO_RAW, VIDEO_RECORD)
+
+
+@pytest.mark.spec_exempt("structural: the names a video's file takes, and no other")
+@pytest.mark.parametrize(
+    ("name", "is_video"),
+    [
+        ("42.video-1.mp4", True),
+        ("42.video-1.raw.mp4", True),
+        ("42.video-12.json", True),
+        ("42.video-1", False),
+        ("42.video-1.png", False),
+        ("42.video-0.mp4", False),
+        ("042.video-1.mp4", False),
+        ("x.video-1.json", False),
+        ("42.edit-1.json", False),
+    ],
+)
+def test_video_files_are_told_by_their_name(name: str, is_video: bool) -> None:
+    assert is_video_file(name) is is_video
+
+
+@pytest.mark.spec("video:files:a-video-is-no-render")
+def test_video_files_count_as_no_render(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    _held(group, "42.png")
+    for seed in (42, 7):
+        _held(group, *(f"{seed}.video-1{suffix}" for suffix in VIDEO_SUFFIXES))
+
+    assert rendered_seeds(group, ".png") == [42]
+    assert rendered_seeds(group, ".mp4") == []
+    assert not any(is_sidecar(path) for path in group.iterdir())
+
+
+@pytest.mark.spec_exempt("structural: a clip's path names its run and its video")
+@pytest.mark.parametrize("on_disk", [VIDEO_CLIP, VIDEO_RECORD])
+def test_video_files_a_clips_path_names_its_video(on_disk: str, tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    _held(group, f"42.video-2{on_disk}")
+    run = group.parent.parent.parent
+
+    assert video_at(group / "42.video-2.mp4") == VideoRef(
+        Run(run.name, run), FLOW, 1, 42, 2
+    )
+
+
+@pytest.mark.spec_exempt("structural: any other path is refused as no video's")
+@pytest.mark.parametrize(
+    ("held", "given"),
+    [
+        (("42.video-1.json",), "42.video-1.json"),
+        (("42.video-1.raw.mp4",), "42.video-1.raw.mp4"),
+        (("042.video-1.mp4",), "042.video-1.mp4"),
+        (("42.video-1.raw.mp4",), "42.video-1.mp4"),
+    ],
+)
+def test_video_files_a_path_of_no_video_is_refused(
+    held: tuple[str, ...], given: str, tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+    _held(group, *held)
+
+    with pytest.raises(Refusal, match=r"<seed>\.video-<k>\.mp4"):
+        video_at(group / given)
+
+
+@pytest.mark.spec_exempt("structural: a video is read from a run's group alone")
+def test_video_files_a_clip_outside_a_runs_group_is_refused(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    _held(group, "42.video-1.mp4")
+    (group.parent.parent.parent / FRAME_NAME).unlink()
+
+    with pytest.raises(Refusal, match="is not a video's path"):
+        video_at(group / "42.video-1.mp4")
+
+
+# --- the numbers ----------------------------------------------------------------
+
+
+def _record() -> VideoRecord:
+    """Return a queued video's record, as a request writes it."""
+    return {
+        "schema": VIDEO_FILE.schema,
+        "recipe": RECIPE,
+        "recipe_digest": "a" * 64,
+        "source": "42.png",
+        "source_sha256": "b" * 64,
+        "size": [416, 608],
+        "prompt": "she turns her head",
+        "motion": None,
+        "edited": False,
+        "seed": 5,
+        "outcome": "queued",
+        "at": "2026-12-16T09:12:00Z",
+    }
+
+
+@pytest.mark.spec("video:files:a-number-is-never-taken-twice")
+@pytest.mark.parametrize("suffix", VIDEO_SUFFIXES)
+def test_video_number_follows_any_one_file_of_the_seeds_videos(
+    suffix: str, tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+    _held(group, f"42.video-1{suffix}", f"42.video-3{suffix}")
+    _held(group, f"7.video-9{suffix}", "42.edit-5.json", "42.video-5")
+
+    assert video_numbers(group, 42) == [1, 3]
+    assert next_video(group, 42) == 4
+    assert next_video(tmp_path / "absent", 42) == 1
+
+
+@pytest.mark.spec("video:files:a-number-is-never-taken-twice")
+def test_video_number_a_rivals_record_is_not_overwritten(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    group = _group(tmp_path)
+    rival = group / "42.video-1.json"
+    link = os.link
+
+    def raced(source: str, destination: Path) -> None:
+        # Another request takes the number after this one has chosen it.
+        if not rival.exists():
+            rival.write_bytes(b"rival")
+        link(source, destination)
+
+    monkeypatch.setattr(os, "link", raced)
+
+    number, path = publish(group, 42, _record())
+
+    assert (number, path) == (2, group / "42.video-2.json")
+    assert rival.read_bytes() == b"rival"
+    assert read(path, VIDEO_FILE) == _record()
+    assert sorted(held.name for held in group.iterdir()) == [rival.name, path.name]

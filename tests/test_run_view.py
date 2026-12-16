@@ -502,6 +502,23 @@ def test_show_still_names_a_file_that_is_no_edits(run: Run, name: str) -> None:
     assert unread(run) == [f"{FLOW}/outputs/001/{name}"]
 
 
+@pytest.mark.spec("video:files:show-reads-a-videos-files")
+def test_show_reads_a_videos_files(run: Run) -> None:
+    group = _rendered(run).directory(FLOW, OUTPUTS, "001")
+    for name in ("42.video-1.json", "42.video-1.mp4", "42.video-1.raw.mp4"):
+        (group / name).write_bytes(b"x")
+
+    lines = report(run)
+
+    assert unread(run) == []
+    assert not any("not read" in line for line in lines)
+    assert _below(lines, f"  {FLOW}/outputs/001") == ["     42"]
+
+    (group / "42.video-0.mp4").write_bytes(b"x")
+
+    assert unread(run) == [f"{FLOW}/outputs/001/42.video-0.mp4"]
+
+
 @pytest.mark.spec("cli:show:an-unread-name-is-named")
 @pytest.mark.parametrize(
     ("place", "name", "is_directory"),

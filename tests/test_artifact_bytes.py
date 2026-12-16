@@ -19,7 +19,14 @@ import pytest
 from PIL import Image
 
 from isekai.boundary.comfy import read_runtime
-from isekai.foundation.artifacts import DRAFT_FILE, VERSIONS, PlacementValues, read
+from isekai.foundation.artifacts import (
+    DRAFT_FILE,
+    VERSIONS,
+    VIDEO_FILE,
+    PlacementValues,
+    VideoRecord,
+    read,
+)
 from isekai.foundation.edit import load_edit
 from isekai.foundation.flow import Schema
 from isekai.foundation.run import (
@@ -35,6 +42,7 @@ from isekai.pipeline.edit import Requested, request_placed
 from isekai.pipeline.generate import prompt_artifact, render
 from isekai.pipeline.review import approve, review, save_draft
 from isekai.pipeline.tagging import TAGGER_OPTIONS, FakeTagger, tag_hosted, tag_wd14
+from isekai.pipeline.video import publish
 from isekai.shared.vocabulary import Vocabulary
 from tests.fakes import READER_ARTIFACTS, SESSION_IMAGE, FakeComfyClient
 from tests.images import jpeg_bytes
@@ -252,6 +260,26 @@ def _session(run: Run, schema: Schema, vocabulary: Vocabulary) -> Path:
     return folder / f"{SESSION_ID}.json"
 
 
+def _video(run: Run, schema: Schema, vocabulary: Vocabulary) -> Path:
+    group = run.directory(FLOW.id, OUTPUTS, "001")
+    record: VideoRecord = {
+        "schema": VIDEO_FILE.schema,
+        "recipe": "loop-wan",
+        "recipe_digest": "a" * 64,
+        "source": f"{RENDER_SEED}.png",
+        "source_sha256": "b" * 64,
+        "size": [416, 608],
+        "prompt": "she turns her head",
+        "motion": "turn",
+        "edited": False,
+        "seed": 5,
+        "outcome": "queued",
+        "at": "2026-10-24T09:12:00Z",
+    }
+    _, path = publish(group, RENDER_SEED, record)
+    return path
+
+
 # Each kind, and the production path that writes it from fixed inputs.
 KINDS: dict[str, Callable[[Run, Schema, Vocabulary], Path]] = {
     "run": _frame,
@@ -269,6 +297,7 @@ KINDS: dict[str, Callable[[Run, Schema, Vocabulary], Path]] = {
     "edit": _edit,
     "placement": _placement,
     "session": _session,
+    "video": _video,
 }
 
 

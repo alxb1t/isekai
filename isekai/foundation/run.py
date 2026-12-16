@@ -28,8 +28,8 @@ convention:**
 
 The siblings `names.py`, `rundir.py`, `layout.py`, `failures.py`, `producers.py`
 and `command.py` hold the identity and the names, the run and its frame, the
-numbering and the edit files, the failure budgets, the stage record, and the
-words a command starts with and the join that builds one. This module imports
+numbering, the edit and video files, the failure budgets, the stage record, and
+the words a command starts with and the join that builds one. This module imports
 them and re-exports every name, so a module outside the foundation imports a
 run's names from here (D62).
 
@@ -71,8 +71,14 @@ from isekai.foundation.layout import (
     EDIT_RECORD,
     EDIT_STEM,
     EDIT_SUFFIXES,
+    VIDEO_CLIP,
+    VIDEO_RAW,
+    VIDEO_RECORD,
+    VIDEO_STEM,
+    VIDEO_SUFFIXES,
     EditRef,
     RenderRef,
+    VideoRef,
     _laid_out,
     approval_of,
     approved_versions,
@@ -91,10 +97,12 @@ from isekai.foundation.layout import (
     is_seed,
     is_sidecar,
     is_version,
+    is_video_file,
     latest,
     latest_artifact,
     next_edit,
     next_version,
+    next_video,
     placement_file,
     render_groups,
     render_image,
@@ -106,6 +114,10 @@ from isekai.foundation.layout import (
     source_copy,
     version_of,
     versions,
+    video_at,
+    video_file,
+    video_numbers,
+    video_stem,
 )
 from isekai.foundation.names import (
     APPROVED,
@@ -176,6 +188,11 @@ __all__ = [
     "SIGNATURE_BYTES",
     "SOURCES",
     "TAGS",
+    "VIDEO_CLIP",
+    "VIDEO_RAW",
+    "VIDEO_RECORD",
+    "VIDEO_STEM",
+    "VIDEO_SUFFIXES",
     "WD14",
     "Attempt",
     "EditRef",
@@ -184,6 +201,7 @@ __all__ = [
     "RenderRef",
     "Run",
     "StageFailure",
+    "VideoRef",
     "across",
     "approval_of",
     "approved_versions",
@@ -214,12 +232,14 @@ __all__ = [
     "is_seed",
     "is_sidecar",
     "is_version",
+    "is_video_file",
     "latest",
     "latest_artifact",
     "media_type",
     "migrate_command",
     "next_edit",
     "next_version",
+    "next_video",
     "open_run",
     "photo_of",
     "placement_file",
@@ -244,6 +264,10 @@ __all__ = [
     "unmigrated",
     "version_of",
     "versions",
+    "video_at",
+    "video_file",
+    "video_numbers",
+    "video_stem",
 ]
 
 # Everything a run produces or consumes lives under one gitignored root. The run

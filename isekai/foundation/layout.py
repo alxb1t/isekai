@@ -1,12 +1,13 @@
-"""A run's numbering and completion, its seeds, its render groups and its edit files.
+"""A run's numbering and completion, its seeds, render groups, edit and video files.
 
 The version numbers a directory holds and the one it takes next, the paths of a flow's
 sheets and approvals, the seeds a render's file is named for, the names of a render's
 image and record, the rule that a seed is rendered, the listing of a flow's render
-groups and their seeds, the refs an image's path names, the version an artifact's name
-spells, the files an edit writes beside its source, the draft being worked on and the
-copy of the image a draft was drafted from. `run.py` re-exports each name; a module
-outside the foundation imports them from there (D69, D70).
+groups and their seeds, the refs an image's or a clip's path names, the version an
+artifact's name spells, the files an edit and a video keep beside their source, the
+draft being worked on and the copy of the image a draft was drafted from. `run.py`
+re-exports each name; a module outside the foundation imports them from there (D69,
+D70).
 
 Stdlib only, and on `python -m isekai`'s import graph.
 """
@@ -330,6 +331,74 @@ def delete_edits(group: Path, seed: int, numbers: Iterable[int]) -> list[Path]:
     return deleted
 
 
+# A video's files are `<seed>.video-<k>` and a suffix: the seed of the render it
+# descends from, then its number among that seed's videos. Its stem is no seed, so no
+# render listing reads it as one.
+VIDEO_STEM = re.compile(r"^(?P<seed>[0-9]+)\.video-(?P<k>[1-9][0-9]*)$")
+
+# A video's files after the stem: the clip, the pod's clip it is finished from and
+# its record.
+VIDEO_CLIP = ".mp4"
+VIDEO_RAW = ".raw.mp4"
+VIDEO_RECORD = ".json"
+
+# The order a delete takes them: the record last, so a delete cut short leaves a
+# video its clip's path still names.
+VIDEO_SUFFIXES = (VIDEO_CLIP, VIDEO_RAW, VIDEO_RECORD)
+
+
+def is_video_file(name: str) -> bool:
+    """Return whether `name` is a file of a video of a render's seed.
+
+    e.g. "42.video-1.raw.mp4" -> True; "42.video-0.mp4", "x.video-1.json" -> False
+    """
+    for suffix in VIDEO_SUFFIXES:
+        named = VIDEO_STEM.fullmatch(name.removesuffix(suffix))
+        if name.endswith(suffix) and named and is_seed(named["seed"]):
+            return True
+    return False
+
+
+def video_stem(seed: int, k: int) -> str:
+    """Return the stem every file of video `k` of `seed` starts with.
+
+    e.g. (42, 2) -> "42.video-2"
+    """
+    return f"{seed}.video-{k}"
+
+
+def video_file(group: Path, seed: int, k: int, suffix: str) -> Path:
+    """Return the path of video `k` of `seed`'s file of `suffix`, in `group`.
+
+    e.g. (group, 42, 1, VIDEO_RAW) -> 42.video-1.raw.mp4
+    """
+    return group / f"{video_stem(seed, k)}{suffix}"
+
+
+def video_numbers(group: Path, seed: int) -> list[int]:
+    """Return the numbers of `seed`'s videos that hold any file in `group`, ascending.
+
+    A listing: a clip, a pod's clip or a record each holds its number.
+    e.g. a group holding 42.video-1.json and 42.video-3.mp4 -> [1, 3]
+    """
+    if not group.is_dir():
+        return []
+    found: set[int] = set()
+    for name in os.listdir(group):
+        for suffix in VIDEO_SUFFIXES:
+            match = VIDEO_STEM.fullmatch(name.removesuffix(suffix))
+            if name.endswith(suffix) and match and int(match["seed"]) == seed:
+                found.add(int(match["k"]))
+                break
+    return sorted(found)
+
+
+def next_video(group: Path, seed: int) -> int:
+    """Return the number the next video of `seed` takes in `group`."""
+    numbered = video_numbers(group, seed)
+    return numbered[-1] + 1 if numbered else 1
+
+
 class RenderRef(NamedTuple):
     """The run, flow, approval and seed a render's image path names."""
 
@@ -375,6 +444,41 @@ def edit_at(image: Path) -> EditRef:
         int(group.name),
         int(named.group("seed")),
         int(named.group("k")),
+    )
+
+
+class VideoRef(NamedTuple):
+    """The run, flow, approval, seed and number a video clip's path names."""
+
+    run: Run
+    flow: str
+    version: int
+    seed: int
+    k: int
+
+
+def video_at(clip: Path) -> VideoRef:
+    """Return the run, flow, approval, seed and number a video clip's path names.
+
+    The clip is on disk, or its record is: a queued video has no clip yet.
+    e.g. runs/0d4b…_ada/summon-anime-wai/outputs/001/42.video-2.mp4
+         -> (that run, "summon-anime-wai", 1, 42, 2)
+    """
+    group = clip.absolute().parent
+    run_directory = group.parent.parent.parent
+    named = VIDEO_STEM.fullmatch(clip.stem) if clip.suffix == VIDEO_CLIP else None
+    present = clip.is_file() or clip.with_suffix(VIDEO_RECORD).is_file()
+    if named is None or not is_seed(named["seed"]) or not (present and _laid_out(clip)):
+        raise Refusal(
+            "is not a video's path; give the path of one, "
+            f"<run>/<flow>/{OUTPUTS}/<NNN>/<seed>.video-<k>.mp4"
+        )
+    return VideoRef(
+        Run(run_directory.name, run_directory),
+        group.parent.parent.name,
+        int(group.name),
+        int(named["seed"]),
+        int(named["k"]),
     )
 
 

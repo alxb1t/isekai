@@ -5,7 +5,7 @@ The request half of the video backend: each phase is free, and none rents a GPU.
 ## Progress
 
 - [x] 1 — the recipe, its digest pinned, and its model list, derived and bound to the graph · moderate
-- [ ] 2 — a video's file names, its record and the run view that knows them · moderate
+- [x] 2 — a video's file names, its record and the run view that knows them · moderate
 - [ ] 3 — `isekai video`: the request, its refusals and `--again`, free and local · hard
 - [ ] 4 — the delete: a video alone, and every video of a render or an edit that goes · hard
 - [ ] 5 — the documents: the decision, the modules, how to make a video · moderate
@@ -40,18 +40,18 @@ The request half of the video backend: each phase is free, and none rents a GPU.
 
 ## 2 — a video's file names, its record and the run view that knows them
 
-- [ ] 2.1 Add to `isekai/foundation/layout.py` the names of [The files](design.md#the-files-and-the-record), all but
+- [x] 2.1 Add to `isekai/foundation/layout.py` the names of [The files](design.md#the-files-and-the-record), all but
   `delete_videos`, re-exported by `isekai/foundation/run.py`; `test_video_files_*`, one keyed
   `video:files:a-video-is-no-render`. Verify: `uv run pytest tests/test_video.py -k video_files` passes.
-- [ ] 2.2 Add `VideoOutcome`, `VideoRecord` and `VIDEO_FILE` to `isekai/foundation/artifacts.py`, and `publish` to
+- [x] 2.2 Add `VideoOutcome`, `VideoRecord` and `VIDEO_FILE` to `isekai/foundation/artifacts.py`, and `publish` to
   `isekai/pipeline/video.py`; `test_video_number_*`, keyed `video:files:a-number-is-never-taken-twice`.
   Verify: `uv run pytest tests/test_video.py -k number` passes.
-- [ ] 2.3 Add a `video` kind to `KINDS` of `tests/test_artifact_bytes.py`, writing through `publish`, with its golden
+- [x] 2.3 Add a `video` kind to `KINDS` of `tests/test_artifact_bytes.py`, writing through `publish`, with its golden
   `tests/golden/video.json`. Verify: `uv run pytest tests/test_artifact_bytes.py` passes.
-- [ ] 2.4 Add `is_video_file` to `unread` of `isekai/interface/run_view.py` and its docstring; in
+- [x] 2.4 Add `is_video_file` to `unread` of `isekai/interface/run_view.py` and its docstring; in
   `tests/test_run_view.py` add `test_show_reads_a_videos_files`, keyed `video:files:show-reads-a-videos-files`.
   Verify: `uv run pytest tests/test_run_view.py -k videos_files` passes.
-- [ ] 2.5 Add a `video.py` row to both tables of `isekai/pipeline/README.md`, then run
+- [x] 2.5 Add a `video.py` row to both tables of `isekai/pipeline/README.md`, then run
   `uv run python -m tools.derive_imported_by`. Verify: `uv run pytest tests/test_docs.py` passes.
 
 ## 3 — `isekai video`: the request, its refusals and `--again`, free and local

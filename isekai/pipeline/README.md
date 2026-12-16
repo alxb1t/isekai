@@ -33,6 +33,7 @@ independent, and neither reads the other's output
 | `review/` | ③ copies a sheet somewhere a human may correct it, then approves it. The front door `__init__.py` holds `Status`, `state` and the re-exports; `drafts.py` the drafts and what refuses them; `approval.py` `approve`; `cancelling.py` the discard and the cancel; `records.py` the draft's reads and writes and the helpers the stage shares; `budget.py` the token budget | a human — the largest measured gain in the pipeline |
 | `generate.py` | ④ assembles every prompt locally, then renders each against an endpoint, and discards one render | free, then **money** |
 | `edit.py` | `edit`: requests an edit from a render and its composite, or with `request_placed` from a bake's composite and its placement record, and lists the pending ones, then samples a pending one over the transport and stitches it; discards an edit. It takes its transport helpers from `boundary/comfy/prompt.py` and its maths from `shared/tattoo.py`, and imports no stage | free to request and check, then **money** to sample |
+| `video.py` | a video's record: `publish` creates it under the next free number of its render's seed, and imports no stage | free |
 | `proposing.py` | `propose`: the pairs stage 2 proposes from a photograph, a render and the tattoo's points on the photograph, as `Proposal(arm, pairs)`, none for no person and none for no usable bone; a `Proposer` holds the pose finder and the segmenter it is given. It reads no file, takes the pose from `boundary/pose.py`, the segmenter from `boundary/sam2.py` and its geometry from `shared/proposal.py`, and imports no stage | free |
 | `tattoos.py` | the library's `.tattoos/<name>/` and its cuts under `.tattoos/.cuts/<digest>/<name>/`: keeps an upload upright and bounded, cuts a tattoo from a photograph, reads every name by the render's digest, removes a tattoo, saves and reads an outline with its tone and a tattoo's stage-1 pairs per photograph, makes the ink view on the outline's crop, the `preview` of a warp on a crop of its target and the `composite` over a whole render. It takes bytes and paths, takes its maths from `shared/chain.py`, `shared/ink.py` and `shared/tattoo.py`, and imports no stage; Pillow is imported inside its functions | free |
 
@@ -48,6 +49,7 @@ independent, and neither reads the other's output
 | `sheet.py` | `interface/drafting.py`, `interface/verbs/runner.py` | — |
 | `review/` | `interface/drafting.py`, `interface/ui/app.py`, `interface/ui/library.py`, `interface/ui/routes/images.py`, `interface/ui/routes/reviewing.py`, `interface/ui/shapes.py`, `interface/verbs/drafts.py`, `interface/verbs/runner.py` | — |
 | `edit.py` | `interface/plan.py`, `interface/ui/routes/place.py`, `interface/ui/routes/rendering.py`, `interface/verbs/edits.py` | — |
+| `video.py` | — | — |
 | `proposing.py` | `interface/wiring.py` | — |
 | `tattoos.py` | `interface/ui/routes/place.py`, `interface/ui/routes/tattoos.py`, `interface/ui/shapes.py` | — |
 | `generate.py` | `interface/plan.py`, `interface/ui/library.py`, `interface/ui/routes/reviewing.py`, `interface/ui/surface.py`, `interface/verbs/generate.py` | — |

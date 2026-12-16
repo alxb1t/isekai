@@ -18,7 +18,16 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Generic, NewType, NotRequired, TypedDict, TypeGuard, TypeVar
+from typing import (
+    Any,
+    Generic,
+    Literal,
+    NewType,
+    NotRequired,
+    TypedDict,
+    TypeGuard,
+    TypeVar,
+)
 
 from isekai.foundation.atomic_write import write_atomically
 from isekai.foundation.refusal import Refusal
@@ -375,6 +384,38 @@ class EditRecord(TypedDict):
     duration: NotRequired[float]
 
 
+# Where a video stands: waiting for a session, finished by one, or failed in one.
+VideoOutcome = Literal["queued", "made", "failed"]
+
+
+class VideoRecord(TypedDict):
+    """The record beside a video's clip, written when the video is requested.
+
+    `source` is the image of the same group the video is made from and `size` the
+    video's width and height. `outcome` says where it stands and `at` when that was
+    set, as `2026-12-16T09:12:00Z`; a video whose clip is gone is still `made`. A
+    session adds the reason it failed, or the graph it submitted, the runtime it ran
+    on and the seconds it took.
+    """
+
+    schema: SchemaBlock
+    recipe: str
+    recipe_digest: str
+    source: str
+    source_sha256: str
+    size: list[int]
+    prompt: str
+    motion: str | None
+    edited: bool
+    seed: int
+    outcome: VideoOutcome
+    at: str
+    reason: NotRequired[str]
+    graph_sha256: NotRequired[str]
+    runtime: NotRequired[Runtime]
+    duration: NotRequired[float]
+
+
 class OutlineValues(TypedDict):
     """The outline a bake read: its points and the tone its ink was extracted with."""
 
@@ -497,6 +538,7 @@ SIDECAR = ".render.json"
 EDIT_FILE: Artifact[EditRecord] = Artifact("edit", 1)
 PLACEMENT_FILE: Artifact[PlacementRecord] = Artifact("placement", 1)
 SESSION_FILE: Artifact[SessionRecord] = Artifact("session", 1)
+VIDEO_FILE: Artifact[VideoRecord] = Artifact("video", 1)
 # A collection's session records, beside its log; each is named by its session's id.
 SESSIONS = "sessions"
 # A session's id is a start in UTC; `session_id` writes it and this reads it.
