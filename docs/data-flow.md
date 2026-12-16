@@ -73,9 +73,9 @@ outputs/001/7.png ─▶ draft ─▶ review/003.draft.json   {count 1, seeds [7
 **`isekai discard <image.png>`** deletes one render: its image, its record, its group when that leaves it empty or
 holding failure records alone, and its thumbnails in the library's cache. A delete that empties an approval's group
 deletes that approval, older ones with no render and the newest's waiting draft; a flow left with no approval keeps
-only its assignment (D50). One that leaves images renders what it lacks at the next session. It takes every edit of
-the render's seed with it, and given an edit's image it deletes that edit and every edit chained from it. Each image's
-thumbnail goes with it.
+only its assignment (D50). One that leaves images renders what it lacks at the next session. It takes every edit and
+video of the render's seed with it, and given an edit's image it deletes that edit, every edit chained from it and the
+videos made from their images. Each image's thumbnail goes with it. Given a video's path, it deletes that video alone.
 
 **A tattoo is added by an edit, after the flow** ([D51](decisions.md#d51--an-edit-is-one-flat-directory-pinned-by-its-digest)).
 The operator places it by hand on a finished render; the verbs below cut it, request the bake and run it:
@@ -97,6 +97,32 @@ edits on its pod, after its renders and less each `--without`; every cell is der
 source that changed since the request refuses before anything is rented. The pod receives the crop, its mask and its
 control alone; the stitch and the lines are multiplied back here. `show` reads an edit's files, and no render
 listing counts an edit.
+
+**A video is requested from a finished image**
+([D78](decisions.md#d78--a-video-is-requested-free-and-lives-and-dies-with-its-render)). The request is free and local.
+The clip is a video session's work, and this build has no video session, so a requested video waits:
+
+```
+  render.png or <seed>.edit-<k>.png ─ isekai video --prompt ─▶ outputs/NNN/<seed>.video-<k>.json   queued, free
+  a video session, not in this build ─▶ <seed>.video-<k>.raw.mp4 ─▶ <seed>.video-<k>.mp4
+  a failed video ─ isekai video --again ─▶ queued
+  <seed>.video-<k>.mp4 ─ isekai discard ─▶ that video's files go
+```
+
+**`isekai video <image> --prompt <text>`** takes a render or a baked edit's image and the whole prompt. `--motion`
+keeps a motion's name as a label, `--edited` records that a person edited the prompt, and `--seed` repeats a sampling
+seed, else one is drawn. Before anything is written it refuses a blank prompt, an edit with no image, an image with a
+side the size rule of `videos/loop-wan/video.json` cannot take, and a video that already holds the same image, prompt
+and seed.
+
+**A video's files** sit in its render's group: the record `<seed>.video-<k>.json`, which the request writes, the pod's
+clip `<seed>.video-<k>.raw.mp4` and the video `<seed>.video-<k>.mp4`. `k` counts per seed, so a video of an edit's
+image counts on its render's seed. A video is named by its `.mp4` path, on disk or not. The record holds the recipe and
+its digest, the source image and its digest, the size, the prompt and the seed, and an `outcome`: `queued`, `made` or
+`failed`.
+
+**`isekai video --again <video>`** queues a failed video again, under its own number, prompt and seed. `show` reads a
+video's files, and no render listing counts a video.
 
 Beside them, `show` reads a run's artifacts, versions, producers and failure records,
 names what below `photo/` or a flow it does not read, and decides nothing — it writes no file and reaches no model. `compare` reads a collection's runs the

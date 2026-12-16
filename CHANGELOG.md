@@ -14,6 +14,7 @@ its new digest.
 - A video has its file names beside its render and a versioned record, and `show` reads them, so a video's files are part of its run (0206 D6, D16).
 - `isekai video` requests a video of a render or an edit's image, free and local, refusing one that would waste a paid clip; `--again` queues a failed video. It waits for a video session, which this build lacks (0206 D5, D10, D18).
 - `isekai discard` takes a video's path, and a deleted render or edit takes the videos made from it, in the terminal and the app, so no delete leaves a likeness behind (0206 D6, D20).
+- The documents say how to make a video and delete it, that it waits for a video session, and which modules and pins hold it; the choice in force is recorded as D78 (0206 D9).
 
 ## [0.88.15] - 2026-12-05
 

@@ -8,7 +8,7 @@ The request half of the video backend: each phase is free, and none rents a GPU.
 - [x] 2 — a video's file names, its record and the run view that knows them · moderate
 - [x] 3 — `isekai video`: the request, its refusals and `--again`, free and local · hard
 - [x] 4 — the delete: a video alone, and every video of a render or an edit that goes · hard
-- [ ] 5 — the documents: the decision, the modules, how to make a video · moderate
+- [x] 5 — the documents: the decision, the modules, how to make a video · moderate
 
 ## 1 — the recipe, its digest pinned, and its model list, derived and bound to the graph
 
@@ -93,16 +93,16 @@ The request half of the video backend: each phase is free, and none rents a GPU.
 
 ## 5 — the documents: the decision, the modules, how to make a video
 
-- [ ] 5.1 Add D78 to `docs/decisions.md`, under *Stages and verbs*: a video is requested free with `isekai video`, kept
+- [x] 5.1 Add D78 to `docs/decisions.md`, under *Stages and verbs*: a video is requested free with `isekai video`, kept
   beside its render and deleted with it, made by `0206`.
   Verify: `git grep -n "isekai video" -- docs/decisions.md` prints a line.
-- [ ] 5.2 Say in `docs/data-flow.md` how to make a video with `isekai video`: request, `--again`, discard, its files,
+- [x] 5.2 Say in `docs/data-flow.md` how to make a video with `isekai video`: request, `--again`, discard, its files,
   and that it waits for a video session. Verify: `git grep -n "isekai video" -- docs/data-flow.md` prints a line.
-- [ ] 5.3 Add *The video's pieces* to `docs/modules.md`, naming `foundation/video.py` and `pipeline/video.py`.
+- [x] 5.3 Add *The video's pieces* to `docs/modules.md`, naming `foundation/video.py` and `pipeline/video.py`.
   Verify: `git grep -n "pipeline/video.py" -- docs/modules.md` prints a line.
-- [ ] 5.4 Add to `README.md` a short section on a video of a render, and `videos/loop-wan/` and the video's manifest
+- [x] 5.4 Add to `README.md` a short section on a video of a render, and `videos/loop-wan/` and the video's manifest
   to its layout. Verify: `git grep -n "videos/loop-wan" -- README.md` prints a line.
-- [ ] 5.5 Add to `docs/pins.md` the video's manifest `video_models`, its deriver and the recipe's pin.
+- [x] 5.5 Add to `docs/pins.md` the video's manifest `video_models`, its deriver and the recipe's pin.
   Verify: `git grep -n "video_models" -- docs/pins.md` prints a line.
-- [ ] 5.6 Name in *Known breaks* of *State*, in `docs/principles.md`, the record `--again` rewrites and `discard_video`.
+- [x] 5.6 Name in *Known breaks* of *State*, in `docs/principles.md`, the record `--again` rewrites and `discard_video`.
   Verify: `git grep -n "discard_video" -- docs/principles.md` prints a line.

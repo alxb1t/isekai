@@ -113,6 +113,18 @@ image was rendered under, newest or not.
   sheet would throw away every edit the operator made before.
 - **Made by:** `0013`, `0065`.
 
+### D78 · A video is requested free, and lives and dies with its render
+
+**A video is requested with `isekai video`, free and local, from a render or a baked edit's image. It is kept beside its
+render, in the render's group, as `<seed>.video-<k>.*`, and it is deleted with the image it was made from. What shapes
+its clip is a flat directory under `videos/`, pinned by its digest as an edit's is.**
+
+- **Why:** a paid clip needs a request that costs nothing and cannot be wasted, so a request that would repeat one is
+  refused and a failed one waits for a person to queue it again ([D21](#d21--retries-follow-what-can-fail)). A video
+  holds a likeness, as a render does, so a delete that left it behind would leave that likeness
+  ([D50](#d50--the-last-render-takes-its-approval-and-a-flow-holds-only-its-own-files)).
+- **Made by:** `0206`.
+
 ## Models
 
 ### D5 · One arm
