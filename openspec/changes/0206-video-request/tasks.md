@@ -6,7 +6,7 @@ The request half of the video backend: each phase is free, and none rents a GPU.
 
 - [x] 1 — the recipe, its digest pinned, and its model list, derived and bound to the graph · moderate
 - [x] 2 — a video's file names, its record and the run view that knows them · moderate
-- [ ] 3 — `isekai video`: the request, its refusals and `--again`, free and local · hard
+- [x] 3 — `isekai video`: the request, its refusals and `--again`, free and local · hard
 - [ ] 4 — the delete: a video alone, and every video of a render or an edit that goes · hard
 - [ ] 5 — the documents: the decision, the modules, how to make a video · moderate
 
@@ -56,24 +56,24 @@ The request half of the video backend: each phase is free, and none rents a GPU.
 
 ## 3 — `isekai video`: the request, its refusals and `--again`, free and local
 
-- [ ] 3.1 Add `request` of [The request](design.md#the-request) to `isekai/pipeline/video.py`; test it in
+- [x] 3.1 Add `request` of [The request](design.md#the-request) to `isekai/pipeline/video.py`; test it in
   `tests/test_video.py`, `test_video_request_*`, keyed `video:request:*` and `video:refusals:*`.
   Verify: `uv run pytest tests/test_video.py -k request` passes.
-- [ ] 3.2 Add `again` to `isekai/pipeline/video.py`; `test_video_again_*` in `tests/test_video.py`, keyed
+- [x] 3.2 Add `again` to `isekai/pipeline/video.py`; `test_video_again_*` in `tests/test_video.py`, keyed
   `video:again:*`. Verify: `uv run pytest tests/test_video.py -k again` passes.
-- [ ] 3.3 Move the `video` kind of `tests/test_artifact_bytes.py` onto `request`, imported as `request_video`, rewrite
+- [x] 3.3 Move the `video` kind of `tests/test_artifact_bytes.py` onto `request`, imported as `request_video`, rewrite
   `tests/golden/video.json`, and have `held` hold its `source_sha256`.
   Verify: `git grep -n "request_video" -- tests/test_artifact_bytes.py` prints a line.
-- [ ] 3.4 Add `isekai/interface/verbs/videos.py` of [The verb](design.md#the-verb), its export in
+- [x] 3.4 Add `isekai/interface/verbs/videos.py` of [The verb](design.md#the-verb), its export in
   `isekai/interface/verbs/__init__.py`, and `ROWS` and the docstring of `isekai/interface/cli.py`.
   Verify: `uv run python -m isekai video --help` exits `0`.
-- [ ] 3.5 Add `video` to `EXPECTED_VERBS` and to `own` of `tests/test_pipeline_cli.py`.
+- [x] 3.5 Add `video` to `EXPECTED_VERBS` and to `own` of `tests/test_pipeline_cli.py`.
   Verify: `uv run pytest tests/test_pipeline_cli.py -k "reachable or verbs_are"` passes.
-- [ ] 3.6 Test the verb through `dispatch` in `tests/test_video.py`, `test_video_verb_*`: the lines it prints and each
+- [x] 3.6 Test the verb through `dispatch` in `tests/test_video.py`, `test_video_verb_*`: the lines it prints and each
   refusal of its arguments. Verify: `uv run pytest tests/test_video.py -k verb` passes.
-- [ ] 3.7 Regenerate `tests/record/verbs.json` with `uv run python -m tests.record`, no other record changing.
+- [x] 3.7 Regenerate `tests/record/verbs.json` with `uv run python -m tests.record`, no other record changing.
   Verify: `uv run pytest tests/test_record.py` passes.
-- [ ] 3.8 Add `video` to the verbs line of `isekai/pipeline/README.md` and a `verbs/videos.py` row to
+- [x] 3.8 Add `video` to the verbs line of `isekai/pipeline/README.md` and a `verbs/videos.py` row to
   `isekai/interface/README.md`; re-derive the tables. Verify: `uv run pytest tests/test_docs.py` passes.
 
 ## 4 — the delete: a video alone, and every video of a render or an edit that goes

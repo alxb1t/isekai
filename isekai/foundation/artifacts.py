@@ -586,8 +586,9 @@ def create(path: Path, kind: Artifact[T], body: T) -> None:
 def replace(path: Path, kind: Artifact[T], body: T) -> None:
     """Write `body` whole over the file of `kind` at `path`, as often as it changes.
 
-    Every run file is written once; a session record is the file kept current,
-    and each write replaces it atomically, so a reader never sees half of one.
+    Every run file is written once but a session record, which is kept current, and a
+    video's record, rewritten when its outcome is set. Each write replaces the file
+    atomically, so a reader never sees half of one.
     """
     write_json(path, body)
 

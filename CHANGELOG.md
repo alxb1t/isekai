@@ -12,6 +12,7 @@ its new digest.
 
 - A video recipe, `videos/loop-wan`, pinned at `ced7a9f32ec24c857a565ad9d19358838feb949d3a205f852950de864c875b5d`, so what shapes a paid clip reads back; its models are declared in `config/video_models.json`, derived by `make drift`, at no image rebuild (0206 D2, D19).
 - A video has its file names beside its render and a versioned record, and `show` reads them, so a video's files are part of its run (0206 D6, D16).
+- `isekai video` requests a video of a render or an edit's image, free and local, refusing one that would waste a paid clip; `--again` queues a failed video. It waits for a video session, which this build lacks (0206 D5, D10, D18).
 
 ## [0.88.15] - 2026-12-05
 

@@ -1,9 +1,14 @@
 """A video: its recipe, the models the recipe's graph names, and its files."""
 
+import dataclasses
+import io
 import json
 import os
+import random
+import shlex
 import shutil
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +24,15 @@ from isekai.boundary.provision import (
     undeclared_files,
 )
 from isekai.foundation import video as registry
-from isekai.foundation.artifacts import VIDEO_FILE, VideoRecord, read
+from isekai.foundation.artifacts import (
+    SEED_BITS,
+    VIDEO_FILE,
+    Runtime,
+    VideoOutcome,
+    VideoRecord,
+    read,
+    replace,
+)
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
     FRAME_NAME,
@@ -29,6 +42,7 @@ from isekai.foundation.run import (
     VIDEO_SUFFIXES,
     Run,
     VideoRef,
+    digest_of,
     is_sidecar,
     is_video_file,
     next_video,
@@ -38,7 +52,10 @@ from isekai.foundation.run import (
     video_numbers,
     video_stem,
 )
-from isekai.pipeline.video import publish
+from isekai.interface.cli import build_parser, dispatch
+from isekai.interface.wiring import wiring_from
+from isekai.pipeline.video import Queued, again, publish, request
+from tests.images import png_bytes
 from tools import derive_video_models
 from tools import manifest as shared
 
@@ -401,3 +418,355 @@ def test_video_number_a_rivals_record_is_not_overwritten(
     assert rival.read_bytes() == b"rival"
     assert read(path, VIDEO_FILE) == _record()
     assert sorted(held.name for held in group.iterdir()) == [rival.name, path.name]
+
+
+# --- the request ----------------------------------------------------------------
+
+PROMPT = "she turns her head"
+# An hour ahead of UTC, so a record's time is told from a local one.
+NOW = datetime(2026, 12, 16, 10, 12, tzinfo=timezone(timedelta(hours=1)))
+LATER = datetime(2026, 12, 17, 8, 30, 5, tzinfo=UTC)
+
+
+def _image(group: Path, name: str, width: int = 832, height: int = 1216) -> Path:
+    """Write an image of this size in `group`, its header alone."""
+    image = group / name
+    image.write_bytes(png_bytes(width, height))
+    return image
+
+
+def _ask(
+    image: Path,
+    prompt: str = PROMPT,
+    *,
+    motion: str | None = None,
+    edited: bool = False,
+    seed: int | None = 5,
+) -> Queued:
+    """Request a video of `image` at `NOW`, any drawn seed from a fixed generator."""
+    return request(
+        image,
+        prompt,
+        motion=motion,
+        edited=edited,
+        seed=seed,
+        rng=random.Random(7),
+        now=NOW,
+    )
+
+
+def _names(group: Path) -> list[str]:
+    return sorted(path.name for path in group.iterdir())
+
+
+@pytest.mark.spec("video:request:a-render-is-queued")
+def test_video_request_of_a_render_writes_its_queued_record(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    image = _image(group, "42.png")
+
+    queued = _ask(image, motion="turn", edited=True)
+
+    assert queued == Queued(group / "42.video-1.json", 1, 5)
+    assert read(queued.record, VIDEO_FILE) == {
+        "schema": VIDEO_FILE.schema,
+        "recipe": RECIPE,
+        "recipe_digest": registry.load_recipe(RECIPE).digest,
+        "source": "42.png",
+        "source_sha256": digest_of(image.read_bytes()),
+        "size": [416, 608],
+        "prompt": PROMPT,
+        "motion": "turn",
+        "edited": True,
+        "seed": 5,
+        "outcome": "queued",
+        "at": "2026-12-16T09:12:00Z",
+    }
+    assert _names(group) == ["42.png", "42.video-1.json"]
+
+
+@pytest.mark.spec("video:request:an-edit-image-is-queued")
+def test_video_request_of_an_edits_image_counts_on_the_renders_seed(
+    tmp_path: Path,
+) -> None:
+    group = _group(tmp_path)
+    _ask(_image(group, "42.png"))
+
+    queued = _ask(_image(group, "42.edit-1.png"), seed=None)
+
+    drawn = random.Random(7).getrandbits(SEED_BITS)
+    assert queued == Queued(group / "42.video-2.json", 2, drawn)
+    body = read(queued.record, VIDEO_FILE)
+    assert (body["source"], body["seed"]) == ("42.edit-1.png", drawn)
+
+
+@pytest.mark.spec_exempt("structural: only a render or an edit's image is requested")
+@pytest.mark.parametrize(
+    ("given", "why"),
+    [
+        ("7.png", "not an image a render wrote"),
+        ("notes.png", "not an image a render wrote"),
+        ("42.edit-9.png", "not an edit's image"),
+    ],
+)
+def test_video_request_of_any_other_path_is_refused(
+    given: str, why: str, tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+    _held(group, "notes.png")
+
+    with pytest.raises(Refusal, match=why):
+        _ask(group / given)
+
+    assert _names(group) == ["notes.png"]
+
+
+@pytest.mark.spec("video:refusals:an-empty-prompt")
+@pytest.mark.parametrize("prompt", ["", " \n\t"])
+def test_video_request_refuses_a_blank_prompt(prompt: str, tmp_path: Path) -> None:
+    group = _group(tmp_path)
+
+    with pytest.raises(Refusal, match="the prompt is empty"):
+        _ask(_image(group, "42.png"), prompt)
+
+    assert _names(group) == ["42.png"]
+
+
+@pytest.mark.spec("video:refusals:an-edit-with-no-image")
+def test_video_request_refuses_an_edit_with_no_image(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    _held(group, "42.edit-1.json")
+
+    with pytest.raises(Refusal, match="edit 1 has no image yet") as refused:
+        _ask(group / "42.edit-1.png")
+
+    runs = shlex.quote(str(tmp_path))
+    assert f"`python -m isekai render {runs}`" in str(refused.value)
+    assert _names(group) == ["42.edit-1.json"]
+
+
+@pytest.mark.spec("video:refusals:a-size-whose-half-is-no-multiple-of-16")
+@pytest.mark.parametrize(("width", "height"), [(848, 1216), (832, 1232)])
+def test_video_request_refuses_a_side_whose_half_is_no_multiple_of_16(
+    width: int, height: int, tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+
+    with pytest.raises(Refusal, match=f"{width}x{height}"):
+        _ask(_image(group, "42.png", width, height))
+
+    assert _names(group) == ["42.png"]
+
+
+def _marked(record: Path, outcome: VideoOutcome) -> VideoRecord:
+    """Rewrite the record at `record` with this outcome, and return what it holds."""
+    body = read(record, VIDEO_FILE)
+    body["outcome"] = outcome
+    replace(record, VIDEO_FILE, body)
+    return body
+
+
+@pytest.mark.spec("video:refusals:the-same-image-prompt-and-seed")
+@pytest.mark.parametrize("outcome", ["queued", "made", "failed"])
+def test_video_request_refuses_the_same_image_prompt_and_seed(
+    outcome: VideoOutcome, tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+    image = _image(group, "42.png")
+    _marked(_ask(image).record, outcome)
+
+    with pytest.raises(Refusal) as refused:
+        _ask(image, motion="turn", edited=True)
+
+    clip = shlex.quote(str(group / "42.video-1.mp4"))
+    again_it = f"`python -m isekai video --again {clip}`"
+    assert clip in str(refused.value)
+    assert (again_it in str(refused.value)) is (outcome == "failed")
+    assert _names(group) == ["42.png", "42.video-1.json"]
+
+
+@pytest.mark.spec("video:refusals:the-same-image-prompt-and-seed")
+@pytest.mark.parametrize(
+    ("name", "prompt", "seed"),
+    [
+        ("42.edit-1.png", PROMPT, 5),
+        ("42.png", "she looks away", 5),
+        ("42.png", PROMPT, 6),
+    ],
+)
+def test_video_request_takes_one_that_differs_in_image_prompt_or_seed(
+    name: str, prompt: str, seed: int, tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+    _ask(_image(group, "42.png"))
+
+    assert _ask(_image(group, name), prompt, seed=seed).number == 2
+
+
+# --- again -----------------------------------------------------------------------
+
+_RUNTIME: Runtime = {
+    "comfyui_version": "0.3",
+    "python_version": "3.12",
+    "pytorch_version": "2.8",
+}
+
+
+def _queued(tmp_path: Path, outcome: VideoOutcome) -> tuple[Path, VideoRecord]:
+    """Request a video and give it `outcome`; return its clip's path and record."""
+    group = _group(tmp_path)
+    queued = _ask(_image(group, "42.png"), motion="turn")
+    body = _marked(queued.record, outcome)
+    return queued.record.with_suffix(VIDEO_CLIP), body
+
+
+@pytest.mark.spec("video:again:a-failed-video-is-queued-again")
+def test_video_again_queues_a_failed_video_and_drops_what_its_run_recorded(
+    tmp_path: Path,
+) -> None:
+    clip, asked = _queued(tmp_path, "queued")
+    record = clip.with_suffix(VIDEO_RECORD)
+    failed: VideoRecord = {
+        **asked,
+        "outcome": "failed",
+        "at": "2026-12-16T11:00:00Z",
+        "reason": "the pod ran out of memory",
+        "graph_sha256": "c" * 64,
+        "runtime": _RUNTIME,
+        "duration": 12.5,
+    }
+    replace(record, VIDEO_FILE, failed)
+
+    assert again(clip, now=LATER) == record
+
+    body = read(record, VIDEO_FILE)
+    assert body == {**asked, "at": "2026-12-17T08:30:05Z"}
+    assert list(body) == list(asked)
+
+
+@pytest.mark.spec("video:again:any-other-video-is-refused")
+@pytest.mark.parametrize("outcome", ["queued", "made"])
+def test_video_again_refuses_a_video_that_did_not_fail(
+    outcome: VideoOutcome, tmp_path: Path
+) -> None:
+    clip, _ = _queued(tmp_path, outcome)
+    record = clip.with_suffix(VIDEO_RECORD)
+    before = record.read_bytes()
+
+    with pytest.raises(Refusal, match=f"the video is {outcome}, not failed"):
+        again(clip, now=LATER)
+
+    assert record.read_bytes() == before
+
+
+@pytest.mark.spec_exempt("structural: --again takes a video's path")
+def test_video_again_refuses_a_path_of_no_video(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+
+    with pytest.raises(Refusal, match="is not a video's path"):
+        again(_image(group, "42.png"), now=LATER)
+
+
+# --- the verb --------------------------------------------------------------------
+
+
+def _verb(tmp_path: Path, *argv: str) -> tuple[int, str, str]:
+    """Run `video` with `argv` through `dispatch`; return its exit and both streams."""
+    args = build_parser().parse_args(["video", *argv])
+    out, err = io.StringIO(), io.StringIO()
+    wired = dataclasses.replace(
+        wiring_from(runs=tmp_path), rng=random.Random(7), out=out, err=err
+    )
+    return dispatch(args, wired), out.getvalue(), err.getvalue()
+
+
+@pytest.mark.spec("video:request:a-render-is-queued")
+def test_video_verb_prints_the_record_it_wrote(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    image = str(_image(group, "42.png"))
+
+    said = _verb(
+        tmp_path,
+        image,
+        "--prompt",
+        PROMPT,
+        "--motion",
+        "turn",
+        "--edited",
+        "--seed",
+        "0",
+    )
+
+    assert said == (0, f"video wrote 0123_ada/{FLOW}/outputs/001/42.video-1.json\n", "")
+    body = read(group / "42.video-1.json", VIDEO_FILE)
+    assert (body["prompt"], body["motion"], body["edited"], body["seed"]) == (
+        PROMPT,
+        "turn",
+        True,
+        0,
+    )
+
+
+@pytest.mark.spec("video:again:a-failed-video-is-queued-again")
+def test_video_verb_prints_the_record_it_queued_again(tmp_path: Path) -> None:
+    clip, _ = _queued(tmp_path, "failed")
+
+    said = _verb(tmp_path, "--again", str(clip))
+
+    record = f"0123_ada/{FLOW}/outputs/001/42.video-1.json"
+    assert said == (0, f"video queued again {record}\n", "")
+    assert read(clip.with_suffix(VIDEO_RECORD), VIDEO_FILE)["outcome"] == "queued"
+
+
+@pytest.mark.spec("video:refusals:an-empty-prompt")
+def test_video_verb_reads_a_missing_prompt_as_empty(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    image = str(_image(group, "42.png"))
+
+    code, out, err = _verb(tmp_path, image)
+
+    assert (code, out) == (1, "")
+    assert err.startswith(f"refused: {image}: the prompt is empty")
+    assert _names(group) == ["42.png"]
+
+
+@pytest.mark.spec_exempt("structural: --again takes the video alone")
+@pytest.mark.parametrize(
+    ("beside", "named"),
+    [
+        (("42.png",), "an image"),
+        (("--prompt", ""), "--prompt"),
+        (("--motion", "turn"), "--motion"),
+        (("--edited",), "--edited"),
+        (("--seed", "0"), "--seed"),
+    ],
+)
+def test_video_verb_refuses_again_beside_a_requests_argument(
+    beside: tuple[str, ...], named: str, tmp_path: Path
+) -> None:
+    clip, _ = _queued(tmp_path, "failed")
+    record = clip.with_suffix(VIDEO_RECORD)
+    before = record.read_bytes()
+
+    code, out, err = _verb(tmp_path, *beside, "--again", str(clip))
+
+    assert (code, out) == (1, "")
+    assert f"drop {named} from the command" in err
+    assert record.read_bytes() == before
+
+
+@pytest.mark.spec_exempt("structural: a request names its image, or --again a video")
+def test_video_verb_refuses_neither_an_image_nor_again(tmp_path: Path) -> None:
+    code, out, err = _verb(tmp_path, "--prompt", PROMPT)
+
+    assert (code, out) == (1, "")
+    assert "`python -m isekai video <image> --prompt <text>`" in err
+
+
+@pytest.mark.spec("video:again:any-other-video-is-refused")
+def test_video_verb_names_the_video_it_refuses(tmp_path: Path) -> None:
+    clip, _ = _queued(tmp_path, "queued")
+
+    code, out, err = _verb(tmp_path, "--again", str(clip))
+
+    assert (code, out) == (1, "")
+    assert err.startswith(f"refused: {clip}: the video is queued, not failed")

@@ -116,6 +116,7 @@ EXPECTED_VERBS = (
     "migrate",
     "ink",
     "edit",
+    "video",
 )
 
 
@@ -215,8 +216,9 @@ def test_each_verb_is_reachable_as_a_subcommand(verb: str) -> None:
     # `compare` takes a collection directory, `render` its runs, `import` a
     # collection and its files, `draft` a flow and images, `discard` an image,
     # `prepare` cells, `ink` an image and its layer, `edit` an edit, a render and its
-    # composite; `ui` and `migrate` take nothing.
+    # composite, `video` an image and its prompt; `ui` and `migrate` take nothing.
     own = {
+        "video": ["outputs/001/7.png", "--prompt", "she turns her head"],
         "ink": ["photo.jpg", "layer.png"],
         "edit": ["tattoo-wai", "outputs/001/7.png", "--composite", "composite.png"],
         "import": ["--collection", "collection", "photo.jpg"],

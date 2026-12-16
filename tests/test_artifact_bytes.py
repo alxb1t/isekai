@@ -19,14 +19,7 @@ import pytest
 from PIL import Image
 
 from isekai.boundary.comfy import read_runtime
-from isekai.foundation.artifacts import (
-    DRAFT_FILE,
-    VERSIONS,
-    VIDEO_FILE,
-    PlacementValues,
-    VideoRecord,
-    read,
-)
+from isekai.foundation.artifacts import DRAFT_FILE, VERSIONS, PlacementValues, read
 from isekai.foundation.edit import load_edit
 from isekai.foundation.flow import Schema
 from isekai.foundation.run import (
@@ -42,10 +35,10 @@ from isekai.pipeline.edit import Requested, request_placed
 from isekai.pipeline.generate import prompt_artifact, render
 from isekai.pipeline.review import approve, review, save_draft
 from isekai.pipeline.tagging import TAGGER_OPTIONS, FakeTagger, tag_hosted, tag_wd14
-from isekai.pipeline.video import publish
+from isekai.pipeline.video import request as request_video
 from isekai.shared.vocabulary import Vocabulary
 from tests.fakes import READER_ARTIFACTS, SESSION_IMAGE, FakeComfyClient
-from tests.images import jpeg_bytes
+from tests.images import jpeg_bytes, png_bytes
 from tests.stages import FLOW, caption, fake_tagger, sheet
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -262,22 +255,18 @@ def _session(run: Run, schema: Schema, vocabulary: Vocabulary) -> Path:
 
 def _video(run: Run, schema: Schema, vocabulary: Vocabulary) -> Path:
     group = run.directory(FLOW.id, OUTPUTS, "001")
-    record: VideoRecord = {
-        "schema": VIDEO_FILE.schema,
-        "recipe": "loop-wan",
-        "recipe_digest": "a" * 64,
-        "source": f"{RENDER_SEED}.png",
-        "source_sha256": "b" * 64,
-        "size": [416, 608],
-        "prompt": "she turns her head",
-        "motion": "turn",
-        "edited": False,
-        "seed": 5,
-        "outcome": "queued",
-        "at": "2026-10-24T09:12:00Z",
-    }
-    _, path = publish(group, RENDER_SEED, record)
-    return path
+    group.mkdir(parents=True)
+    source = group / f"{RENDER_SEED}.png"
+    source.write_bytes(png_bytes(832, 1216))
+    return request_video(
+        source,
+        "she turns her head",
+        motion="turn",
+        edited=False,
+        seed=5,
+        rng=random.Random(1),
+        now=datetime(2026, 10, 24, 9, 12, tzinfo=UTC),
+    ).record
 
 
 # Each kind, and the production path that writes it from fixed inputs.
@@ -302,17 +291,16 @@ KINDS: dict[str, Callable[[Run, Schema, Vocabulary], Path]] = {
 
 
 def held(record: Path) -> bytes:
-    """Return an edit record's bytes with each PNG digest held as a placeholder.
+    """Return a record's bytes with each PNG digest held as a placeholder.
 
     A digest is checked against its file's bytes first, so a wrong one still fails.
     e.g. "source_sha256": "854c..." -> "source_sha256": "<sha256 of 42.png>"
     """
     text = record.read_text()
     body = json.loads(text)
-    files = {
-        "source_sha256": record.with_name(body["source"]),
-        "composite_sha256": record.with_suffix(".composite.png"),
-    }
+    files = {"source_sha256": record.with_name(body["source"])}
+    if "composite_sha256" in body:
+        files["composite_sha256"] = record.with_suffix(".composite.png")
     for key, file in files.items():
         digest = hashlib.sha256(file.read_bytes()).hexdigest()
         assert body[key] == digest, key
@@ -323,10 +311,11 @@ def held(record: Path) -> bytes:
 def written(kind: str, tmp_path: Path, schema: Schema, vocabulary: Vocabulary) -> bytes:
     """Return the bytes today's writer produces for `kind`.
 
-    An edit record is returned as `held` reads it: its PNG digests differ by encoder.
+    An edit's and a video's records are returned as `held` reads them: a PNG's digest
+    differs by the encoder that wrote it.
     """
     path = KINDS[kind](_run(tmp_path), schema, vocabulary)
-    return held(path) if kind == "edit" else path.read_bytes()
+    return held(path) if kind in ("edit", "video") else path.read_bytes()
 
 
 @pytest.mark.spec_exempt(
