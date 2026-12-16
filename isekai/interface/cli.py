@@ -18,7 +18,7 @@ into `photo/` (D17).
     review    (3) the machine's sheet copied somewhere a human may edit it
     approve   (3) validate the edited sheet and rename it
     draft     (3) a rendered image's approval copied into a flow's draft, its seed kept
-    discard   (4) a render's image, its record and its thumbnails deleted
+    discard   (4) a render, an edit or a video deleted, with what was made from it
     generate  (4) assemble every prompt locally, then render
     render    (4) one whole render session on a rented GPU, torn down on every exit
     show          print a run's artifacts, what produced each, and its failures

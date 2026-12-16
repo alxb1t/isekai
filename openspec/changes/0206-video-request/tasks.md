@@ -7,7 +7,7 @@ The request half of the video backend: each phase is free, and none rents a GPU.
 - [x] 1 — the recipe, its digest pinned, and its model list, derived and bound to the graph · moderate
 - [x] 2 — a video's file names, its record and the run view that knows them · moderate
 - [x] 3 — `isekai video`: the request, its refusals and `--again`, free and local · hard
-- [ ] 4 — the delete: a video alone, and every video of a render or an edit that goes · hard
+- [x] 4 — the delete: a video alone, and every video of a render or an edit that goes · hard
 - [ ] 5 — the documents: the decision, the modules, how to make a video · moderate
 
 ## 1 — the recipe, its digest pinned, and its model list, derived and bound to the graph
@@ -78,16 +78,16 @@ The request half of the video backend: each phase is free, and none rents a GPU.
 
 ## 4 — the delete: a video alone, and every video of a render or an edit that goes
 
-- [ ] 4.1 Add `delete_videos` to `isekai/foundation/layout.py` and `isekai/foundation/run.py`, and `discard_video` and
+- [x] 4.1 Add `delete_videos` to `isekai/foundation/layout.py` and `isekai/foundation/run.py`, and `discard_video` and
   `delete_video` to `isekai/foundation/discard.py`; `test_video_discard_*`, keyed `video:discard:a-video-alone`.
   Verify: `uv run pytest tests/test_video.py -k discard` passes.
-- [ ] 4.2 Have `discard_render`, `discard_edit` and `delete_edit` of `isekai/foundation/discard.py` take videos, as
+- [x] 4.2 Have `discard_render`, `discard_edit` and `delete_edit` of `isekai/foundation/discard.py` take videos, as
   [The delete](design.md#the-delete) states; `test_video_discard_takes_*`, keyed to the other `video:discard:*`.
   Verify: `uv run pytest tests/test_video.py -k discard_takes` passes.
-- [ ] 4.3 Have `run_discard` of `isekai/interface/verbs/drafts.py` take a video's path, its help texts saying so;
+- [x] 4.3 Have `run_discard` of `isekai/interface/verbs/drafts.py` take a video's path, its help texts saying so;
   `test_discard_of_a_videos_path_*` in `tests/test_pipeline_cli.py`, keyed `cli:discard:a-videos-path-discards-the-video`.
   Verify: `uv run pytest tests/test_pipeline_cli.py -k videos_path` passes.
-- [ ] 4.4 Extend `test_discard_of_a_path_naming_no_render_is_refused` to the video's form; name `discard_video` in the
+- [x] 4.4 Extend `test_discard_of_a_path_naming_no_render_is_refused` to the video's form; name `discard_video` in the
   `discard.py` row of `isekai/foundation/README.md`, and re-derive the tables.
   Verify: `uv run pytest tests/test_pipeline_cli.py tests/test_docs.py` passes.
 

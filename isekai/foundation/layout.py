@@ -399,6 +399,22 @@ def next_video(group: Path, seed: int) -> int:
     return numbered[-1] + 1 if numbered else 1
 
 
+def delete_videos(group: Path, seed: int, numbers: Iterable[int]) -> list[Path]:
+    """Delete each file of the videos `numbers` of `seed` in `group`; return those gone.
+
+    Each goes in the order of `VIDEO_SUFFIXES`.
+    e.g. (group, 42, [1]), still queued -> [42.video-1.json]
+    """
+    deleted: list[Path] = []
+    for number in numbers:
+        for suffix in VIDEO_SUFFIXES:
+            path = video_file(group, seed, number, suffix)
+            if path.is_file():
+                path.unlink()
+                deleted.append(path)
+    return deleted
+
+
 class RenderRef(NamedTuple):
     """The run, flow, approval and seed a render's image path names."""
 

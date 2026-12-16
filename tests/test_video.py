@@ -25,14 +25,26 @@ from isekai.boundary.provision import (
 )
 from isekai.foundation import video as registry
 from isekai.foundation.artifacts import (
+    EDIT_FILE,
     SEED_BITS,
     VIDEO_FILE,
     Runtime,
     VideoOutcome,
     VideoRecord,
+    create,
     read,
     replace,
 )
+from isekai.foundation.discard import (
+    Deleted,
+    delete_edit,
+    delete_render,
+    delete_video,
+    discard_edit,
+    discard_render,
+    discard_video,
+)
+from isekai.foundation.library import thumbnail_of
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
     FRAME_NAME,
@@ -55,6 +67,7 @@ from isekai.foundation.run import (
 from isekai.interface.cli import build_parser, dispatch
 from isekai.interface.wiring import wiring_from
 from isekai.pipeline.video import Queued, again, publish, request
+from tests.conftest import tree
 from tests.images import png_bytes
 from tools import derive_video_models
 from tools import manifest as shared
@@ -770,3 +783,152 @@ def test_video_verb_names_the_video_it_refuses(tmp_path: Path) -> None:
 
     assert (code, out) == (1, "")
     assert err.startswith(f"refused: {clip}: the video is queued, not failed")
+
+
+# --- the delete ------------------------------------------------------------------
+
+
+def _video(group: Path, number: int, source: str = "42.png", *held: str) -> None:
+    """Write video `number` of seed 42, made from `source`, with the `held` files."""
+    body: VideoRecord = {**_record(), "source": source}
+    create(video_file(group, 42, number, VIDEO_RECORD), VIDEO_FILE, body)
+    _held(group, *(f"42.video-{number}{suffix}" for suffix in held))
+
+
+def _edit(group: Path, number: int, source: str) -> None:
+    """Write edit `number` of seed 42, made from `source`, with its image."""
+    record = {"schema": EDIT_FILE.schema, "source": source}
+    (group / f"42.edit-{number}.json").write_text(json.dumps(record))
+    _held(group, f"42.edit-{number}.png")
+
+
+@pytest.mark.spec("video:discard:a-video-alone")
+@pytest.mark.parametrize("held", [(), (VIDEO_CLIP,), (VIDEO_CLIP, VIDEO_RAW)])
+def test_video_discard_of_one_video_leaves_every_other_file(
+    held: tuple[str, ...], tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+    _held(group, "42.png", "42.render.json")
+    _edit(group, 1, "42.png")
+    _video(group, 1, "42.png", *held)
+    _video(group, 2, "42.edit-1.png", VIDEO_CLIP)
+    before = _names(group)
+    gone = [video_file(group, 42, 1, suffix) for suffix in (*held, VIDEO_RECORD)]
+
+    deleted = delete_video(group / "42.video-1.mp4")
+
+    assert deleted == Deleted(gone, [])
+    assert _names(group) == sorted(set(before) - {path.name for path in gone})
+
+
+@pytest.mark.spec_exempt("structural: a path naming no video deletes nothing")
+def test_video_discard_of_a_path_of_no_video_is_refused(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    _video(group, 1)
+    before = _names(group)
+
+    with pytest.raises(Refusal, match="is not a video's path"):
+        discard_video(group / "42.video-2.mp4")
+
+    assert _names(group) == before
+
+
+@pytest.mark.spec("video:discard:a-render-takes-its-videos")
+@pytest.mark.parametrize(
+    "owner",
+    [discard_render, lambda image: delete_render(image).files],
+    ids=["discard", "delete"],
+)
+def test_video_discard_takes_every_video_of_a_render(
+    owner: Callable[[Path], list[Path]], tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+    _held(group, "42.png", "42.render.json", "7.png", "7.video-1.json")
+    _edit(group, 1, "42.png")
+    _video(group, 1, "42.png", VIDEO_CLIP)
+    _video(group, 2, "42.edit-1.png", VIDEO_RAW)
+
+    deleted = owner(group / "42.png")
+
+    assert [path.name for path in deleted][-4:] == [
+        "42.video-1.mp4",
+        "42.video-1.json",
+        "42.video-2.raw.mp4",
+        "42.video-2.json",
+    ]
+    assert _names(group) == ["7.png", "7.video-1.json"]
+
+
+@pytest.mark.spec("video:discard:a-render-takes-its-videos")
+def test_video_discard_takes_the_group_of_a_last_render_with_videos(
+    tmp_path: Path,
+) -> None:
+    group = _group(tmp_path)
+    _held(group, "42.png", "001.error.1.transient.json")
+    _video(group, 1, "42.png", VIDEO_CLIP)
+
+    deleted = discard_render(group / "42.png")
+
+    assert deleted[-1] == group
+    assert not group.exists()
+
+
+@pytest.mark.spec("video:discard:an-edit-takes-its-videos")
+@pytest.mark.parametrize(
+    "owner",
+    [discard_edit, lambda image: delete_edit(image).files],
+    ids=["discard", "delete"],
+)
+def test_video_discard_takes_the_videos_of_each_edit_that_goes(
+    owner: Callable[[Path], list[Path]], tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+    _held(group, "42.png")
+    _edit(group, 1, "42.png")
+    _edit(group, 2, "42.edit-1.png")
+    _edit(group, 3, "42.png")
+    sources = ["42.png", "42.edit-1.png", "42.edit-2.png", "42.edit-3.png"]
+    for number, source in enumerate(sources, start=1):
+        _video(group, number, source, VIDEO_CLIP)
+
+    deleted = owner(group / "42.edit-1.png")
+
+    assert [path.name for path in deleted] == [
+        "42.edit-1.png",
+        "42.edit-1.json",
+        "42.edit-2.png",
+        "42.edit-2.json",
+        "42.video-2.mp4",
+        "42.video-2.json",
+        "42.video-3.mp4",
+        "42.video-3.json",
+    ]
+    assert video_numbers(group, 42) == [1, 4]
+
+
+@pytest.mark.spec("video:discard:an-unreadable-record-refuses")
+@pytest.mark.parametrize(
+    "owner", [discard_edit, delete_edit], ids=["discard", "delete"]
+)
+def test_video_discard_takes_nothing_beside_an_unreadable_record(
+    owner: Callable[[Path], object], tmp_path: Path
+) -> None:
+    library = tmp_path / "lib"
+    (library / "b" / "sources").mkdir(parents=True)
+    group = _group(library / "b" / "runs")
+    _image(group, "42.png")
+    _edit(group, 1, "42.png")
+    _video(group, 1, "42.edit-1.png", VIDEO_CLIP)
+    (group / "42.video-2.json").write_text("{ not json")
+    run = group.parent.parent.parent
+    thumbnail = thumbnail_of(library, Run(run.name, run), group / "42.edit-1.png")
+    thumbnail.parent.mkdir(parents=True)
+    thumbnail.write_bytes(b"jpg")
+    before = tree(library)
+
+    with pytest.raises(Refusal, match=r"42\.video-2\.json") as refused:
+        owner(group / "42.edit-1.png")
+
+    clip = shlex.quote(str(group / "42.video-2.mp4"))
+    assert f"`python -m isekai discard {clip}`" in str(refused.value)
+    assert tree(library) == before

@@ -24,8 +24,8 @@ when approval is legal, and what a token costs.
 and stage ②'s `sheet()` when a draft from another flow fills a target with
 no sheet -- run in this process by `interface/drafting.py`'s `draft_across`,
 the sequence `draft --flow` runs too (D4); `delete_render()` of the foundation's
-`discard.py` deletes a render, its edits, their thumbnails and the approvals its
-last render leaves.
+`discard.py` deletes a render, its edits, its videos, the images' thumbnails and the
+approvals its last render leaves.
 Nothing here builds an artifact body or an artifact filename, and
 `tests/test_ui.py`'s grep is what keeps it so.
 
