@@ -866,11 +866,11 @@ deletes the image's own thumbnail from the cache of the library whose collection
 through the render stage, then, where that removed an approval's group, deletes that approval and what goes with it,
 as the render stage's discard says — older approvals with no render, the newest's waiting draft and, once no approval
 is left, the flow's sheets — writing no draft; it prints each path it deleted, a run's file from its runs root and a
-thumbnail from its library. A render's edits go with it, and a path that is an edit's image SHALL discard that edit and
-every edit made from it, as the edit stage's discard says, and nothing else. A path that names neither a render nor an
-edit SHALL be refused, naming the forms a render's path and an edit's path take, the verb exiting 1 and deleting
-nothing; so SHALL a discard while a render session holds the image's runs root, a collection's or not, as the app's
-delete is for a collection.
+thumbnail from its library. A render's edits and videos go with it, a path that is an edit's image SHALL discard that
+edit, every edit made from it and their videos, as the edit stage's discard says, and a path that is a video's SHALL
+discard that video alone; each discards nothing else. A path that names no render, edit or video SHALL be refused,
+naming the form each one's path takes, the verb exiting 1 and deleting nothing; so SHALL a discard while a render
+session holds the image's runs root, a collection's or not, as the app's delete is for a collection.
 
 The hand path stays ([D3](../../../docs/decisions.md#d3--the-hand-path-stays)): the page's Delete is this verb's act,
 run in the server's process. An image's path names everything a discard needs, so the verb takes nothing else.
@@ -908,8 +908,8 @@ run in the server's process. An image's path names everything a discard needs, s
 #### Scenario: a path naming no render is refused
 - **Key:** `cli:discard:a-path-naming-no-render-is-refused`
 - **Layers:** unit
-- **WHEN** the verb is given a path that is neither a render nor an edit
-- **THEN** it exits 1, naming the path and the forms a render's path and an edit's path take
+- **WHEN** the verb is given a path that is no render, edit or video
+- **THEN** it exits 1, naming the path and the forms a render's, an edit's and a video's path take
 - **AND** no file is deleted
 
 #### Scenario: an edit's path discards the edit
@@ -938,6 +938,13 @@ run in the server's process. An image's path names everything a discard needs, s
 - **WHEN** the verb is given the path of an edit that another edit was made from, the thumbnails of both cached
 - **THEN** both thumbnails are deleted and printed after the run's files, in the edits' order
 - **AND** the render's thumbnail stays
+
+#### Scenario: a video's path discards the video
+- **Key:** `cli:discard:a-videos-path-discards-the-video`
+- **Layers:** unit
+- **WHEN** the verb is given the path of a queued video beside its render, the clip not yet made
+- **THEN** the video's record is deleted and printed, and the verb exits 0
+- **AND** the render and its approval stay
 
 ### Requirement: The prepare verb takes each photograph through tagging, reading and its cells' sheets in turn
 
