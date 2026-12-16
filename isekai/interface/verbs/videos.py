@@ -44,26 +44,22 @@ def run_video(args: argparse.Namespace, wired: Wiring) -> int:
         )
     try:
         if args.again is None:
-            done, record = "wrote", _requested(args, wired)
+            done = "wrote"
+            record = request(
+                args.image,
+                args.prompt or "",
+                motion=args.motion,
+                edited=args.edited,
+                seed=args.seed,
+                rng=wired.rng,
+                now=datetime.now(UTC),
+            ).record
         else:
             done, record = "queued again", again(target, now=datetime.now(UTC))
     except Refusal as refused:
         raise Refusal(f"{target}: {refused}") from refused
     print(f"video {done} {record.relative_to(record.parents[4])}", file=wired.out)
     return 0
-
-
-def _requested(args: argparse.Namespace, wired: Wiring) -> Path:
-    """Request the video `args` names, and return its record's path."""
-    return request(
-        args.image,
-        args.prompt or "",
-        motion=args.motion,
-        edited=args.edited,
-        seed=args.seed,
-        rng=wired.rng,
-        now=datetime.now(UTC),
-    ).record
 
 
 def video_arguments(parser: argparse.ArgumentParser) -> None:
