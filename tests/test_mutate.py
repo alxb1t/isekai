@@ -65,6 +65,11 @@ FAILING_TEST = """
 def test_failing():
     assert add(1, 1) == 3
 """
+SLOW_TEST = """
+
+def test_slow():
+    __import__("time").sleep(1)
+"""
 
 ROWS = {
     "cmp": ("cmp", "x = a is not b", "x = a is b"),
@@ -314,11 +319,16 @@ def test_a_mutant_gets_a_multiple_of_the_baseline_time() -> None:
     "structural: a survivor that outlasts --timeout is reported as one"
 )
 def test_a_survivor_that_outlasts_the_timeout_is_a_survivor(
-    small_repo: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    repo = build_repo(tmp_path / "repo")
+    # why: the limit is a multiple of the baseline, so a longer run absorbs a stall
+    with (repo / "tests" / "test_calc.py").open("a") as tests:
+        tests.write(SLOW_TEST)
+
     status, printed, _ = run(
         capsys,
-        small_repo,
+        repo,
         f"calc.py:{LABEL_LINE}",
         "--tests",
         "tests/test_calc.py",
