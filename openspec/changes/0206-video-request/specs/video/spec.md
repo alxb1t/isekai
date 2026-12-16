@@ -115,6 +115,7 @@ source's, and the record holds what shaped the clip.
 
 The system SHALL refuse a video request, writing nothing, when the prompt is empty, the image is an edit with no image
 yet, half of either side of the image is no multiple of 16, or a video of the same image has the same prompt and seed.
+It SHALL hold the last as the record is published, and SHALL refuse, making no directory, an image deleted meanwhile.
 
 Each would spend a session's time on a clip that cannot be made or is already queued or made.
 
@@ -142,11 +143,17 @@ Each would spend a session's time on a clip that cannot be made or is already qu
 - **WHEN** a video of the image holds the same prompt and seed
 - **THEN** the request is refused, naming that video, and nothing is written
 
+#### Scenario: an image deleted meanwhile
+- **Key:** `video:refusals:an-image-deleted-meanwhile`
+- **Layers:** unit
+- **WHEN** the image or its group is deleted before the record is published
+- **THEN** the request is refused, and neither a record nor the group is made
+
 ### Requirement: A failed video waits to be queued again
 
 The system SHALL offer `isekai video --again <video>`, which sets a failed video's record back to queued and drops its
-reason and what its run recorded. It SHALL refuse a video in any other state, and `--again` beside a request's
-arguments.
+reason and what its run recorded. It SHALL refuse a video in any other state, one whose recipe's digest has changed
+since its request, and `--again` beside a request's arguments.
 
 The paid stage is never retried on its own
 ([D21](../../../docs/decisions.md#d21--retries-follow-what-can-fail)), so a failed clip stays failed, with its reason,
@@ -164,11 +171,18 @@ until a person asks again.
 - **WHEN** `--again` names a queued video or a made one
 - **THEN** it is refused, naming the video's state, and its record is unchanged
 
+#### Scenario: a video of a changed recipe is refused
+- **Key:** `video:again:a-video-of-a-changed-recipe-is-refused`
+- **Layers:** unit
+- **WHEN** `--again` names a failed video whose recipe digest is not the recipe's
+- **THEN** it is refused, naming the discard of that video, and its record is unchanged
+
 ### Requirement: A delete takes a video, and every video of what goes
 
 The system SHALL delete, given a video's path, its clip, raw clip and record and nothing else. A discarded render
 SHALL take every video of its seed, and a discarded edit every video made from an image that goes, in the terminal and
-in the app. A video record that cannot be read SHALL refuse an edit's delete before anything is deleted.
+in the app. A video record that cannot be read, or a video with a clip and no record, SHALL refuse an edit's delete
+before anything is deleted.
 
 A delete leaves no likeness behind
 ([D72](../../../docs/decisions.md#d72--a-delete-has-one-owner-isekaifoundationdiscardpy)).
@@ -194,5 +208,5 @@ A delete leaves no likeness behind
 #### Scenario: an unreadable record refuses
 - **Key:** `video:discard:an-unreadable-record-refuses`
 - **Layers:** unit
-- **WHEN** an edit is deleted and a video record of its seed cannot be read
+- **WHEN** an edit is deleted and a video record of its seed cannot be read, or a video of the seed has no record
 - **THEN** the delete is refused, and every file stays

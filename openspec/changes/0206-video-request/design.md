@@ -67,6 +67,7 @@ The record keeps `prompt`, `motion` and `edited`: [The files and the record](#th
 ### D6
 
 Built in [The files and the record](#the-files-and-the-record) and [The delete](#the-delete).
+Fix note (2026-12-16, S1): an edit's delete also refuses beside a video with a clip and no record, its source unknown.
 
 ### D7
 
@@ -111,6 +112,7 @@ This change's phases are the request's, in [tasks](tasks.md).
 ### D17
 
 Built in [The request](#the-request).
+Fix note (2026-12-16, S4): `--again` also refuses a failed video whose recipe digest has changed since its request.
 
 ### D18
 

@@ -112,8 +112,8 @@ The clip is a video session's work, and this build has no video session, so a re
 **`isekai video <image> --prompt <text>`** takes a render or a baked edit's image and the whole prompt. `--motion`
 keeps a motion's name as a label, `--edited` records that a person edited the prompt, and `--seed` repeats a sampling
 seed, else one is drawn. Before anything is written it refuses a blank prompt, an edit with no image, an image with a
-side the size rule of `videos/loop-wan/video.json` cannot take, and a video that already holds the same image, prompt
-and seed.
+side the size rule of `videos/loop-wan/video.json` cannot take, a video that already holds the same image, prompt
+and seed, and an image deleted meanwhile.
 
 **A video's files** sit in its render's group: the record `<seed>.video-<k>.json`, which the request writes, the pod's
 clip `<seed>.video-<k>.raw.mp4` and the video `<seed>.video-<k>.mp4`. `k` counts per seed, so a video of an edit's
@@ -121,7 +121,8 @@ image counts on its render's seed. A video is named by its `.mp4` path, on disk 
 its digest, the source image and its digest, the size, the prompt and the seed, and an `outcome`: `queued`, `made` or
 `failed`.
 
-**`isekai video --again <video>`** queues a failed video again, under its own number, prompt and seed. `show` reads a
+**`isekai video --again <video>`** queues a failed video again, under its own number, prompt and seed, unless its recipe
+has changed since the request. `show` reads a
 video's files, and no render listing counts a video.
 
 Beside them, `show` reads a run's artifacts, versions, producers and failure records,

@@ -578,9 +578,10 @@ def write(path: Path, kind: Artifact[T], artifact: T) -> None:
     write_json(path, artifact)
 
 
-def create(path: Path, kind: Artifact[T], body: T) -> None:
+def create(path: Path, kind: Artifact[T], body: T, *, make_parent: bool = True) -> None:
     """Publish one complete file of `kind`, refusing an already occupied path."""
-    write_atomically(path, (json.dumps(body, indent=2) + "\n").encode(), exclusive=True)
+    text = json.dumps(body, indent=2) + "\n"
+    write_atomically(path, text.encode(), exclusive=True, make_parent=make_parent)
 
 
 def replace(path: Path, kind: Artifact[T], body: T) -> None:

@@ -6,7 +6,7 @@ written**, since each refusal would otherwise waste a paid clip. A failed video 
 queued again only when a person asks (D21).
 
 A record takes the next number of its render's seed, and a number a concurrent request
-took is chosen again.
+took is chosen again, the repeat and the image checked anew each time.
 
 Stdlib only at module scope.
 """
@@ -25,6 +25,7 @@ from isekai.foundation.artifacts import (
     read,
     replace,
 )
+from isekai.foundation.discard import discard_remedy
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
     EDIT_STEM,
@@ -58,16 +59,26 @@ class Queued:
 def publish(group: Path, seed: int, record: VideoRecord) -> tuple[int, Path]:
     """Create `record` as the next free video of `seed`; return its number and path.
 
+    Before each try, a video already holding the record's image, prompt and seed is
+    refused, as is an image deleted meanwhile; no directory is made.
     e.g. 42.video-1.json taken since it was chosen -> (2, 42.video-2.json)
     """
+    image = group / record["source"]
+    gone = f"{image.name} is gone, so no video was requested; give an image on disk"
     body: VideoRecord = record
     while True:
+        # The number first: a rival that lands after the checks holds this one.
         number = next_video(group, seed)
         path = video_file(group, seed, number, VIDEO_RECORD)
+        _refuse_repeat(image, seed, record["prompt"], record["seed"])
+        if not image.is_file():
+            raise Refusal(gone)
         try:
-            create(path, VIDEO_FILE, body)
+            create(path, VIDEO_FILE, body, make_parent=False)
         except FileExistsError:
             continue
+        except FileNotFoundError as deleted:
+            raise Refusal(gone) from deleted
         return number, path
 
 
@@ -95,7 +106,6 @@ def request(
     recipe = load_recipe(RECIPE)
     size = _size(image, recipe)
     sampling_seed = rng.getrandbits(SEED_BITS) if seed is None else seed
-    _refuse_repeat(image, render_seed, prompt, sampling_seed)
     record: VideoRecord = {
         "schema": VIDEO_FILE.schema,
         "recipe": recipe.id,
@@ -118,17 +128,23 @@ def again(video: Path, *, now: datetime) -> Path:
     """Queue the failed video at `video` again, and return its record's path.
 
     Its number, prompt and seed stay; its reason and what its run recorded go. A
-    video in any other state is refused, its record unchanged.
+    video in any other state, or of a recipe changed since its request, is refused,
+    its record unchanged.
     e.g. outputs/001/42.video-1.mp4 -> outputs/001/42.video-1.json, queued
     """
     video_at(video)
     path = video.absolute().with_suffix(VIDEO_RECORD)
-    body = read(path, VIDEO_FILE)
+    body = read(path, VIDEO_FILE, remedy=discard_remedy(video))
+    discarding = command("discard", shlex.quote(str(video.absolute())))
     if body["outcome"] != "failed":
-        discarding = command("discard", shlex.quote(str(video.absolute())))
         raise Refusal(
             f"the video is {body['outcome']}, not failed, and --again takes a failed "
             f"video alone; to request it anew, run `{discarding}` first"
+        )
+    if body["recipe_digest"] != load_recipe(body["recipe"]).digest:
+        raise Refusal(
+            f"the recipe {body['recipe']} has changed since this video was requested; "
+            f"run `{discarding}`, then request it anew"
         )
     queued: VideoRecord = {**body, "outcome": "queued", "at": _stamp(now)}
     queued.pop("reason", None)
@@ -188,12 +204,11 @@ def _refuse_repeat(image: Path, render_seed: int, prompt: str, seed: int) -> Non
         record = video_file(group, render_seed, number, VIDEO_RECORD)
         if not record.is_file():
             continue
-        body = read(record, VIDEO_FILE)
+        clip = video_file(group, render_seed, number, VIDEO_CLIP)
+        body = read(record, VIDEO_FILE, remedy=discard_remedy(clip))
         if (body["source"], body["prompt"], body["seed"]) != (image.name, prompt, seed):
             continue
-        video = shlex.quote(
-            str(video_file(group, render_seed, number, VIDEO_CLIP).absolute())
-        )
+        video = shlex.quote(str(clip.absolute()))
         held = f"{video} already holds this image, prompt and seed"
         if body["outcome"] == "failed":
             queueing = command("video", "--again", video)

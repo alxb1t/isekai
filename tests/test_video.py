@@ -7,6 +7,7 @@ import os
 import random
 import shlex
 import shutil
+import tempfile
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
@@ -409,28 +410,79 @@ def test_video_number_follows_any_one_file_of_the_seeds_videos(
     assert next_video(tmp_path / "absent", 42) == 1
 
 
+def _rival_takes_video_1(
+    group: Path, body: VideoRecord, monkeypatch: pytest.MonkeyPatch
+) -> Path:
+    """Have another request write `body` as video 1 once this one has chosen it."""
+    rival = group / "42.video-1.json"
+    link = os.link
+
+    def raced(source: str, destination: Path) -> None:
+        if not rival.exists():
+            rival.write_text(json.dumps(body))
+        link(source, destination)
+
+    monkeypatch.setattr(os, "link", raced)
+    return rival
+
+
 @pytest.mark.spec("video:files:a-number-is-never-taken-twice")
 def test_video_number_a_rivals_record_is_not_overwritten(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     group = _group(tmp_path)
-    rival = group / "42.video-1.json"
-    link = os.link
-
-    def raced(source: str, destination: Path) -> None:
-        # Another request takes the number after this one has chosen it.
-        if not rival.exists():
-            rival.write_bytes(b"rival")
-        link(source, destination)
-
-    monkeypatch.setattr(os, "link", raced)
+    _held(group, "42.png")
+    other: VideoRecord = {**_record(), "prompt": "she looks away"}
+    rival = _rival_takes_video_1(group, other, monkeypatch)
 
     number, path = publish(group, 42, _record())
 
     assert (number, path) == (2, group / "42.video-2.json")
-    assert rival.read_bytes() == b"rival"
+    assert rival.read_text() == json.dumps(other)
     assert read(path, VIDEO_FILE) == _record()
-    assert sorted(held.name for held in group.iterdir()) == [rival.name, path.name]
+    assert _names(group) == ["42.png", rival.name, path.name]
+
+
+@pytest.mark.spec("video:refusals:the-same-image-prompt-and-seed")
+def test_video_request_a_rivals_same_request_is_not_queued_twice(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    group = _group(tmp_path)
+    _held(group, "42.png")
+    rival = _rival_takes_video_1(group, _record(), monkeypatch)
+
+    with pytest.raises(Refusal, match="already holds this image, prompt and seed"):
+        publish(group, 42, _record())
+
+    assert _names(group) == ["42.png", rival.name]
+
+
+@pytest.mark.spec("video:refusals:an-image-deleted-meanwhile")
+def test_video_request_of_an_image_deleted_meanwhile_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    group = _group(tmp_path)
+    _held(group, "7.png")
+
+    with pytest.raises(Refusal, match=r"42\.png is gone"):
+        publish(group, 42, _record())
+
+    assert _names(group) == ["7.png"]
+
+    # The whole group goes after the image was last seen, before the record lands.
+    _held(group, "42.png")
+    mkstemp = tempfile.mkstemp
+
+    def deleted(*, dir: Path, prefix: str, suffix: str) -> tuple[int, str]:
+        shutil.rmtree(group)
+        return mkstemp(dir=dir, prefix=prefix, suffix=suffix)
+
+    monkeypatch.setattr(tempfile, "mkstemp", deleted)
+
+    with pytest.raises(Refusal, match=r"42\.png is gone"):
+        publish(group, 42, _record())
+
+    assert not group.exists()
 
 
 # --- the request ----------------------------------------------------------------
@@ -669,6 +721,42 @@ def test_video_again_refuses_a_video_that_did_not_fail(
         again(clip, now=LATER)
 
     assert record.read_bytes() == before
+
+
+@pytest.mark.spec("video:again:a-video-of-a-changed-recipe-is-refused")
+def test_video_again_refuses_a_video_of_a_changed_recipe(tmp_path: Path) -> None:
+    clip, body = _queued(tmp_path, "failed")
+    record = clip.with_suffix(VIDEO_RECORD)
+    stale: VideoRecord = {**body, "recipe_digest": "a" * 64}
+    replace(record, VIDEO_FILE, stale)
+    before = record.read_bytes()
+
+    with pytest.raises(Refusal, match="loop-wan has changed") as refused:
+        again(clip, now=LATER)
+
+    assert f"`python -m isekai discard {shlex.quote(str(clip))}`" in str(refused.value)
+    assert record.read_bytes() == before
+
+
+@pytest.mark.spec_exempt("structural: an unreadable record names a fix that works")
+@pytest.mark.parametrize(
+    "asked",
+    [
+        lambda clip: again(clip, now=LATER),
+        lambda clip: _ask(clip.parent / "42.png"),
+    ],
+    ids=["again", "request"],
+)
+def test_video_an_unreadable_record_names_the_discard_of_its_video(
+    asked: Callable[[Path], object], tmp_path: Path
+) -> None:
+    clip, _ = _queued(tmp_path, "failed")
+    clip.with_suffix(VIDEO_RECORD).write_text("{ not json")
+
+    with pytest.raises(Refusal) as refused:
+        asked(clip)
+
+    assert f"`python -m isekai discard {shlex.quote(str(clip))}`" in str(refused.value)
 
 
 @pytest.mark.spec_exempt("structural: --again takes a video's path")
@@ -932,3 +1020,22 @@ def test_video_discard_takes_nothing_beside_an_unreadable_record(
     clip = shlex.quote(str(group / "42.video-2.mp4"))
     assert f"`python -m isekai discard {clip}`" in str(refused.value)
     assert tree(library) == before
+
+
+@pytest.mark.spec("video:discard:an-unreadable-record-refuses")
+@pytest.mark.parametrize("held", [(VIDEO_CLIP,), (VIDEO_CLIP, VIDEO_RAW), (VIDEO_RAW,)])
+def test_video_discard_takes_nothing_beside_a_video_with_no_record(
+    held: tuple[str, ...], tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+    _held(group, "42.png", *(f"42.video-1{suffix}" for suffix in held))
+    _edit(group, 1, "42.png")
+    before = _names(group)
+
+    with pytest.raises(Refusal, match="has no record") as refused:
+        discard_edit(group / "42.edit-1.png")
+
+    assert _names(group) == before
+    named = shlex.quote(str(video_file(group, 42, 1, held[0])))
+    fix = f"python -m isekai discard {named}" if VIDEO_CLIP in held else named
+    assert fix in str(refused.value)

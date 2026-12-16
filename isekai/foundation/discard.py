@@ -16,6 +16,7 @@ from typing import NamedTuple
 
 from isekai.foundation.artifacts import EDIT_FILE, VIDEO_FILE, read
 from isekai.foundation.library import named_thumbnail
+from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
     DESCRIPTION,
     OUTPUTS,
@@ -25,6 +26,7 @@ from isekai.foundation.run import (
     SHEETS,
     SOURCES,
     VIDEO_CLIP,
+    VIDEO_RAW,
     VIDEO_RECORD,
     Run,
     approval_of,
@@ -172,23 +174,37 @@ def _chain(group: Path, seed: int, number: int) -> list[int]:
     return sorted(taken)
 
 
+def discard_remedy(clip: Path) -> str:
+    """Return the fix for a video whose record cannot be read: discard it.
+
+    e.g. 42.video-1.mp4 -> "run `... discard .../42.video-1.mp4`, which deletes..."
+    """
+    discarding = command("discard", shlex.quote(str(clip.absolute())))
+    return f"run `{discarding}`, which deletes that video"
+
+
 def _videos_of(group: Path, seed: int, edits: Iterable[int]) -> list[int]:
     """Return the numbers of `seed`'s videos made from an image of edits `edits`.
 
     Every video record of the seed is read, and one that cannot be read is refused,
-    so a caller deletes nothing first.
+    as is a video with a clip and no record, whose source is unknown, so a caller
+    deletes nothing first.
     e.g. 42.video-2's source is 42.edit-1.png, edits [1] -> [2]
     """
     images = {edit_files(group, seed, each)[0].name for each in edits}
     taken: list[int] = []
     for number in video_numbers(group, seed):
         record = video_file(group, seed, number, VIDEO_RECORD)
+        clip = video_file(group, seed, number, VIDEO_CLIP)
         if not record.is_file():
-            continue
-        clip = shlex.quote(str(video_file(group, seed, number, VIDEO_CLIP)))
-        discarding = command("discard", clip)
-        remedy = f"run `{discarding}`, which deletes that video"
-        if read(record, VIDEO_FILE, remedy=remedy)["source"] in images:
+            # A pod's clip alone is no video's path, so `discard` cannot take it.
+            raw = shlex.quote(str(video_file(group, seed, number, VIDEO_RAW)))
+            fix = discard_remedy(clip) if clip.is_file() else f"delete {raw}"
+            raise Refusal(
+                f"video {number} of {seed} has no record, so the image it was made "
+                f"from is unknown; {fix}"
+            )
+        if read(record, VIDEO_FILE, remedy=discard_remedy(clip))["source"] in images:
             taken.append(number)
     return taken
 
