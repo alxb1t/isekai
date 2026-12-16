@@ -12,29 +12,30 @@ The request half of the video backend: each phase is free, and none rents a GPU.
 
 ## 1 — the recipe, its digest pinned, and its model list, derived and bound to the graph
 
-- [ ] 1.1 Write `videos/loop-wan/graph.json`, the block under **The graph** of [brief](brief.md) as it stands, and
+- [x] 1.1 Write `videos/loop-wan/graph.json`, the block under **The graph** of [brief](brief.md) as it stands, and
   `videos/loop-wan/video.json` of [The recipe](design.md#the-recipe).
   Verify: `uv run python -m json.tool videos/loop-wan/graph.json` exits `0`.
-- [ ] 1.2 Add `isekai/foundation/video.py`, its `ANCHORS` row in `tests/test_package_paths.py`, and load tests in
+- [x] 1.2 Add `isekai/foundation/video.py`, its `ANCHORS` row in `tests/test_package_paths.py`, and load tests in
   `tests/test_video.py`: `test_video_recipe_*`, keyed `a-tracked-recipe-loads` and `a-wrong-key-is-refused`.
   Verify: `uv run pytest tests/test_video.py -k recipe` passes.
-- [ ] 1.3 Add a `video.py` row to both tables of `isekai/foundation/README.md`, then run
+- [x] 1.3 Add a `video.py` row to both tables of `isekai/foundation/README.md`, then run
   `uv run python -m tools.derive_imported_by`. Verify: `uv run pytest tests/test_docs.py` passes.
-- [ ] 1.4 Add `VIDEO_PINNED` to `tests/test_flow.py`; `test_video_pinned_*`, keyed `a-changed-file-fails-the-pin`, and
+- [x] 1.4 Add `VIDEO_PINNED` to `tests/test_flow.py`; `test_video_pinned_*`, keyed `a-changed-file-fails-the-pin`, and
   `test_video_changelog_*`, keyed `the-digest-is-recorded`. The latter needs this phase's changelog entry to name it.
   Verify: `uv run pytest tests/test_flow.py -k video_pinned` passes.
-- [ ] 1.5 Write `config/video_models.json`, **The model list** of [brief](brief.md), and `tools/derive_video_models.py`
+- [x] 1.5 Write `config/video_models.json`, **The model list** of [brief](brief.md), and `tools/derive_video_models.py`
   in `derive_placement`'s shape, importing nothing of `isekai`; add it to `DERIVERS` of `tests/test_derivation.py`.
   Verify: `git grep -n "derive_video_models" -- tests/test_derivation.py` prints a line.
-- [ ] 1.6 Add `test_video_manifest_*` to `tests/test_video.py`, keyed `video:models:*`: the graph's files against both
+- [x] 1.6 Add `test_video_manifest_*` to `tests/test_video.py`, keyed `video:models:*`: the graph's files against both
   manifests (`graph_model_files`, `undeclared_files`), and `derive()` with `published_digest` replaced.
   Verify: `uv run pytest tests/test_video.py -k video_manifest` passes.
 - [ ] 1.7 Add to the `drift` recipe of `Makefile`, after `tools.derive_placement`, the line below, tab-indented as its
-  neighbours; `gate` is unchanged. Verify: `grep -c "tools.derive_video_models" Makefile` prints `1`.
+  neighbours; `gate` is unchanged.
   ```diff
   + uv run python -m tools.derive_video_models
   ```
-- [ ] 1.8 Leave the image's manifest and record as they are.
+  Verify: `grep -c "tools.derive_video_models" Makefile` prints `1`.
+- [x] 1.8 Leave the image's manifest and record as they are.
   Verify: `git diff --exit-code main -- config/models.json config/image.json` exits `0`.
 
 ## 2 — a video's file names, its record and the run view that knows them
