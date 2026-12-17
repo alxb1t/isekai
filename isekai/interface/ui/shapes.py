@@ -250,7 +250,6 @@ class VideoOffer(TypedDict):
     recipes: dict[str, str]
     size: list[int]
     fps: int
-    frames: int
     seconds: int
     least: int
     most: int

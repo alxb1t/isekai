@@ -751,6 +751,7 @@ def _video_body(done: Done, seen: Seen) -> dict[str, object]:
         "prompt": prompt,
         "edited": False,
         "seed": offer["seed"],
+        "seconds": offer["seconds"],
         "edit": None,
     }
 

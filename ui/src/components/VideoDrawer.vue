@@ -197,7 +197,7 @@ onMounted(() => {
             </span>
             <figcaption class="video-dialog__caption mono">
               <span>{{ video.name }}</span><span>{{ video.motion }}</span
-              ><span class="session__said" data-tile-state>{{ video.state }}</span>
+              ><span class="session__said" data-tile-state>{{ video.said }}</span>
             </figcaption>
           </figure>
         </div>

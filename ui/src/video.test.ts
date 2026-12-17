@@ -14,12 +14,14 @@ import {
   composed,
   leaveAsk,
   leaveGuard,
+  lengthened,
   motionGroups,
   opened,
   remadeFrom,
   removable,
   reseeded,
   retryable,
+  shapeLine,
   shownPrompt,
   stepped,
   together,
@@ -41,7 +43,6 @@ const offer: VideoOffer = {
   recipes: { breathing: 'loop-wan', 'camera only': 'loop-wan' },
   size: [416, 608],
   fps: 32,
-  frames: 160,
   seconds: 5,
   least: 2,
   most: 10,
@@ -49,7 +50,14 @@ const offer: VideoOffer = {
   seed: '11',
 }
 
-const bake = (state: Bake['state']): Bake => ({ k: 1, placed_on: null, baked_at: null, edit: 'tattoo', state, reason: null })
+/* The offer with a one-way motion beside its loop motions: one that runs to the offer's most. */
+const both: VideoOffer = {
+  ...offer,
+  prompts: { ...offer.prompts, 'walks away': 'She walks away.' },
+  recipes: { ...offer.recipes, 'walks away': 'oneway-wan' },
+}
+
+const bake =(state: Bake['state']): Bake => ({ k: 1, placed_on: null, baked_at: null, edit: 'tattoo', state, reason: null })
 
 const render = { collection: 'wedding', digest: 'a1b2c3d4e5f6', flow: 'summon-anime-wai', version: 'v2', seed: '41' }
 
@@ -177,11 +185,6 @@ spec('ui:make-video:each-motion-keeps-its-edit', () => {
 })
 
 spec('ui:make-video:the-motions-are-grouped', () => {
-  const both: VideoOffer = {
-    ...offer,
-    prompts: { ...offer.prompts, 'walks away': 'She walks away.' },
-    recipes: { ...offer.recipes, 'walks away': 'oneway-wan' },
-  }
   expect(motionGroups(both)).toEqual([
     { label: 'loop', motions: ['breathing', 'camera only'] },
     { label: 'one-way', motions: ['walks away'] },
@@ -211,12 +214,20 @@ spec('ui:make-video:the-composed-prompt-comes-back', () => {
 
 spec('ui:make-video:queue-sends-what-shows', () => {
   const edited = typed(chosen(opened(offer), 'camera only'), 'She waits.')
-  expect(asked(edited, 2)).toEqual({ motion: 'camera only', prompt: 'She waits.', edited: true, seed: '11', edit: 2 })
-  expect(asked(opened(offer), null)).toEqual({
+  expect(asked(edited, 2)).toEqual({
+    motion: 'camera only',
+    prompt: 'She waits.',
+    edited: true,
+    seed: '11',
+    seconds: 5,
+    edit: 2,
+  })
+  expect(asked(lengthened(opened(offer), -1), null)).toEqual({
     motion: 'breathing',
     prompt: 'She breathes.',
     edited: false,
     seed: '11',
+    seconds: 4,
     edit: null,
   })
 
@@ -226,8 +237,60 @@ spec('ui:make-video:queue-sends-what-shows', () => {
 
   // *New seed* takes the fresh offer's seed alone: the prompts and the edit stay.
   const next = reseeded(edited, { ...offer, prompts: { breathing: 'other' }, seed: '12' })
-  expect(asked(next, 2)).toEqual({ motion: 'camera only', prompt: 'She waits.', edited: true, seed: '12', edit: 2 })
+  expect(asked(next, 2)).toEqual({
+    motion: 'camera only',
+    prompt: 'She waits.',
+    edited: true,
+    seed: '12',
+    seconds: 5,
+    edit: 2,
+  })
   expect(shownPrompt(chosen(next, 'breathing'))).toBe('She breathes.')
+})
+
+spec('ui:make-video:the-seconds-step-within-the-bounds', () => {
+  const one = chosen(opened(both), 'walks away')
+  let held = one
+  for (let second = one.seconds; second < both.most; second++) {
+    expect(held.seconds).toBe(second)
+    held = lengthened(held, 1)
+  }
+  expect(held.seconds).toBe(both.most)
+  expect(lengthened(held, 1).seconds).toBe(both.most)
+
+  for (let second = both.most; second > both.least; second--) {
+    expect(held.seconds).toBe(second)
+    held = lengthened(held, -1)
+  }
+  expect(held.seconds).toBe(both.least)
+  expect(lengthened(held, -1).seconds).toBe(both.least)
+
+  // The keys are `-` and `=`, and the screen holds no bound of its own.
+  expect(screen).toContain("keys: plain('Minus')")
+  expect(screen).toContain("keys: plain('Equal')")
+  expect(screen).toContain('mostSeconds(held)')
+})
+
+spec('ui:make-video:a-loop-motion-caps-the-seconds', () => {
+  let held = chosen(opened(both), 'walks away')
+  for (let second = held.seconds; second < both.most; second++) held = lengthened(held, 1)
+  expect(held.seconds).toBe(10)
+
+  const loop = chosen(held, 'breathing')
+  expect(loop.seconds).toBe(both.loop_most)
+  expect(lengthened(loop, 1).seconds).toBe(both.loop_most)
+  expect(asked(loop, null).seconds).toBe(both.loop_most)
+
+  // Choosing a one-way motion again lifts the cap, and stepping reaches the most.
+  expect(lengthened(chosen(loop, 'walks away'), 1).seconds).toBe(both.loop_most + 1)
+})
+
+spec('ui:make-video:the-shape-line-follows-the-seconds', () => {
+  expect(shapeLine(opened(offer))).toBe('416×608 · 32 fps · 160 frames · 5 s')
+  let held = chosen(opened(both), 'walks away')
+  for (let second = held.seconds; second < both.most; second++) held = lengthened(held, 1)
+  expect(shapeLine(held)).toBe('416×608 · 32 fps · 320 frames · 10 s')
+  expect(screen).toContain('{{ shapeLine(held) }}')
 })
 
 spec('ui:make-video:leaving-with-an-edit-asks', async () => {
@@ -269,7 +332,14 @@ spec('ui:make-video:leaving-with-an-edit-asks', async () => {
 spec('ui:make-video:make-another-is-filled-from-the-video', () => {
   const made = { ...detail(null, 'made'), motion: 'camera only', prompt: 'She waits.', edited: true, seed: '7' }
   const held = opened({ ...offer, seed: '12' }, made)
-  expect(asked(held, null)).toEqual({ motion: 'camera only', prompt: 'She waits.', edited: true, seed: '12', edit: null })
+  expect(asked(held, null)).toEqual({
+    motion: 'camera only',
+    prompt: 'She waits.',
+    edited: true,
+    seed: '12',
+    seconds: 5,
+    edit: null,
+  })
   // The prefilled edit is an edit, so leaving asks.
   expect(leaveAsk(held)?.title).toBe('Your prompt for camera only is edited')
   // A motion the recipe no longer offers, or none, opens on the first, holding the prompt as its edit.

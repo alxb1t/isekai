@@ -183,7 +183,8 @@
   gap: 8px;
 }
 
-.video__seed {
+.video__seed,
+.video__seconds {
   overflow-wrap: anywhere;
   font-size: 11px;
   color: var(--ink-2);

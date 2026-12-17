@@ -8,7 +8,7 @@ The phases run from the record's seconds to the documents: the graph's length, t
 - [x] 2 — the graph's length by role in both recipes; both recipes re-pinned · hard
 - [x] 3 — the chain: segments in turn, each kept as `raw-<n>`, the last frame uploaded, resume, the join and its finish · hard
 - [x] 4 — progress by segment, the quote by segments · moderate
-- [ ] 5 — ① the seconds field and its clamp, the shape line; the drawer's `running n/m` · moderate
+- [x] 5 — ① the seconds field and its clamp, the shape line; the drawer's `running n/m` · moderate
 - [ ] 6 — the documents: D78, J10 in `ui/design/spec.md`, the operator's pages · moderate
 
 ## 1 — `seconds` in the record, `--seconds` and its refusals, `--again` keeps it, the offer carries it
@@ -69,13 +69,13 @@ The phases run from the record's seconds to the documents: the graph's length, t
 
 ## 5 — ① the seconds field and its clamp, the shape line; the drawer's `running n/m`
 
-- [ ] 5.1 `VIDEO_KEYS` in `isekai/interface/ui/routes/keys.py` gains `seconds`, `_asked` in `isekai/interface/ui/routes/videos.py` unpacks it and refuses one that is no whole number, `queue` in `isekai/interface/ui/videos.py` passes `--seconds=N`, and `ui/src/types.ts` gives `VideoAsk` the field; `ui/src/test/wire.json` lists the key. `tests/test_ui_videos.py` gains `test_queue_sends_seconds_to_the_verb`, and its queue payloads and `tests/record.py`'s video body send `seconds`; rerun `uv run python -m tests.record`.
+- [x] 5.1 `VIDEO_KEYS` in `isekai/interface/ui/routes/keys.py` gains `seconds`, `_asked` in `isekai/interface/ui/routes/videos.py` unpacks it and refuses one that is no whole number, `queue` in `isekai/interface/ui/videos.py` passes `--seconds=N`, and `ui/src/types.ts` gives `VideoAsk` the field; `ui/src/test/wire.json` lists the key. `tests/test_ui_videos.py` gains `test_queue_sends_seconds_to_the_verb`, and its queue payloads and `tests/record.py`'s video body send `seconds`; rerun `uv run python -m tests.record`.
   Verify: `uv run pytest tests/test_ui_videos.py -k test_queue_sends_seconds_to_the_verb` exits `0`.
-- [ ] 5.2 `ui/src/video.ts` holds the screen's seconds from the offer's default, steps it within `least` and `most`, caps it at `loop_most` for a loop motion, clamps it when one is chosen, and sends it in `asked`; `ui/src/views/MakeVideo.vue` shows − and + beside the seed on keys `-` and `=`, and reads the shape line as fps × seconds ([D8](design.md#d8)). `ui/src/video.test.ts` tests the step, the clamp and the line.
+- [x] 5.2 `ui/src/video.ts` holds the screen's seconds from the offer's default, steps it within `least` and `most`, caps it at `loop_most` for a loop motion, clamps it when one is chosen, and sends it in `asked`; `ui/src/views/MakeVideo.vue` shows − and + beside the seed on keys `-` and `=`, and reads the shape line as fps × seconds ([D8](design.md#d8)). `ui/src/video.test.ts` tests the step, the clamp and the line.
   Verify: `npm --prefix ui run test -- src/video.test.ts` exits `0`.
-- [ ] 5.3 Remove the constant `FRAMES = 160` and the offer's frame count from `isekai/pipeline/video.py` and `isekai/interface/ui/shapes.py`; run `uv run python -m tools.derive_wire`, and drop the count from the fixture of `ui/src/video.test.ts`, the offer assertion of `tests/test_ui_videos.py` and the offer test of `tests/test_video.py`, which holds the clip to `FRAMES`: it then holds each graph's `kept` to 2 × 16 × `SECONDS`.
+- [x] 5.3 Remove the constant `FRAMES = 160` and the offer's frame count from `isekai/pipeline/video.py` and `isekai/interface/ui/shapes.py`; run `uv run python -m tools.derive_wire`, and drop the count from the fixture of `ui/src/video.test.ts`, the offer assertion of `tests/test_ui_videos.py` and the offer test of `tests/test_video.py`, which holds the clip to `FRAMES`: it then holds each graph's `kept` to 2 × 16 × `SECONDS`.
   Verify: `git grep -n -w 'FRAMES' -- isekai tests` prints nothing.
-- [ ] 5.4 `sessionGrids` in `ui/src/videoSession.ts` carries a running video's segment, and `ui/src/components/VideoDrawer.vue` reads its tile `running n/m` for a chain and `running` for a one-pass clip; `ui/src/components/VideoDrawer.test.ts` tests both.
+- [x] 5.4 `sessionGrids` in `ui/src/videoSession.ts` carries a running video's segment, and `ui/src/components/VideoDrawer.vue` reads its tile `running n/m` for a chain and `running` for a one-pass clip; `ui/src/components/VideoDrawer.test.ts` tests both.
   Verify: `npm --prefix ui run test -- src/components/VideoDrawer.test.ts` exits `0`.
 
 ## 6 — the documents: D78, J10 in `ui/design/spec.md`, the operator's pages

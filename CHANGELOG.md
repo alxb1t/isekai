@@ -22,6 +22,9 @@ its new digest.
   byte-writer guard names `keep` as the one writer of `isekai/pipeline/video.py` (0212 D9).
 - A chain says `segment n/of` on stderr and prints a `segment` line before each segment, and the app's job places the
   running segment of its video (0212 D6). A video is quoted as its segments, a recorded duration taken a segment (0212 D7).
+- The make-a-video screen has a seconds field, stepped by `-` and `=` within the offer's bounds and held to a loop's
+  most for a loop motion; the queue sends it and the shape line reads fps × seconds. The offer holds no frame count, and
+  a chain's drawer tile reads `running n/m` (0212 D6, D8).
 
 ## [0.94.0] - 2026-12-17
 

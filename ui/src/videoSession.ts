@@ -116,9 +116,17 @@ export function confirmation(
 /** A video as the drawer reads it: the slot's state, a waiting one read as running or queued again. */
 export type DrawnState = 'waiting' | 'running' | 'made' | 'failed' | 'queued again'
 
-/** One video in the drawer: its tile, and its state. */
+/** One video in the drawer: its tile, its state, and the words the tile reads. */
 export interface SessionTile extends VideoTile {
   state: DrawnState
+  said: string
+}
+
+/** Return the words a tile reads: its state, and for a running chain the segment it is on.
+    e.g. a running video on segment 2 of 2 -> "running 2/2"; a one-pass clip -> "running" */
+export function tileSaid(state: DrawnState, one: SessionVideo): string {
+  const chain = state === 'running' && one.segment !== undefined && (one.segments ?? 0) > 1
+  return chain ? `${state} ${one.segment}/${one.segments}` : state
 }
 
 /** One collection's tiles in the drawer, in the order the session makes them. */
@@ -148,7 +156,8 @@ export function sessionGrids(session: JobSession, running: boolean): SessionGrid
           : running
             ? 'waiting'
             : 'queued again'
-    rows.set(one.collection, [...(rows.get(one.collection) ?? []), { ...tile(one), state }])
+    const drawn = { ...tile(one), state, said: tileSaid(state, one) }
+    rows.set(one.collection, [...(rows.get(one.collection) ?? []), drawn])
   })
   return [...rows].map(([collection, tiles]) => ({ collection, tiles }))
 }

@@ -74,11 +74,11 @@ from isekai.foundation.run import (
 from isekai.interface.cli import build_parser, dispatch
 from isekai.interface.wiring import wiring_from
 from isekai.pipeline.video import (
-    FRAMES,
     LEAST,
     LOOP_MOST,
     MOST,
     RECIPES,
+    SAMPLED,
     SECONDS,
     Offer,
     Queued,
@@ -1233,7 +1233,6 @@ def test_video_offer_holds_what_a_request_takes_and_writes_nothing(
         recipes={**dict.fromkeys(loop, RECIPE), **dict.fromkeys(one_way, ONE_WAY)},
         size=[416, 608],
         fps=32,
-        frames=160,
         seconds=5,
         least=2,
         most=10,
@@ -1245,7 +1244,7 @@ def test_video_offer_holds_what_a_request_takes_and_writes_nothing(
     assert sorted(RECIPES) == registry.tracked_recipes()
     for name in RECIPES:
         kept = registry.load_recipe(name).graph()["kept"]["inputs"]["length"]
-        assert kept == FRAMES
+        assert kept == 2 * SAMPLED * SECONDS
 
 
 # --- again -----------------------------------------------------------------------

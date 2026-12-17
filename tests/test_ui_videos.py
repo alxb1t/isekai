@@ -61,8 +61,22 @@ def _image(tmp_path: Path) -> Path:
     return image
 
 
-def _queue(image: Path, *, seed: int = 5, edited: bool = True) -> int:
-    return queue(image, motion="breathing", prompt=PROMPT, edited=edited, seed=seed)
+def _queue(
+    image: Path,
+    *,
+    seed: int = 5,
+    edited: bool = True,
+    seconds: int = 5,
+    motion: str = "breathing",
+) -> int:
+    return queue(
+        image,
+        motion=motion,
+        prompt=PROMPT,
+        edited=edited,
+        seed=seed,
+        seconds=seconds,
+    )
 
 
 def _names(group: Path) -> list[str]:
@@ -87,6 +101,15 @@ def test_queue_writes_what_was_sent_and_answers_its_number(tmp_path: Path) -> No
     assert read(image.parent / "42.video-2.json", VIDEO_FILE)["edited"] is False
 
 
+@pytest.mark.spec("ui:video:queue-runs-the-verb")
+def test_queue_sends_seconds_to_the_verb(tmp_path: Path) -> None:
+    image = _image(tmp_path)
+
+    _queue(image, seconds=8, motion="walks away")
+
+    assert read(image.parent / "42.video-1.json", VIDEO_FILE)["seconds"] == 8
+
+
 @pytest.mark.spec("ui:video:a-refusal-is-the-verbs")
 def test_queue_answers_the_verbs_refusal_and_writes_no_second_record(
     tmp_path: Path,
@@ -100,6 +123,11 @@ def test_queue_answers_the_verbs_refusal_and_writes_no_second_record(
     said = str(refused.value)
     assert said.startswith(f"{image}: ")
     assert "already holds this image, prompt and seed" in said
+    assert _names(image.parent) == ["42.png", "42.video-1.json"]
+
+    with pytest.raises(Refusal):
+        _queue(image, seed=6, seconds=11)
+
     assert _names(image.parent) == ["42.png", "42.video-1.json"]
 
 
@@ -365,7 +393,9 @@ def test_offer_is_served_for_a_render_and_its_bake_and_writes_nothing(
         "Anime illustration, smooth natural motion. "
     )
     assert (render_offer["size"], bake_offer["size"]) == ([416, 608], [320, 480])
-    assert (render_offer["fps"], render_offer["frames"]) == (32, 160)
+    assert "frames" not in render_offer
+    assert (render_offer["fps"], render_offer["seconds"]) == (32, 5)
+    assert [render_offer[key] for key in ("least", "most", "loop_most")] == [2, 10, 5]
     assert str(int(render_offer["seed"])) == render_offer["seed"]
     assert bake_offer["prompts"] == render_offer["prompts"]
     assert bake_offer["recipes"] == render_offer["recipes"]
@@ -386,6 +416,7 @@ BODY: dict[str, Any] = {
     "prompt": PROMPT,
     "edited": True,
     "seed": "18446744073709551615",
+    "seconds": 5,
     "edit": 1,
 }
 
@@ -673,6 +704,9 @@ def test_video_writes_are_refused_while_the_video_job_holds_the_collection(
         ("edited", "yes", "edited"),
         ("seed", 5, "seed"),
         ("seed", "18446744073709551616", "seed"),
+        ("seconds", "5", "seconds"),
+        ("seconds", 5.5, "seconds"),
+        ("seconds", True, "seconds"),
         ("edit", True, "edit"),
         ("edit", 0, "edit"),
         ("edit", "1", "edit"),

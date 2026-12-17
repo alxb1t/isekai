@@ -10,21 +10,35 @@ import { noun } from './words'
    *Make another* go, and back; how Compare plays its videos and where it goes back to; and the
    chain's views, its rows' words and the walk over them. */
 
-/* What the screen holds: the offer, the motion chosen, each edited motion's prompt and the seed. */
+/* What the screen holds: the offer, the motion chosen, each edited motion's prompt, the seed and the seconds. */
 export interface Screen {
   offer: VideoOffer
   motion: string
   edits: Readonly<Record<string, string>>
   seed: string
+  seconds: number
 }
 
-/** Return the screen as it opens, with the offer's seed: on its first motion with no edit, or
-    filled from a video, on that video's motion, its prompt held as an edit where the video's was
-    edited or its motion is not offered. */
+/* The recipe that closes a ring, whose motions run no longer than the offer's `loop_most`. */
+const LOOP = 'loop-wan'
+
+/** Return the most seconds the chosen motion may run: the offer's, and a loop's for a loop motion. */
+export const mostSeconds = (held: Screen): number =>
+  held.offer.recipes[held.motion] === LOOP ? held.offer.loop_most : held.offer.most
+
+/* Return the screen with its seconds held within the offer's least and the chosen motion's most. */
+const within = (held: Screen): Screen => ({
+  ...held,
+  seconds: Math.min(mostSeconds(held), Math.max(held.offer.least, held.seconds)),
+})
+
+/** Return the screen as it opens, with the offer's seed and seconds: on its first motion with no
+    edit, or filled from a video, on that video's motion, its prompt held as an edit where the
+    video's was edited or its motion is not offered. */
 export function opened(offer: VideoOffer, from?: VideoDetail): Screen {
   const motions = Object.keys(offer.prompts)
   const kept = motions.find((motion) => motion === from?.motion)
-  const held: Screen = { offer, motion: kept ?? motions[0] ?? '', edits: {}, seed: offer.seed }
+  const held = within({ offer, motion: kept ?? motions[0] ?? '', edits: {}, seed: offer.seed, seconds: offer.seconds })
   if (from === undefined || (kept !== undefined && !from.edited)) return held
   return typed(held, from.prompt)
 }
@@ -32,10 +46,21 @@ export function opened(offer: VideoOffer, from?: VideoDetail): Screen {
 /** Return the prompt the box shows: the motion's edit, else its composed one. */
 export const shownPrompt = (held: Screen): string => held.edits[held.motion] ?? held.offer.prompts[held.motion] ?? ''
 
-export const chosen = (held: Screen, motion: string): Screen => ({ ...held, motion })
+/** Return the screen on `motion`, its seconds clamped to what that motion may run. */
+export const chosen = (held: Screen, motion: string): Screen => within({ ...held, motion })
+
+/** Return the screen with its seconds `by` away, held between the offer's least and the motion's most. */
+export const lengthened = (held: Screen, by: -1 | 1): Screen => within({ ...held, seconds: held.seconds + by })
+
+/** Return the clip's shape line: its size, frame rate, frames and seconds.
+    e.g. 416×608 at 32 fps and 10 s -> "416×608 · 32 fps · 320 frames · 10 s" */
+export function shapeLine(held: Screen): string {
+  const { size, fps } = held.offer
+  return `${size[0]}×${size[1]} · ${fps} fps · ${fps * held.seconds} frames · ${held.seconds} s`
+}
 
 /* What the screen calls each recipe's group of motions. */
-const GROUPS: Readonly<Record<string, string>> = { 'loop-wan': 'loop', 'oneway-wan': 'one-way' }
+const GROUPS: Readonly<Record<string, string>> = { [LOOP]: 'loop', 'oneway-wan': 'one-way' }
 
 /** Return the offer's motions in a labelled group for each recipe, in the offer's order.
     e.g. breathing and walks away -> loop [breathing], one-way [walks away] */
@@ -69,13 +94,14 @@ export function typed(held: Screen, text: string): Screen {
 /** Return the screen with a fresh offer's seed, and nothing else of it. */
 export const reseeded = (held: Screen, offer: VideoOffer): Screen => ({ ...held, seed: offer.seed })
 
-/** Return what *Queue* sends, `edit` the bake's number or null for the render. */
+/** Return what *Queue* sends, `edit` the bake's number or null for the render, with the seconds shown. */
 export function asked(held: Screen, edit: number | null): VideoAsk {
   return {
     motion: held.motion,
     prompt: shownPrompt(held),
     edited: held.motion in held.edits,
     seed: held.seed,
+    seconds: held.seconds,
     edit,
   }
 }

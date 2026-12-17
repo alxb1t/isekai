@@ -295,7 +295,6 @@
   "GET /api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos/offer": {
     "shape": {
       "fps": "int",
-      "frames": "int",
       "least": "int",
       "loop_most": "int",
       "most": "int",

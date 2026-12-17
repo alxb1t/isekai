@@ -217,7 +217,6 @@ export interface VideoOffer {
   recipes: Record<string, string>
   size: number[]
   fps: number
-  frames: number
   seconds: number
   least: number
   most: number

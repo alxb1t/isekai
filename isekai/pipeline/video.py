@@ -85,8 +85,6 @@ RECIPES = (RECIPE, ONE_WAY)
 VIDEO_DEADLINE = 1800.0
 # The frames a second a finished video plays at.
 FPS = 32
-# The frames a finished video holds, the length each recipe's graph keeps.
-FRAMES = 160
 # The seconds a video runs when none is asked for, the fewest and the most it may
 # run, the most a loop may run, and the longest one segment of a chain runs.
 SECONDS = 5
@@ -525,7 +523,6 @@ class Offer:
     recipes: dict[str, str]
     size: list[int]
     fps: int
-    frames: int
     seconds: int
     least: int
     most: int
@@ -554,7 +551,6 @@ def offer(
         recipes=recipes,
         size=_size(image, load_recipe(RECIPE)),
         fps=FPS,
-        frames=FRAMES,
         seconds=SECONDS,
         least=LEAST,
         most=MOST,

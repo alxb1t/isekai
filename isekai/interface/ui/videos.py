@@ -127,13 +127,21 @@ def playable(group: Path, seed: int, k: int) -> Path:
     return clip
 
 
-def queue(image: Path, *, motion: str, prompt: str, edited: bool, seed: int) -> int:
+def queue(
+    image: Path, *, motion: str, prompt: str, edited: bool, seed: int, seconds: int
+) -> int:
     """Queue a video of `image` by `isekai video`, and return its number.
 
     e.g. outputs/001/42.png -> 1, for 42.video-1.json
     """
     # `=` joins a value to its flag, so one that opens with `-` is no flag.
-    argv = ["video", f"--motion={motion}", f"--prompt={prompt}", f"--seed={seed}"]
+    argv = [
+        "video",
+        f"--motion={motion}",
+        f"--prompt={prompt}",
+        f"--seed={seed}",
+        f"--seconds={seconds}",
+    ]
     if edited:
         argv.append("--edited")
     written = _child(*argv, str(image.absolute()))
