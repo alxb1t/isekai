@@ -31,7 +31,7 @@ import { useKeys } from '../composables/useKeys'
 import { useCollectionStore } from '../stores/collection'
 import { isControl, plain, shifted } from '../stores/keys'
 import type { Bake, RenderDetail, VideoDetail } from '../types'
-import { chainStep, comparable, remadeFrom, removable, retryable, videoFrom, videoOffered, videoTo } from '../video'
+import { backTo, chainStep, comparable, remadeFrom, removable, retryable, videoFrom, videoOffered, videoTo } from '../video'
 import { offerTo } from '../viewkey'
 
 /* An image's large view (design spec J5·2): the image on `ground-media`, the
@@ -119,10 +119,6 @@ function walk(by: -1 | 1): void {
   if (to !== null) void router.replace(to)
 }
 
-/* The large view of the image a video was made from: the render's, or bake `from`'s. */
-const sourceView = (from: number | null) =>
-  from === null ? { name: 'render', params: params.value } : { name: 'bake', params: { ...params.value, k: String(from) } }
-
 /* Run one write of the video shown, one at a time; a refusal stays on the view. */
 async function write(run: (n: string, shown: VideoDetail) => Promise<void>): Promise<void> {
   if (props.n === undefined || video.value === null || writing.value) return
@@ -144,7 +140,7 @@ onUnmounted(() => (gone = true))
 const withdraw = () =>
   write(async (n, shown) => {
     await takeBack(place.value, n, shown)
-    if (!gone) void router.replace(sourceView(shown.edit))
+    if (!gone) void router.replace(backTo(videoFrom(props, shown)))
   })
 
 /* Queue the failed video again, then read it and the render's detail again, in place. */
@@ -217,7 +213,7 @@ const { through } = useDeletion({
   reload: () => store.reloadHub(),
   open: () => {
     if (video.value === null) void router.push(hubCell.value)
-    else void router.replace(sourceView(video.value.edit))
+    else void router.replace(backTo(videoFrom(props, video.value)))
   },
 })
 

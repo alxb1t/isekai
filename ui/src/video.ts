@@ -138,11 +138,7 @@ export function together(players: () => readonly Player[], still: boolean) {
 
 /** Return where Compare's *back* goes: the view of the video `n` it was started from, else the
     render's. */
-export function compareBack(place: Offered, n?: string): RouteLocationRaw {
-  const { collection, digest, flow, version, seed } = place
-  const params = { collection, digest, flow, version, seed }
-  return n === undefined ? { name: 'render', params } : { name: 'video', params: { ...params, n } }
-}
+export const compareBack = (place: Offered, n?: string): RouteLocationRaw => backTo(place, n)
 
 /** Return whether the large view offers *Make a video*, or *Make another*: on a render, a baked
     bake and a video whose record is read. */
@@ -226,8 +222,7 @@ export function videoTo(place: Offered & { k?: string }, from?: string): RouteLo
     : { name: 'make-video-bake', params: { ...params, k }, query }
 }
 
-/** Return where *Back* goes from the make-a-video screen: the view of the video `from` it was
-    filled from, else of the image it is of. */
+/** Return the view of the video `from`, else of the image `place` names, its render or bake `k`. */
 export function backTo(place: Offered & { k?: string }, from?: string): RouteLocationRaw {
   const { collection, digest, flow, version, seed, k } = place
   const params = { collection, digest, flow, version, seed }
