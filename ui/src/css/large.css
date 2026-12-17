@@ -70,6 +70,7 @@
 }
 
 .large__media {
+  position: relative;
   display: flex;
   flex: 1;
   align-items: center;
@@ -77,9 +78,25 @@
   background: var(--ground-media);
 }
 
-.large__media img {
+.large__media img,
+.large__media video {
   max-width: 100%;
   max-height: 100%;
+}
+
+/* A video player's chip, at the foot of the media. */
+.player__chip {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  font-size: 11px;
+  color: var(--ink-1b);
+  background: var(--ground-deep);
+  border: 1px solid var(--line-control);
+  border-radius: 3px;
+  cursor: pointer;
 }
 
 .large__sheet {

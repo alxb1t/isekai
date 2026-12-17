@@ -5,7 +5,7 @@ The phases of [design](design.md): the clip, the view, the writes, *Make another
 ## Progress
 
 - [x] 1 — a made video's clip served, MP4 with byte ranges · moderate
-- [ ] 2 — ⑤ a video's view: playback, the chip, `space`, reduced motion, the record · moderate
+- [x] 2 — ⑤ a video's view: playback, the chip, `space`, reduced motion, the record · moderate
 - [ ] 3 — *Delete this video?*, *Delete this render?* naming bakes and videos, the failed view and *Queue again*, the missing state · moderate
 - [ ] 4 — *Make another*: ① prefilled from a video · moderate
 - [ ] 5 — Compare with a video on either side, started and looped together · moderate
@@ -23,16 +23,16 @@ The phases of [design](design.md): the clip, the view, the writes, *Make another
 
 ## 2 — ⑤ a video's view: playback, the chip, `space`, reduced motion, the record
 
-- [ ] 2.1 Open every video row but a damaged one in `video.ts` and `BakeChain.vue`, and change
+- [x] 2.1 Open every video row but a damaged one in `video.ts` and `BakeChain.vue`, and change
   `ui:videos:j-and-k-walk-the-views` of `video.test.ts` as [D19](design.md#d19) says.
   Verify: `git grep -c "state !== 'damaged'" -- ui/src/components/BakeChain.vue` prints a line.
-- [ ] 2.2 Add `ui/src/components/VideoPlayer.vue` ([D18](design.md#d18)), `clipAt(place, n)` in `ui/src/api.ts` and the
+- [x] 2.2 Add `ui/src/components/VideoPlayer.vue` ([D18](design.md#d18)), `clipAt(place, n)` in `ui/src/api.ts` and the
   player's styles in `ui/src/css/large.css`.
   Verify: `git grep -c "prefers-reduced-motion: reduce" -- ui/src/components` prints a line.
-- [ ] 2.3 In `RenderLarge.vue`, draw the player on a made video's view, declare `play` ([D18](design.md#d18)), add the
+- [x] 2.3 In `RenderLarge.vue`, draw the player on a made video's view, declare `play` ([D18](design.md#d18)), add the
   rows of [D19](design.md#d19), and say so in its header comment.
   Verify: `git grep -c "id: 'play'" -- ui/src/views/RenderLarge.vue` prints a line.
-- [ ] 2.4 Add `tests/e2e/test_video.py`, the test of [D18](design.md#d18), bound to the keys of *A made video's view plays it*.
+- [x] 2.4 Add `tests/e2e/test_video.py`, the test of [D18](design.md#d18), bound to the keys of *A made video's view plays it*.
   Verify: `uv run pytest --collect-only -q tests/e2e/test_video.py` exits `0`.
 
 ## 3 — *Delete this video?*, *Delete this render?* naming bakes and videos, the failed view and *Queue again*, the missing state

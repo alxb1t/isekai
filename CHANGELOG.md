@@ -12,6 +12,8 @@ its new digest.
 
 - A made video's clip is served whole and by byte range, checked again before a reuse, so a player can seek and
   loop it; a video that is not made, or whose clip is gone, is refused (0209 D17).
+- Every video's row but a damaged one opens its view. A made video's plays there, muted and looped, `space` pausing
+  it and *reduce motion* opening it paused; the record adds its time and marks an edited prompt (0209 D18, D19).
 
 ## [0.91.0] - 2026-12-17
 

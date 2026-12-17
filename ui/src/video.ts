@@ -103,13 +103,13 @@ export function videoFrom(place: Offered & { k?: string }, video: VideoDetail | 
 }
 
 /** Return the large view of a chain's row, the render's own for null, or null where a row has none:
-    a bake's opens once baked, a video's while queued. */
+    a bake's opens once baked, a video's unless it is damaged. */
 export function viewTo(place: Offered, row: ChainRow | null): RouteLocationRaw | null {
   const { collection, digest, flow, version, seed } = place
   const params = { collection, digest, flow, version, seed }
   if (row === null) return { name: 'render', params }
   if (row.kind === 'bake') return row.state === 'baked' ? { name: 'bake', params: { ...params, k: String(row.k) } } : null
-  return row.state === 'queued' ? { name: 'video', params: { ...params, n: String(row.k) } } : null
+  return row.state !== 'damaged' ? { name: 'video', params: { ...params, n: String(row.k) } } : null
 }
 
 /** Return the view `by` rows with a view away from the one shown, or null at either end.

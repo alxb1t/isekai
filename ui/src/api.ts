@@ -363,6 +363,11 @@ export function queueVideo(place: RenderPlace, ask: VideoAsk): Promise<VideoQueu
 
 const videoBase = (place: RenderPlace, n: string): string => `${renderAt(place)}/videos/${encodeURIComponent(n)}`
 
+/* Made video `n`'s clip, served by byte range; a video with none to play is refused. */
+export function clipAt(place: RenderPlace, n: string): string {
+  return `${videoBase(place, n)}/clip`
+}
+
 /* Video `n`'s record; a number the seed has no video for, or a damaged record, is refused. */
 export function videoDetail(place: RenderPlace, n: string): Promise<VideoDetail> {
   return get<VideoDetail>(videoBase(place, n))

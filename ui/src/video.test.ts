@@ -89,10 +89,10 @@ spec('ui:make-video:offered-on-an-image-with-a-file', () => {
 spec('ui:videos:j-and-k-walk-the-views', () => {
   const router = createRouter({ history: createMemoryHistory(), routes })
   const base = '/c/wedding/renders/a1b2c3d4e5f6/summon-anime-wai/v2/41'
-  // The render, a baked bake 1, a queued bake 2, a queued video 1 and a made video 2.
+  // The render, its queued video 1 and damaged video 3, a baked bake 1 with a made video 2, and a queued bake 2.
   const rows = chainRows(
     [bake('baked'), { ...bake('queued'), k: 2 }],
-    [listed(1, 'queued'), listed(2, 'made', 1)],
+    [listed(1, 'queued'), listed(2, 'made', 1), listed(3, 'damaged')],
   )
   const to = (at: { k?: string; n?: string }, by: -1 | 1): string | null => {
     const next = chainStep({ ...render, ...at }, rows, by)
@@ -100,15 +100,18 @@ spec('ui:videos:j-and-k-walk-the-views', () => {
   }
 
   expect(to({}, 1)).toBe(`${base}/video/1`)
+  // The damaged video has no view, so the walk steps over it both ways.
   expect(to({ n: '1' }, 1)).toBe(`${base}/edit/1`)
-  // The made video and the queued bake have no view, so the walk ends at the baked bake.
-  expect(to({ k: '1' }, 1)).toBeNull()
   expect(to({ k: '1' }, -1)).toBe(`${base}/video/1`)
+  expect(to({ k: '1' }, 1)).toBe(`${base}/video/2`)
+  expect(to({ n: '2' }, -1)).toBe(`${base}/edit/1`)
+  // The queued bake has none either, so the walk ends at the made video.
+  expect(to({ n: '2' }, 1)).toBeNull()
   expect(to({ n: '1' }, -1)).toBe(base)
   expect(to({}, -1)).toBeNull()
   // An address whose row has no view steps from where the row stands; one with no row holds.
-  expect(to({ k: '2' }, -1)).toBe(`${base}/edit/1`)
-  expect(to({ n: '2' }, -1)).toBe(`${base}/edit/1`)
+  expect(to({ k: '2' }, -1)).toBe(`${base}/video/2`)
+  expect(to({ n: '3' }, -1)).toBe(`${base}/video/1`)
   expect(to({ n: '9' }, 1)).toBeNull()
 
   expect(large).toContain("keys: plain('KeyJ', 'ArrowDown'),")

@@ -6,9 +6,9 @@ import { videoLabel, viewTo } from '../video'
 
 /* A render's chain (design spec J5·2): the render first, its videos, then each bake of its
    seed by number with its videos under it, one level further in for each image it descends
-   through. The shown row is framed. A baked bake's row and a queued video's open their large
-   view; any other none. `k` is the shown bake's number and `n` the video's, neither on the
-   render's own view. */
+   through. The shown row is framed. A baked bake's row, and every video's but a damaged one's,
+   open their large view; any other none. `k` is the shown bake's number and `n` the video's,
+   neither on the render's own view. */
 const props = defineProps<{
   bakes: readonly Bake[]
   videos: readonly ListedVideo[]
@@ -45,7 +45,7 @@ const clock = (at: number) => new Date(at * 1000).toLocaleTimeString('en-GB', { 
     >
       <span class="chain__step" aria-hidden="true">↳</span>
       <template v-if="row.kind === 'video'">
-        <RouterLink v-if="row.state === 'queued'" class="chain__label chain__link mono" :to="viewTo(params, row)!">{{
+        <RouterLink v-if="row.state !== 'damaged'" class="chain__label chain__link mono" :to="viewTo(params, row)!">{{
           videoLabel(row)
         }}</RouterLink>
         <span v-else class="chain__label mono" :title="row.refusal ?? ''">{{ videoLabel(row) }}</span>

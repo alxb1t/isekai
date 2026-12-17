@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   bakeAt,
   bakeDetail,
+  clipAt,
   deleteRender,
   imageAt,
   photoUrl,
@@ -21,11 +22,12 @@ import ConfirmDialog from '../components/ConfirmDialog.vue'
 import DraftDialog from '../components/DraftDialog.vue'
 import KeyHint from '../components/KeyHint.vue'
 import RefusalPage from '../components/RefusalPage.vue'
+import VideoPlayer from '../components/VideoPlayer.vue'
 import { deletion } from '../confirm'
 import { useDeletion } from '../composables/useDeletion'
 import { useKeys } from '../composables/useKeys'
 import { useCollectionStore } from '../stores/collection'
-import { plain, shifted } from '../stores/keys'
+import { isControl, plain, shifted } from '../stores/keys'
 import type { Bake, RenderDetail, VideoDetail } from '../types'
 import { chainStep, videoFrom, videoOffered, videoTo } from '../video'
 import { offerTo } from '../viewkey'
@@ -39,9 +41,10 @@ import { offerTo } from '../viewkey'
    `h` `l` walk the photograph's row, `j` `k` the render's chain; esc goes back to the Hub, on
    the shown image's cell.
    With `k` it is a bake's view: the bake's image and record, and none of the writes, *Place a tattoo* among them.
-   With `n` it is a video's view (design spec J10): the image the video is made from, its record
-   and, while queued, *Take back*; none of the render's writes, and *Make a video* opens its
-   source's screen. */
+   With `n` it is a video's view (design spec J10): a made video's clip in a player, which
+   `space` pauses and plays, else the image the video is made from; its record, marked where its
+   prompt was edited, with the time of its state; and, while queued, *Take back* and *Make a
+   video*, which opens its source's screen; none of the render's writes. */
 const props = defineProps<{
   collection: string
   digest: string
@@ -56,6 +59,8 @@ const store = useCollectionStore()
 const detail = ref<RenderDetail | null>(null)
 const bake = ref<Bake | null>(null)
 const video = ref<VideoDetail | null>(null)
+/* A made video's player, which `space` asks. */
+const player = useTemplateRef<InstanceType<typeof VideoPlayer>>('player')
 /* Why *Take back* was refused; the view stays. */
 const refused = ref<string | null>(null)
 const taking = ref(false)
@@ -203,6 +208,13 @@ useKeys('screen', [
     when: () => rows.value.length > 0,
   },
   {
+    id: 'play',
+    keys: plain('Space'),
+    label: 'play or pause',
+    run: () => player.value?.toggle(),
+    when: () => video.value?.state === 'made' && !isControl(document.activeElement),
+  },
+  {
     id: 'draft-from',
     keys: [shifted('KeyD')],
     label: 'draft from this',
@@ -262,7 +274,14 @@ onMounted(async () => {
   <RefusalPage v-if="refusal" :refusal="refusal" />
   <section v-else-if="detail" class="large">
     <div class="large__media">
-      <img :src="media" :alt="alt" />
+      <VideoPlayer
+        v-if="n !== undefined && video?.state === 'made'"
+        ref="player"
+        :src="clipAt(place, n)"
+        :poster="media"
+        :label="`video ${n} of ${alt}`"
+      />
+      <img v-else :src="media" :alt="alt" />
     </div>
     <aside class="large__sheet" data-sheet>
       <span class="section-label">
@@ -354,13 +373,15 @@ onMounted(async () => {
           <dd>{{ video.motion }}</dd>
         </template>
         <dt class="mono">prompt</dt>
-        <dd>{{ video.prompt }}</dd>
+        <dd>{{ video.prompt }}<template v-if="video.edited"> · edited</template></dd>
         <dt class="mono">seed</dt>
         <dd>{{ video.seed }}</dd>
         <dt class="mono">size</dt>
         <dd>{{ video.size[0] }}×{{ video.size[1] }}</dd>
         <dt class="mono">made from</dt>
         <dd>{{ video.edit === null ? 'the render' : `edit ${video.edit}` }}</dd>
+        <dt class="mono">at</dt>
+        <dd>{{ clock(Date.parse(video.at) / 1000) }}</dd>
       </dl>
       <template v-if="bake">
         <p v-if="bake.state === 'queued'" class="large__head mono" data-queued>
