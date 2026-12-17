@@ -225,7 +225,10 @@ No end-to-end test: a browser run of a video session needs a double that returns
 does not hold, and each behaviour is one a component test can fail for
 ([D13](#d13): the browser tests decode nothing).
 
-The change deletes and merges no test.
+The change deletes and merges no test. It renames one: `tests/test_ui_jobs.py`'s
+`test_a_stream_opened_for_a_collection_starts_with_both_slots_and_its_hub` becomes
+`test_a_stream_opened_for_a_collection_starts_with_every_slot_and_its_hub`, as the first frame now holds the video
+slot beside the prepare and render slots.
 
 ## Dependencies
 
