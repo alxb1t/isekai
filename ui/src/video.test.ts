@@ -37,6 +37,7 @@ import large from './views/RenderLarge.vue?raw'
 
 const offer: VideoOffer = {
   prompts: { breathing: 'She breathes.', 'camera only': 'She stays still.' },
+  recipes: { breathing: 'loop-wan', 'camera only': 'loop-wan' },
   size: [416, 608],
   fps: 32,
   frames: 160,

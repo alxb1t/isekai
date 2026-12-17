@@ -5,7 +5,7 @@ The one-way recipe, then the choice of recipe, its finish, the screen's groups a
 ## Progress
 
 - [x] 1 — the recipe `oneway-wan`: graph, manifest, motions, its digest pinned and in the changelog · moderate
-- [ ] 2 — recipes by motion: each motion names its recipe, `--recipe`, the offer groups both, the request records the chosen one · hard
+- [x] 2 — recipes by motion: each motion names its recipe, `--recipe`, the offer groups both, the request records the chosen one · hard
 - [ ] 3 — the finish by recipe, no fade for one-way; the session patches either graph by role · moderate
 - [ ] 4 — ① the loop and one-way groups of motion buttons, `j k` across them · moderate
 - [ ] 5 — the documents: D78, J10 in `ui/design/spec.md`, the operator's pages · moderate
@@ -33,28 +33,28 @@ The one-way recipe, then the choice of recipe, its finish, the screen's groups a
 
 ## 2 — recipes by motion: each motion names its recipe, `--recipe`, the offer groups both, the request records the chosen one
 
-- [ ] 2.1 In `isekai/pipeline/video.py`, add `ONE_WAY` and `RECIPES` beside `RECIPE` ([D20](design.md#d20)), and give
+- [x] 2.1 In `isekai/pipeline/video.py`, add `ONE_WAY` and `RECIPES` beside `RECIPE` ([D20](design.md#d20)), and give
   `request` a keyword `recipe: str | None = None`, resolved and refused as [D19](design.md#d19) draws.
   Verify: `git grep -n "RECIPES" -- isekai/pipeline/video.py` prints a line.
-- [ ] 2.2 In `isekai/interface/verbs/videos.py`, add `--recipe`, pass it to `request`, name it among what `--again` refuses,
+- [x] 2.2 In `isekai/interface/verbs/videos.py`, add `--recipe`, pass it to `request`, name it among what `--again` refuses,
   and say in `--motion`'s help that it picks the recipe. Add a case to `test_video_verb_refuses_again_beside_a_requests_argument`.
   Verify: `git grep -n -e "--recipe" -- isekai/interface/verbs/videos.py` prints a line.
-- [ ] 2.3 In `tests/test_video.py`, give `_ask` a `recipe` of None, and add
+- [x] 2.3 In `tests/test_video.py`, give `_ask` a `recipe` of None, and add
   `test_video_request_takes_the_recipe_its_motion_names`, marked with each `video:choice:` key but the named recipe's.
   Verify: `uv run pytest tests/test_video.py -k takes_the_recipe` passes.
-- [ ] 2.4 Add `test_video_request_refuses_a_recipe_that_is_not_the_motions`, keyed
+- [x] 2.4 Add `test_video_request_refuses_a_recipe_that_is_not_the_motions`, keyed
   `video:refusals:a-recipe-that-is-not-the-motions`, and `test_video_verb_takes_a_named_recipe`, keyed
   `video:choice:a-named-recipe-is-taken`. Verify: `uv run pytest tests/test_video.py -k "not_the_motions or named_recipe"` passes.
-- [ ] 2.5 Make `offer` of `isekai/pipeline/video.py` compose each recipe of `RECIPES` and state `recipes`
+- [x] 2.5 Make `offer` of `isekai/pipeline/video.py` compose each recipe of `RECIPES` and state `recipes`
   ([D21](design.md#d21)); add the field to `Offer` and to `VideoOffer` of `isekai/interface/ui/shapes.py`.
   Verify: `git grep -n "recipes: dict" -- isekai/interface/ui/shapes.py` prints a line.
-- [ ] 2.6 Extend the offer tests of `tests/test_video.py` and `tests/test_ui_videos.py` to every motion and its recipe; the
+- [x] 2.6 Extend the offer tests of `tests/test_video.py` and `tests/test_ui_videos.py` to every motion and its recipe; the
   first also holds `FRAMES` to each recipe's graph and `sorted(RECIPES)` to `registry.tracked_recipes()`.
   Verify: `uv run pytest tests/test_video.py tests/test_ui_videos.py -k offer` passes.
-- [ ] 2.7 Run `uv run python -m tools.derive_wire`, and add `recipes`, each motion under `loop-wan`, to the `offer`
+- [x] 2.7 Run `uv run python -m tools.derive_wire`, and add `recipes`, each motion under `loop-wan`, to the `offer`
   fixture of `ui/src/video.test.ts`. Verify: `git grep -n "recipes" -- ui/src/wire.ts` prints a line;
   `uv run python -m tools.typecheck_ui` passes.
-- [ ] 2.8 Run `uv run python -m tests.record`, which writes `tests/record/verbs.json` and `tests/record/routes.json`
+- [x] 2.8 Run `uv run python -m tests.record`, which writes `tests/record/verbs.json` and `tests/record/routes.json`
   again; the offer's keys then hold `walks away`. Verify: `git grep -n "walks away" -- tests/record/routes.json` prints a line;
   `uv run pytest tests/test_record.py` passes.
 

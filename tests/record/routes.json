@@ -301,7 +301,26 @@
         "a slight head tilt": "str",
         "breathing": "str",
         "camera only": "str",
-        "hair in a breeze": "str"
+        "hair in a breeze": "str",
+        "hands on the head": "str",
+        "raises both hands": "str",
+        "turns around": "str",
+        "walks away": "str",
+        "walks toward the camera": "str",
+        "waves": "str"
+      },
+      "recipes": {
+        "a blink and a smile": "str",
+        "a slight head tilt": "str",
+        "breathing": "str",
+        "camera only": "str",
+        "hair in a breeze": "str",
+        "hands on the head": "str",
+        "raises both hands": "str",
+        "turns around": "str",
+        "walks away": "str",
+        "walks toward the camera": "str",
+        "waves": "str"
       },
       "seed": "str",
       "size": [

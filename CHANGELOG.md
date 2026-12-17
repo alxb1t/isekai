@@ -13,6 +13,9 @@ its new digest.
 - A new video recipe, `oneway-wan`, starts at the still and ends where its motion does, with motions of its own, so a
   clip may end in a new pose. Its digest is `73310ce7938574712b7b4bdc8de68a3db59d4d296555e4afd8db880e1bda7875`
   (0211 D6, D7, D8).
+- The motion picks a video's recipe: `isekai video` requests a one-way motion under `oneway-wan` and anything else under
+  `loop-wan`, and `--recipe` names one for a prompt of one's own, refused beside another recipe's motion. The offer holds
+  both recipes' motions and names each one's recipe (0211 D14, D19, D20, D21).
 
 ## [0.93.0] - 2026-12-17
 

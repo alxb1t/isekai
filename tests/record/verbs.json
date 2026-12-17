@@ -1351,6 +1351,19 @@
         "type": null
       },
       {
+        "action": "store",
+        "choices": null,
+        "default": null,
+        "dest": "recipe",
+        "flags": [
+          "--recipe"
+        ],
+        "metavar": null,
+        "nargs": null,
+        "required": false,
+        "type": null
+      },
+      {
         "action": "store_true",
         "choices": null,
         "default": false,

@@ -214,6 +214,7 @@ export interface Deleted {
 
 export interface VideoOffer {
   prompts: Record<string, string>
+  recipes: Record<string, string>
   size: number[]
   fps: number
   frames: number

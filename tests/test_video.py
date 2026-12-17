@@ -69,6 +69,7 @@ from isekai.interface.cli import build_parser, dispatch
 from isekai.interface.wiring import wiring_from
 from isekai.pipeline.video import (
     FRAMES,
+    RECIPES,
     Offer,
     Queued,
     again,
@@ -688,6 +689,7 @@ def _ask(
     motion: str | None = None,
     edited: bool = False,
     seed: int | None = 5,
+    recipe: str | None = None,
 ) -> Queued:
     """Request a video of `image` at `NOW`, any drawn seed from a fixed generator."""
     return request(
@@ -698,6 +700,7 @@ def _ask(
         seed=seed,
         rng=random.Random(7),
         now=NOW,
+        recipe=recipe,
     )
 
 
@@ -848,6 +851,46 @@ def test_video_request_takes_one_that_differs_in_image_prompt_or_seed(
     assert _ask(_image(group, name), prompt, seed=seed).number == 2
 
 
+@pytest.mark.spec("video:choice:a-one-way-motion-takes-the-one-way-recipe")
+@pytest.mark.spec("video:choice:a-loop-motion-takes-the-loop-recipe")
+@pytest.mark.spec("video:choice:no-motion-takes-the-loop-recipe")
+@pytest.mark.parametrize(
+    ("motion", "taken"),
+    [("waves", ONE_WAY), ("breathing", RECIPE), (None, RECIPE), ("turn", RECIPE)],
+)
+def test_video_request_takes_the_recipe_its_motion_names(
+    motion: str | None, taken: str, tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+
+    body = read(_ask(_image(group, "42.png"), motion=motion).record, VIDEO_FILE)
+
+    assert (body["recipe"], body["recipe_digest"]) == (
+        taken,
+        registry.load_recipe(taken).digest,
+    )
+
+
+@pytest.mark.spec("video:refusals:a-recipe-that-is-not-the-motions")
+@pytest.mark.parametrize(
+    ("named", "motion", "holder"),
+    [(RECIPE, "waves", ONE_WAY), (ONE_WAY, "breathing", RECIPE)],
+)
+def test_video_request_refuses_a_recipe_that_is_not_the_motions(
+    named: str, motion: str, holder: str, tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+    image = _image(group, "42.png")
+
+    with pytest.raises(Refusal, match=f"is {holder}'s, not {named}'s") as refused:
+        _ask(image, motion=motion, recipe=named)
+
+    assert "drop --recipe, or give another --motion" in str(refused.value)
+    assert _names(group) == ["42.png"]
+    body = read(_ask(image, motion=motion, recipe=holder).record, VIDEO_FILE)
+    assert body["recipe"] == holder
+
+
 # --- the composed prompt ---------------------------------------------------------
 
 
@@ -988,15 +1031,22 @@ def test_video_offer_holds_what_a_request_takes_and_writes_nothing(
 
     offered = offer(image, fields, random.Random(7))
 
+    loop = compose(fields, registry.load_motions(RECIPE))
+    one_way = compose(fields, registry.load_motions(ONE_WAY))
     assert offered == Offer(
-        prompts=compose(fields, registry.load_motions(RECIPE)),
+        prompts={**loop, **one_way},
+        recipes={**dict.fromkeys(loop, RECIPE), **dict.fromkeys(one_way, ONE_WAY)},
         size=[416, 608],
         fps=32,
         frames=160,
         seed=random.Random(7).getrandbits(SEED_BITS),
     )
+    assert list(offered.prompts) == [*loop, *one_way]
     assert _names(group) == ["42.png"]
-    assert FRAMES == registry.load_recipe(RECIPE).graph()["kept"]["inputs"]["length"]
+    assert sorted(RECIPES) == registry.tracked_recipes()
+    for name in RECIPES:
+        kept = registry.load_recipe(name).graph()["kept"]["inputs"]["length"]
+        assert kept == FRAMES
 
 
 # --- again -----------------------------------------------------------------------
@@ -1139,6 +1189,18 @@ def test_video_verb_prints_the_record_it_wrote(tmp_path: Path) -> None:
     )
 
 
+@pytest.mark.spec("video:choice:a-named-recipe-is-taken")
+def test_video_verb_takes_a_named_recipe(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    image = str(_image(group, "42.png"))
+
+    code, _, err = _verb(tmp_path, image, "--prompt", PROMPT, "--recipe", ONE_WAY)
+
+    assert (code, err) == (0, "")
+    body = read(group / "42.video-1.json", VIDEO_FILE)
+    assert (body["recipe"], body["motion"]) == (ONE_WAY, None)
+
+
 @pytest.mark.spec("video:again:a-failed-video-is-queued-again")
 def test_video_verb_prints_the_record_it_queued_again(tmp_path: Path) -> None:
     clip, _ = _queued(tmp_path, "failed")
@@ -1169,6 +1231,7 @@ def test_video_verb_reads_a_missing_prompt_as_empty(tmp_path: Path) -> None:
         (("42.png",), "an image"),
         (("--prompt", ""), "--prompt"),
         (("--motion", "turn"), "--motion"),
+        (("--recipe", ONE_WAY), "--recipe"),
         (("--edited",), "--edited"),
         (("--seed", "0"), "--seed"),
     ],
