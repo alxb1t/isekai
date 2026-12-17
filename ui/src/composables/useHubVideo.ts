@@ -13,7 +13,7 @@ export function holdsVideos(offer: VideoRunOffer, slot: JobSlot | null): boolean
   return slot?.state === 'running' || offer.queued + offer.others > 0
 }
 
-/* The hub's video session (design spec J10·10): `⇧V` opens the video dialog over the
+/* The hub's video session (design spec J10·14):`⇧V` opens the video dialog over the
    videos queued in any collection, and leaving the hub closes it, as it does Render's.
    `videoBar` is whether its bar holds the video group. */
 export function useHubVideo() {

@@ -10,6 +10,7 @@ hub ─ tick ─▶ assign ─▶ Prepare ─▶ prepare: per photograph tag →
 Review ─▶ /c/<collection>/review ─▶ the head ─▶ Review ─▶ approve
 hub ─ Render ─▶ quote ─▶ confirm ─▶ volume up ─▶ render ─▶ volume down ─▶ /events ─▶ the drawer
 render ─▶ <collection>/sessions/<id>.json ─▶ GET …/sessions/<id> ─▶ the render drawer
+hub ─ ⇧V ─▶ quote ─▶ confirm ─▶ volume up in video/ ─▶ render --videos ─▶ volume down ─▶ /events ─▶ the video drawer
 ```
 
 - **Import.** The sheet sends each chosen file in its own `PUT`, a bar each, answered once its bytes
@@ -24,7 +25,7 @@ render ─▶ <collection>/sessions/<id>.json ─▶ GET …/sessions/<id> ─�
 - **Prepare** is one job in its own slot (`jobs.py`), beside the render's. It asks Ollama first, then
   runs `isekai prepare` over the cells as one child, each photograph tagged, captioned and sheeted before
   the next, with `--progress json`, each line of its prose appended to the collection's `log.txt` as `[prepare] …`. Stop, `POST
-  /api/jobs/prepare/stop`, sends its child SIGINT; the server stopping interrupts both jobs.
+  /api/jobs/prepare/stop`, sends its child SIGINT; the server stopping interrupts every job.
 - **Render** has the other slot, its prose logged as `[render] …` in every collection it renders. `POST
   /api/render/quote` takes the render verb's own quote over the named collections, or every one short of images or
   holding a bake: per collection and flow what renders, each source with its run, each bake with its photograph
@@ -33,6 +34,13 @@ render ─▶ <collection>/sessions/<id>.json ─▶ GET …/sessions/<id> ─�
   runs. The offer of `GET …/render` carries `bakes` and `other_bakes`, which the Render bar counts beside images.
   Only `POST /api/render` rents: `gpunit volume up --yes`, then `isekai render --limit … --session <id>
   --progress json <runs>… --without …`, then `volume down` unless the window is kept.
+- **The video session** has the third slot, its prose logged as `[video] …`. `GET /api/c/{collection}/video-offer`
+  counts the queued videos, here and elsewhere, and says why no session starts. `POST /api/videos/quote` takes
+  `render --videos`'s own quote, less what `without` takes out, and rents nothing. `POST /api/videos/session` rents:
+  it quotes again, refuses a longer limit or another count of videos, then runs `gpunit volume up` in `video/`,
+  `isekai render --videos …` and `volume down` unless kept, opening no volume when every paid clip is on disk. Stop
+  is `POST /api/jobs/video/stop`. The slot holds the videos as quoted, moved by the child's lines; while it runs, a
+  delete of a render with videos and an approval's cancel in its collections are refused.
 - **Delete** on a render's large view, `⇧⌫`, asks first; Yes is `DELETE …/renders/{digest}/{flow}/{version}/{seed}`, refused
   while this server's render slot runs or a session of any process holds the collection, then the Hub opens on the cell.
 - **Sessions** are read from the records the render verb writes, `<collection>/sessions/<id>.json`:
@@ -57,14 +65,15 @@ render ─▶ <collection>/sessions/<id>.json ─▶ GET …/sessions/<id> ─�
   and its clip is there. `POST …/videos/{n}/discard` deletes a made, failed or missing one by `isekai discard`, and
   `POST …/videos/{n}/again` queues a failed one by `isekai video --again`; both are refused for a number that now
   holds another video than the view showed.
-- **Billing** (`billing.py`) is read from gpunit's records in `.gpunit/`: a pod alert, the window's quiet
-  item, or the band. gpunit is asked at start, every half minute while a session runs or an alert is
-  open, and on Check again.
-- **`/events`** (`events.py`) streams a snapshot of both job slots, billing, the collection's hub and the import's
+- **Billing** (`billing.py`) is read from gpunit's records, the image project's in `.gpunit/` and the video
+  project's in `video/.gpunit/`, each apart: a pod alert, the window's quiet item, or the band. A project's gpunit is
+  asked at start, every half minute while its session runs or its alert is open, and on Check again. A video alert
+  holds the video session and leaves Render offered.
+- **`/events`** (`events.py`) streams a snapshot of the three job slots, billing, the collection's hub and the import's
   files on every connect, then a `cell` event per progress line, the cell's stage read again from disk. A page
   holds one stream, naming its collection and its open import, and it opens again when either changes. A collection or
   an import it cannot read is left out of the snapshot, so the stream still opens.
 
-The columns are the flows `config/ui.json` offers. The render's confirmation is the one act that
-spends money, and only as the CLI's own verb
+The columns are the flows `config/ui.json` offers. The render's confirmation and the video dialog's are the acts that
+spend money, each as the CLI's own verb
 ([D4](../../../docs/decisions.md#d4--the-ui-runs-stages-only-as-the-clis-children)).

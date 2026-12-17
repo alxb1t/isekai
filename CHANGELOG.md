@@ -24,6 +24,8 @@ its new digest.
   queued videos with *Make videos*, or the running session's totals, so a billing session is seen anywhere (0210 D19).
 - Billing reads the video project's records too, so a video pod or volume left behind is named in the app and holds
   the video button alone; a volume a session closed is told to the page without asking gpunit (0210 D23).
+- The design spec, the decisions, the threat model and the operator's pages say a video session runs from the app, its
+  dialog's confirmation spending money, so no page still sends it to the terminal alone (0210 D14).
 
 ## [0.92.0] - 2026-12-17
 

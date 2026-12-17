@@ -10,7 +10,7 @@ The progress lines first, then the job, the dialog, the drawer, the shell, billi
 - [x] 4 — ④ the video session in the drawer, the switch when both run, Stop, done and failed · hard
 - [x] 5 — the shell: two clocks, the JobStrip's video item, the Hub bar's video group · moderate
 - [x] 6 — billing: the video pod and the video volume read from `video/.gpunit/`, the alert, the quiet item, the band, each holding the video slot · moderate
-- [ ] 7 — the documents: J10's session part in `ui/design/spec.md`, rule 1.6's three slots, D36 in the app, the operator's pages · moderate
+- [x] 7 — the documents: J10's session part in `ui/design/spec.md`, rule 1.6's three slots, D36 in the app, the operator's pages · moderate
 
 ## 1 — `render --videos --progress json`: a `models` step and each made video's number
 
@@ -154,16 +154,16 @@ The progress lines first, then the job, the dialog, the drawer, the shell, billi
 
 ## 7 — the documents
 
-- [ ] 7.1 `ui/design/spec.md`: rule 1.6 (`**Three job slots`, an alert holds what it names), 1.7, 1.8, the shell, J10's
+- [x] 7.1 `ui/design/spec.md`: rule 1.6 (`**Three job slots`, an alert holds what it names), 1.7, 1.8, the shell, J10's
   session part for *The app runs no video session*, the keys, the states, §8's *both job slots*, a versions row.
   Verify: `git grep -q -F "**Three job" -- ui/design/spec.md` exits `0`.
-- [ ] 7.2 `docs/decisions.md`: [D4](../../../docs/decisions.md#d4--the-ui-runs-stages-only-as-the-clis-children) names both
+- [x] 7.2 `docs/decisions.md`: [D4](../../../docs/decisions.md#d4--the-ui-runs-stages-only-as-the-clis-children) names both
   confirmations as the acts that spend; D36 the app's video session as a child; D67 `ui/src/wireVideo.ts`.
   Verify: `git grep -q "wireVideo.ts" -- docs/decisions.md` exits `0`.
-- [ ] 7.3 `THREAT_MODEL.md`'s entry point for `render --videos`: the app starts it in its video slot.
+- [x] 7.3 `THREAT_MODEL.md`'s entry point for `render --videos`: the app starts it in its video slot.
   Verify: `git grep -q "video slot" -- THREAT_MODEL.md` exits `0`.
-- [ ] 7.4 `README.md`: a video session runs from the app too, and the video dialog's confirmation spends money.
+- [x] 7.4 `README.md`: a video session runs from the app too, and the video dialog's confirmation spends money.
   Verify: `git grep -q "video dialog" -- README.md` exits `0`.
-- [ ] 7.5 `docs/data-flow.md`, `docs/modules.md` (naming `video_sessions.py`) and `isekai/interface/ui/README.md`: the
+- [x] 7.5 `docs/data-flow.md`, `docs/modules.md` (naming `video_sessions.py`) and `isekai/interface/ui/README.md`: the
   `video` slot, the routes, billing over both projects; `interface/README.md`'s `ui/jobs.py` and `ui/billing.py` rows.
   Verify: `git grep -q "video_sessions.py" -- docs/modules.md` exits `0`.

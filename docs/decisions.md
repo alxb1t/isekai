@@ -86,9 +86,11 @@ dialog's removal is `render --without`, so a session the page starts is one the 
 ### D4 · The UI runs stages only as the CLI's children
 
 **The browser runs a stage only as the CLI's own verb, a child of the server, save the sheet a draft from
-another flow fills; the one act in it that spends is Render's confirmation, after its quote of image total, bake total and limit.**
+another flow fills; the acts in it that spend are Render's confirmation, after its quote of image total, bake total
+and limit, and the video dialog's confirmation, after its quote of video count and limit.**
 Prepare is `prepare` run as one child, each photograph through `tag`, `caption` and its sheets in turn,
-and Render is `render` between gpunit's `volume up` and `volume down`. Every other write goes through the function that owns it: a draft, its edits and an
+Render is `render` between gpunit's `volume up` and `volume down`, and a video session is `render --videos` between
+the video project's. Every other write goes through the function that owns it: a draft, its edits and an
 approval through `review`'s, a tick through the run's `assign`, a source through import, a deleted render, its edits and their
 thumbnails, and the approvals, drafts, sheets, source copies and own copies of the photograph's description its last
 render leaves, through the foundation's `delete_render` and `delete_edit`, and a target's first sheet, when it is drafted from another flow, through `sheet()`,
@@ -102,9 +104,10 @@ one deleted by `discard`, each a short child the server waits for, apart from th
   refuses before it writes. Spend behind a web page is bounded by what the operator read: the
   confirmation carries the quote it showed and the photographs taken out of it, and a quote grown since is
   refused. The quote compares
-  image total, bake total and limit, not source or approval identity.
+  image total, bake total and limit, not source or approval identity; the video quote compares video count and limit,
+  not which videos.
 - **Made by:** `0018`, `0061`, `0062`, `0063`, `0080`, `0106`, `0108`, `0111`, `0112`, `0114`, `0116`, `0120`, `0122`, `0181`,
-  `0208`, `0209`.
+  `0208`, `0209`, `0210`.
 
 ### D42 · A new draft starts from the last approval
 
@@ -688,11 +691,11 @@ the vendored sheet's own, is the default. `⇧T` chooses one, and the browser ke
 
 ### D67 · The page's wire is derived from shapes.py, and a test re-derives it
 
-**`tools/derive_wire.py` writes `ui/src/wire.ts` from `isekai/interface/ui/shapes.py` and the modules it imports, by `ast` alone, and `tests/test_derive_wire.py` holds the committed file equal to what the tool writes. A class keeps Python's name, an imported alias is its module's name then its own, and a form outside the tool's grammar is refused naming the class and the field.**
+**`tools/derive_wire.py` writes `ui/src/wire.ts` from `isekai/interface/ui/shapes.py` and the modules it imports, and `ui/src/wireVideo.ts` from `isekai/interface/ui/shapes_video.py`, which `wire.ts` imports, by `ast` alone, and `tests/test_derive_wire.py` holds each committed file equal to what the tool writes. A class keeps Python's name, an imported alias is its module's name then its own, and a form outside the tool's grammar is refused naming the class and the field.**
 
 - **Why:** a hand-written copy of the server's answers drifts; a derived one is held by a test that expects the same bytes. The tool names no `isekai` module, because `tools/` may not import the UI package and an import moves an *Imported by* table.
-- **Accepts:** a form `shapes.py` gains that the grammar lacks fails the committed-file case, and the author adds the form and its case. A pair stays a list. `ui/src/types.ts` is the one page file that imports `wire.ts`, and narrows a pair in the overlays `Tattoo`, `Outline`, `Stage1`, `Proposal` and `TattooList`.
-- **Made by:** `0168`, `0171`.
+- **Accepts:** a form `shapes.py` gains that the grammar lacks fails the committed-file case, and the author adds the form and its case. A pair stays a list. `ui/src/types.ts` narrows a pair in the overlays `Tattoo`, `Outline`, `Stage1`, `Proposal` and `TattooList`. A page file may import a shape from `wire.ts` or `wireVideo.ts` by its own name.
+- **Made by:** `0168`, `0171`, `0210`.
 
 ### D68 · The collection's names and the session's read side are foundation/library.py, re-bound at their old homes
 
@@ -867,7 +870,8 @@ limit; the pod's own stop at that limit, armed by gpunit's boot script and never
 and gpunit, which refuses a session beside a recorded or listed pod of the spec's project and leaves none listed at
 teardown. One image session and one video session may run at once, each project's pod, volume, records and local
 port its own; the app's Render runs an image session as a child, between `gpunit volume up` and `volume down`, with
-`--progress json`.
+`--progress json`, and its video dialog runs a video session the same way, on `video/`'s volume, opening none when
+every paid clip is on disk.
 
 - **Why:** the lifecycle is gpunit's, tested as a library; isekai keeps the order of its flows, its free pass
   and its log. A pod the laptop can no longer reach must still stop, so the pod stops itself. A video needs other
@@ -878,4 +882,4 @@ port its own; the app's Render runs an image session as a child, between `gpunit
   Reopen when isekai needs a handler of its own.
 - **Refusals:** `isekai render` exits with gpunit's code, 1, 4 or 5, and the drawer names a 4 or a 5 by its kind and
   quotes gpunit's `refused:` line, a form gpunit documents for callers to parse.
-- **Made by:** `0035`, `0043`, `0044`, `0052`, `0058`, `0063`, `0083`, `0097`, `0108`, `0119`, `0207`.
+- **Made by:** `0035`, `0043`, `0044`, `0052`, `0058`, `0063`, `0083`, `0097`, `0108`, `0119`, `0207`, `0210`.

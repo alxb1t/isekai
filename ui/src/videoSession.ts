@@ -7,7 +7,7 @@ import type { Billing, JobSession } from './wire'
 import type { SessionVideo, VideoQuote, VideoRow } from './wireVideo'
 import { noun } from './words'
 
-/* The video dialog (design spec J10·10): a row per collection with videos queued, its
+/* The video dialog (design spec J10·14):a row per collection with videos queued, its
    videos by flow as tiles of their still, each captioned by its source and motion, less
    those taken out of this session; they stay queued for a later one. The video drawer
    draws the session the dialog started, from the video slot. */

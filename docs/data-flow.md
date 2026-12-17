@@ -155,10 +155,23 @@ fetcher once the endpoint answers. A video is sampled from its still, the source
 graph smooths it on the pod; the Mac's `ffmpeg` reads the clip, the finish takes it to the still's colours and fades its
 end into its start, and `ffmpeg` writes the video. A graph the endpoint refuses records that video `failed`; a finish
 that fails leaves it queued beside its raw clip. Each collection's session record is
-`<collection>/video-sessions/<id>.json`, in a render session's form and apart from `sessions/`, so the app's drawer does
-not show it, and its billing view shows no video pod or volume. While the session holds a runs root, a delete that
-takes a video and an approval's cancel are refused there
+`<collection>/video-sessions/<id>.json`, in a render session's form and apart from `sessions/`. While the session holds
+a runs root, a delete that takes a video and an approval's cancel are refused there
 ([D74](decisions.md#d74--a-terminal-delete-or-cancel-refuses-beside-a-live-render)).
+
+**The app runs the same session as a job**, in a video slot of its own. `⇧V` on a hub opens the video dialog, whose
+quote is the verb's own checks and price over every collection with a queued video, and whose confirmation spends:
+
+```
+  dialog: quote ─▶ confirm ─▶ gpunit volume up, in video/ ─▶ render --videos --limit … --session <id>
+          --progress json ─▶ gpunit volume down, unless kept ─▶ the video drawer
+```
+
+It opens no volume when every paid clip is on disk. Under `--progress json` the verb adds a `models` step, and a line
+per video, made or left unmade, naming its number; the slot's videos move by those lines. The app reads no
+`video-sessions/` record, so a session run from the terminal is drawn nowhere, while its pod and volume show in billing.
+Billing is read from both projects' gpunit records, `.gpunit/` and `video/.gpunit/`, each judged apart: a video pod
+alert or a video volume past its window holds the video dialog and leaves Render offered.
 
 Beside them, `show` reads a run's artifacts, versions, producers and failure records,
 names what below `photo/` or a flow it does not read, and decides nothing — it writes no file and reaches no model. `compare` reads a collection's runs the
@@ -192,9 +205,9 @@ once over every assigned cell with no sheet,
 each photograph tagged, captioned and sheeted before the next, with
 `--progress json`: one JSON line per item's start and end on stdout, its prose
 appended to the collection's `log.txt` as `[prepare] …`. One Prepare runs at a time,
-beside at most one render; Stop sends its child SIGINT, and the server stopping
-interrupts both. **`/events`** is the page's channel: a snapshot of both job slots
-and the collection's hub on every connect, then a `cell` event per line,
+beside at most one render and one video session; Stop sends its child SIGINT, and the server stopping
+interrupts every job. **`/events`** is the page's channel: a snapshot of the three job slots,
+billing and the collection's hub on every connect, then a `cell` event per line,
 its stage read again from disk.
 
 ```

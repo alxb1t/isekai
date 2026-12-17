@@ -255,7 +255,7 @@
   color: var(--ink);
 }
 
-/* The video dialog's tiles (J10·10): the Render dialog's, each over a two-line caption. */
+/* The video dialog's tiles (J10·14):the Render dialog's, each over a two-line caption. */
 .video-dialog__tile {
   flex: none;
   width: var(--tile-width);

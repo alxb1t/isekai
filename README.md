@@ -225,8 +225,15 @@ local. The app queues the same video: *Make a video* (`⇧V`) on a render or a b
 from the approved sheet, lets you edit it, and *Queue* runs that verb. The render's large view lists its videos, and each
 opens its own view: a queued one has *Take back*, a made one plays there, and a failed one has *Queue again*. A finished
 one can be deleted (`⇧⌫`) or made again from what made it (*Make another*), and **Compare** sets a made one beside an
-image or another video. A video session, run from the terminal, then makes every queued one on a GPU of its own, and
-**this spends real money**:
+image or another video. A video session then makes every queued one on a GPU of its own, from the app or the terminal,
+and **this spends real money**.
+
+From the app, `⇧V` on a collection's hub opens the video dialog: every queued video, each of which can be taken out of
+this session, with the limit and the price at most. **The video dialog's confirmation spends money**: it opens the
+video window, runs the verb below, and closes the window unless it was kept open. The session shows in the drawer,
+a tile per video, with *Stop session now*.
+
+From the terminal:
 
 ```sh
 brew install ffmpeg                                                 # once: the Mac reads and writes each video
@@ -309,7 +316,7 @@ captioned and sheeted before the next, the CLI's own verb as a child with `--pro
 over `/events`. Review
 corrects one sheet, its ④ setting how many images it renders and at which seeds, and Approve stays on the sheet,
 read-only. **Render** opens a dialog quoting what renders, the images and the tattoo edit's bakes queued beside them, and its
-price at most; **its confirmation is the one act on the page that spends money**, and the session view shows it to
+price at most; **its confirmation spends money, as the video dialog's does**, and the session view shows it to
 *Nothing is billing.* The hub's cell modal sets a cell's images side by side, each marked with its version, and an
 image's large view shows the sheet it came from, headed a revision or a re-roll of the one it came from, the
 photograph's thumbnail, and the chain of its bakes and videos, each baked bake and undamaged video opening its own view.
@@ -318,9 +325,10 @@ from the large view, lists every flow the app offers, the image's own first; `�
 `isekai draft --flow` does and opens Review on the first draft it wrote, the others of its flow in the rail, with the
 render beside the photograph; **Compare** (`⇧C`) sets the image beside any image of its source — another
 version's, another flow's, the photograph, or a made video — the pair alone, as big as the window. Every screen has its own URL, so a reload lands where it was. Stop it
-with Ctrl-C, which interrupts a running job; mid-render
-it says so and waits, up to the teardown's estimate and one volume verb, for the pod's teardown and the
-window's close — killing it then can leave the window open, and a wait that runs out names `gpunit volume down`.
+with Ctrl-C, which interrupts a running job; mid-render or mid video session
+it says so and waits, up to the teardown's estimate and one volume verb, for each pod's teardown and
+window's close — killing it then can leave a window open, and a wait that runs out names that project's
+`gpunit volume down`.
 Prepare reaches the local Ollama, and refuses before it starts when nothing answers there.
 
 - Opening a sheet with no draft writes one through `review`, as the verb would.

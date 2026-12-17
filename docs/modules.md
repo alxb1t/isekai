@@ -45,10 +45,10 @@ verb and `HubRoutes` of `interface/ui/routes/hub.py` both call it. `migrate` is 
 which imports `artifacts.py`, `run.py` and `refusal.py`: it moves the run's layout,
 and `cli.py`'s verb walks each runs root, reaching the library's collections
 through `interface/ui/`'s `collection_runs` inside the handler. `--progress json`
-is the lines `interface/progress.py` declares, which `Reporter` of `interface/verbs/common.py` and `Steps` write. **Prepare and Render reach the CLI by process, never
+is the lines `interface/progress.py` declares, which `Reporter` of `interface/verbs/common.py` and `Steps` write. **Prepare, Render and the video session reach the CLI by process, never
 by import**: `interface/ui/jobs.py` runs `python -m isekai prepare`
 over the cells, each photograph tagged, captioned and sheeted in turn, and
-`python -m isekai render` between `python -m gpunit volume up` and `volume down`,
+`python -m isekai render`, or `render --videos`, between `python -m gpunit volume up` and `volume down`,
 as children, so the CLI stays the one path a stage runs through, and
 `interface/ui/events.py` streams what they report to the page as `/events`;
 `RenderRoutes` of `interface/ui/routes/rendering.py` starts the jobs and
@@ -97,6 +97,10 @@ It shares `render.py`'s runs-root checks, pod block and watchdog through `in_run
 `boundary/comfy/`, reads and writes the clip through the `Codec` of `boundary/ffmpeg.py`, and takes its frames to
 `shared/finish.py`, whose numpy and Pillow are imported inside its functions. `boundary/gpu.py`'s `land_models` sends
 the video's manifest to the pod over SSH, and `foundation/library.py`'s `video_hold` is the lock the guards read.
+In the app, `VideoSessionRoutes` of `interface/ui/routes/video_sessions.py` quotes through `video_session.py`'s
+`quoted_videos` in the server's process and starts the job, whose verb line, steps and line reading are
+`interface/ui/session_job.py`'s; `interface/ui/billing.py` reads the records of the image project and the video
+project, each apart.
 
 **The proposal's pieces.** `unpack` is `boundary/unpack.py`'s and imports `boundary/provision.py`, which it leaves
 unedited because the pod image copies it; `pose` and `sam2` are `boundary/pose.py`'s and `boundary/sam2.py`'s, each

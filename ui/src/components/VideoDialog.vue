@@ -24,7 +24,7 @@ import type { VideoQuote, VideoRow } from '../wireVideo'
 import { noun } from '../words'
 import KeyHint from './KeyHint.vue'
 
-/* The video dialog (design spec J10·10), the Render dialog's sibling: a row per collection
+/* The video dialog (design spec J10·14),the Render dialog's sibling: a row per collection
    with videos queued, in the Library's order, each ticked; per flow a tile per video,
    captioned by its source and its motion. Unticking a row quotes the rest again, and so
    does taking a video out by its tile's `×` or `⌫`; it stays queued for a later session,
