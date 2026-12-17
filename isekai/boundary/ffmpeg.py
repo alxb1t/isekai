@@ -19,6 +19,12 @@ INSTALL = "brew install ffmpeg"
 
 # The quality the video is encoded at; lower is closer to the frames.
 CRF = 14
+# The most frames a clip is read with, twice the recipe's 160: it bounds the memory.
+MOST_FRAMES = 320
+
+
+class UnfinishableClip(Refusal):
+    """A clip that no retry can finish; its message names the remedy."""
 
 
 class Codec(Protocol):
@@ -68,10 +74,18 @@ class Ffmpeg:
             raise Refusal(f"the ffmpeg on PATH lists no libx264 encoder; {INSTALL}")
 
     def read(self, clip: Path, width: int, height: int) -> bytes:
-        """Return the clip's frames as packed RGB bytes, refusing a partial frame."""
+        """Return the clip's frames as packed RGB bytes, refusing a partial frame.
+
+        The frames are scaled to `width`x`height` and one past `MOST_FRAMES` at most
+        is decoded, so a pod's clip cannot choose how much memory the read takes.
+        """
         argv = [
             *"ffmpeg -v error -protocol_whitelist file -f mp4 -i".split(),
             str(clip),
+            "-vf",
+            f"scale={width}:{height}",
+            "-frames:v",
+            str(MOST_FRAMES + 1),
             *"-f rawvideo -pix_fmt rgb24 -".split(),
         ]
         done = self.run(argv, capture_output=True, check=False)
@@ -82,6 +96,11 @@ class Ffmpeg:
             raise Refusal(
                 f"{clip} read as {len(done.stdout)} bytes, "
                 f"no whole number of {width}x{height} frames"
+            )
+        if len(done.stdout) > MOST_FRAMES * frame:
+            raise UnfinishableClip(
+                f"{clip} holds more than {MOST_FRAMES} frames; delete it, and a "
+                "session renders the video again"
             )
         return done.stdout
 

@@ -520,12 +520,15 @@ def test_found_a_source_on_disk_and_unchanged_is_returned(tmp_path: Path) -> Non
 class Endpoint(FakeComfyClient):
     """A fake endpoint giving `CLIP`, refusing graphs and falling silent on cue.
 
-    It refuses the first `refused` graphs, and answers `answers` reports before it
-    falls silent, or every one when None.
+    It drops the tunnel under the first `dropped` graphs, refuses the next `refused`,
+    and answers `answers` reports before it falls silent, or every one when None.
     """
 
-    def __init__(self, *, refused: int = 0, answers: int | None = None) -> None:
+    def __init__(
+        self, *, refused: int = 0, answers: int | None = None, dropped: int = 0
+    ) -> None:
         super().__init__(view_bytes=CLIP)
+        self.dropped = dropped
         self.refused = refused
         self.answers = answers
         self.uploads: list[tuple[str, bytes]] = []
@@ -535,6 +538,9 @@ class Endpoint(FakeComfyClient):
         return f"stored-{name}"
 
     def submit(self, workflow: Workflow) -> str:
+        if self.dropped:
+            self.dropped -= 1
+            raise TransportFailure("transient", "the tunnel is closed")
         if self.refused:
             self.refused -= 1
             raise TransportFailure(
@@ -692,6 +698,14 @@ def test_few_frames_are_refused(tmp_path: Path) -> None:
     assert video.read() == kept
     assert video.raw.read_bytes() == CLIP
 
+    # A session says so with the clip's own remedy: a retry refuses it again.
+    session = Making(video.run.path.parent, Endpoint(), FakeCodec(frames=FEWEST - 1))
+    assert session.run([video]) == 1
+    said = session.err.getvalue()
+    assert f"kept as {video.raw.name}" not in said
+    assert "delete it, and a session renders the video again" in said
+    assert "finishes it free" not in said
+
     # The twin: one frame more is finished.
     finish(video, kept, FakeCodec(frames=FEWEST), now=NOW)
 
@@ -798,7 +812,8 @@ def test_a_fault_on_the_mac_keeps_the_clip_and_goes_on(
     assert {"graph_sha256", "runtime", "duration"} <= kept.keys()
     assert second.read()["outcome"] == "made"
     assert not second.raw.exists()
-    assert f"kept as {first.raw.name}" in session.err.getvalue()
+    said = session.err.getvalue()
+    assert f"kept as {first.raw.name}, and `{RETRY}` finishes it free" in said
     assert session.images() == [_made_line(second, 1)]
     record = session.record()
     assert record["outcome"] == "failed"
@@ -830,6 +845,64 @@ def test_a_failed_video_records_why_and_the_next_is_made(tmp_path: Path) -> None
     assert client.stats_calls == 3
     assert session.images() == [_made_line(second, 1)]
     assert session.record()["outcome"] == "failed"
+
+
+@pytest.mark.spec_exempt(
+    "structural: twin of test_a_failed_video_records_why_and_the_next_is_made"
+)
+def test_a_dropped_tunnel_leaves_the_video_queued(tmp_path: Path) -> None:
+    runs, first, second = _two(tmp_path)
+    queued = first.read()
+    client = Endpoint(dropped=1)
+    session = Making(runs, client)
+
+    assert session.run([first, second]) == 1
+
+    assert first.read() == queued
+    assert second.read()["outcome"] == "made"
+    assert client.stats_calls == 3
+    said = session.err.getvalue()
+    assert f"it stays queued, and `{RETRY}` makes it" in said
+    assert "recorded failed" not in said
+
+
+@pytest.mark.spec_exempt("structural: a disk fault in the paid session is refused")
+@pytest.mark.parametrize(
+    ("full", "refused", "said"),
+    [
+        ("42.video-1.raw.mp4", 0, "its paid clip is lost"),
+        ("42.video-1.json", 0, "its clip is kept as 42.video-1.raw.mp4"),
+        ("42.video-1.json", 1, "could not be recorded failed"),
+    ],
+    ids=["raw", "record", "failure"],
+)
+def test_a_full_disk_ends_the_session_refused(
+    full: str,
+    refused: int,
+    said: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runs, first, second = _two(tmp_path)
+    queued = first.read(), second.read()
+    move = os.replace
+
+    def filled(source: str, destination: str) -> None:
+        if Path(destination).name == full:
+            raise OSError(28, "No space left on device")
+        move(source, destination)
+
+    monkeypatch.setattr(os, "replace", filled)
+    client = Endpoint(refused=refused)
+    session = Making(runs, client)
+
+    with pytest.raises(Refusal, match="No space left") as ended:
+        session.run([first, second])
+
+    assert said in str(ended.value)
+    assert f"`{RETRY}`" in str(ended.value)
+    assert (first.read(), second.read()) == queued
+    assert [name for name, _ in client.uploads] == ["42.video-1.png"]
 
 
 @pytest.mark.spec("video:failing:a-silent-endpoint-ends-the-session")
@@ -1192,6 +1265,14 @@ def test_rented_prints_its_limit_and_price_before_it_rents(tmp_path: Path) -> No
     assert "2 video(s), about 28 min and $0.52, at most $0.77\n" in said
     (record,) = session.records()
     assert record["limit"] == 2520
+    assert "before every video is made" not in said
+
+    # A limit under the estimate says the session ends before its work.
+    short, _, _ = _two(tmp_path / "short")
+    cut = Session([short])
+    assert cut.run(limit=1200) == 0
+    assert "at most $0.37\n" in cut.err.getvalue()
+    assert "ends before every video is made" in cut.err.getvalue()
 
 
 @pytest.mark.spec("video:limit:a-limit-outside-the-bounds-is-refused")
@@ -1348,10 +1429,18 @@ def test_held_an_image_with_no_video_goes(tmp_path: Path) -> None:
 
 
 @pytest.mark.spec("video:held:a-free-finish-holds-its-root")
-def test_held_a_free_finish_holds_its_root(tmp_path: Path) -> None:
+@pytest.mark.parametrize("spelled", ["whole", "dot"])
+def test_held_a_free_finish_holds_its_root(
+    spelled: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     runs = tmp_path / "b" / "runs"
     video = _video(_group(runs))
     _kept(video)
+    root = runs
+    if spelled == "dot":
+        # The root named from inside itself holds the same collection.
+        monkeypatch.chdir(runs)
+        root = Path()
     tried: list[tuple[int, str]] = []
 
     @dataclass
@@ -1362,7 +1451,7 @@ def test_held_a_free_finish_holds_its_root(tmp_path: Path) -> None:
             tried.append(_discard(video.clip))
             return super().read(clip, width, height)
 
-    session = Session([runs], codec=Discarding())
+    session = Session([root], codec=Discarding())
 
     assert session.run() == 0
 
@@ -1372,6 +1461,11 @@ def test_held_a_free_finish_holds_its_root(tmp_path: Path) -> None:
     assert not session.rented
     assert video.read()["outcome"] == "made"
     assert _names(video.group) == ["42.png", "42.video-1.json", "42.video-1.mp4"]
+
+    # A rented session's record lands in the folder the guards ask.
+    _video(video.group, k=2, prompt="she looks away")
+    assert Session([root]).run() == 0
+    assert len(session.records(runs)) == 1
 
 
 @pytest.mark.spec("video:held:a-cancel-is-refused")

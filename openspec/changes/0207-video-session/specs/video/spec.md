@@ -4,8 +4,8 @@
 
 The system SHALL read a clip and write a video with the Mac's `ffmpeg`, and SHALL refuse a video session before
 anything is rented when `ffmpeg` is missing or has no `libx264`, naming `brew install ffmpeg`. It SHALL read a clip as
-a local MP4 file alone, and SHALL write a video whole or not at all: h264 from `libx264`, CRF 14, `yuv420p`, 32 frames
-a second and no sound.
+a local MP4 file alone, scaled to the record's size, SHALL refuse one of more than 320 frames, and SHALL write a video
+whole or not at all: h264 from `libx264`, CRF 14, `yuv420p`, 32 frames a second and no sound.
 
 A missing tool found after the pod is paid for loses the clip's money. A clip is a rented machine's bytes, and a file
 that `ffmpeg` is left to guess the form of can name other files on this one
@@ -128,7 +128,8 @@ minutes. The fetcher verifies every byte it lands.
 The system SHALL make a queued video by uploading its source with its metadata stripped, running the recipe's graph
 with only the still, the size, the prompt, the seed and the output's name set, and waiting at most 1 800 s. It SHALL
 write the pod's clip as the video's raw file before anything reads it, record the graph's digest, the runtime and the
-seconds, write the finished video, record it made and then delete the raw file.
+seconds, write the finished video, record it made and then delete the raw file. A fault of the Mac's disk while the
+clip or a failure is written SHALL end the session, refused, naming the retry.
 
 A clip is paid for when it lands. Kept first, it survives any fault on the Mac, and the record says what shaped it.
 
@@ -156,7 +157,8 @@ A clip is paid for when it lands. Kept first, it survives any fault on the Mac, 
 
 The system SHALL record a video `failed`, with its reason, when the endpoint refuses its graph or gives no clip. It
 SHALL then ask the endpoint for its report, and with no answer SHALL end the session, leaving the rest queued. No
-session SHALL take a failed video.
+session SHALL take a failed video. A transient failure of the transport, a closed tunnel, a server error or the
+deadline, SHALL leave the video `queued`, count as a failure, and ask for the report the same way.
 
 The paid stage is never retried on its own
 ([D21](../../../docs/decisions.md#d21--retries-follow-what-can-fail)), and a dead endpoint would fail every video after
@@ -241,7 +243,8 @@ beside `--videos`, or a `--without` naming no video of the session, is a mistake
 The system SHALL bound a video session by `--limit`, or else 1.5 times a boot, the models' landing, each video at the
 median seconds of the collection's last made videos and never below the configured time, and a teardown; never below
 the pod's provisioning hold plus five minutes, and at most `video/gpunit.toml`'s ceiling. It SHALL refuse a `--limit`
-outside those bounds, and SHALL print the limit and the price before it rents.
+outside those bounds, and SHALL print the limit and the price before it rents, saying when the estimate is above the
+limit that the session ends before every video is made.
 
 A bound that never runs short is worth a price a little high
 ([D26](../../../docs/decisions.md#d26--renders-run-on-a-rented-gpu)). The price is made at the spec's highest hourly

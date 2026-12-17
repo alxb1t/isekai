@@ -6,9 +6,9 @@ third-party packages, so a missing `ui/node_modules/` refuses and names the
 command -- a verb that fetched silently would be the surprise every other
 network-touching default in this system avoids.
 
-**node is one of this repository's two system dependencies**, beside Ollama, and
-the refusal takes the shape both are under: say what is absent, say what installs
-it, and say which part of the system needs it.
+**node is a system dependency of this repository**, as Ollama is, and the refusal
+takes the shape both are under: say what is absent, say what installs it, and say
+which part of the system needs it.
 
 **The bundle is not tracked.** Vite emits content-hashed filenames, so committing
 it would churn version control on every build for no reading a human does.

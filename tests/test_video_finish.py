@@ -82,11 +82,19 @@ def test_ffmpeg_a_clip_is_read_as_an_mp4_file_alone_in_whole_frames() -> None:
     at = argv.index("-i")
     assert argv[at + 1] == "c.raw.mp4"
     assert argv[:at] == [*"ffmpeg -v error -protocol_whitelist file -f mp4".split()]
-    assert argv[at + 2 :] == [*"-f rawvideo -pix_fmt rgb24 -".split()]
+    # The decoded size is bounded: the asked size, and one frame past the most.
+    assert argv[at + 2 :] == [
+        *"-vf scale=4:2 -frames:v 321".split(),
+        *"-f rawvideo -pix_fmt rgb24 -".split(),
+    ]
 
     for answer in [(0, frames + b"\0"), (0, b""), (1, frames)]:
         with pytest.raises(Refusal, match="c.raw.mp4"):
             Ffmpeg(run=Runs(answer), which=_found).read(Path("c.raw.mp4"), 4, 2)
+
+    with pytest.raises(Refusal, match="more than 320 frames.*delete it"):
+        long = Runs((0, bytes(24) * 321))
+        Ffmpeg(run=long, which=_found).read(Path("c.raw.mp4"), 4, 2)
 
 
 class Writes(Runs):

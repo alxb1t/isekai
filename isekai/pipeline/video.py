@@ -24,7 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from isekai.boundary.comfy import ComfyTransport, submit_and_wait
-from isekai.boundary.ffmpeg import Codec
+from isekai.boundary.ffmpeg import Codec, UnfinishableClip
 from isekai.foundation.artifacts import (
     SEED_BITS,
     VIDEO_FILE,
@@ -248,7 +248,7 @@ def finish(video: Video, body: VideoRecord, codec: Codec, *, now: datetime) -> P
     data = codec.read(video.raw, width, height)
     frames = np.frombuffer(data, np.uint8).reshape(-1, height, width, 3)
     if len(frames) < FEWEST:
-        raise Refusal(
+        raise UnfinishableClip(
             f"{video.raw.name} holds {len(frames)} frames, and a video is finished "
             f"from at least {FEWEST}; delete it, and a session renders the video again"
         )

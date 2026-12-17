@@ -84,15 +84,17 @@ This change is the second, the session.
 
 ### D10
 
-Built in [Making a video](#making-a-video).
+Built in [Making a video](#making-a-video). A transient failure of the transport is not a failure on the pod: the video
+stays queued for a new session.
 
 ### D11
 
-Built in [Making a video](#making-a-video) and [The session](#the-session).
+Built in [Making a video](#making-a-video) and [The session](#the-session). A disk fault while the clip or a failure is
+written ends the session, refused, naming the retry.
 
 ### D12
 
-Built in [The limit and the price](#the-limit-and-the-price).
+Built in [The limit and the price](#the-limit-and-the-price). An estimate above the limit is said after the price.
 
 ### D13
 
@@ -119,7 +121,8 @@ needles still match.
 
 ### D17
 
-`-protocol_whitelist file -f mp4` before `-i`.
+`-protocol_whitelist file -f mp4` before `-i`. After it, `-vf scale=<w>:<h> -frames:v 321` bounds the decoded bytes,
+and a clip of more than 320 frames is refused.
 
 ### D18
 

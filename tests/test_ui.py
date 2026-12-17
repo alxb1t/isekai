@@ -222,8 +222,8 @@ def test_an_absent_toolchain_refuses_naming_what_to_install(
         bundle.ensure_built(source)
 
     message = str(refused.value)
-    # node is one of this repository's two system dependencies, beside Ollama,
-    # and its refusal takes the shape both are under.
+    # node is a system dependency, as Ollama is, and its refusal takes the shape
+    # both are under.
     assert "nodejs.org" in message
     assert "isekai ui" in message
 

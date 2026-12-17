@@ -80,7 +80,8 @@ record and the edit's record ([D53](decisions.md#d53--a-placement-is-recorded-be
 `chain`, are imported inside functions, so neither module puts a wheel on the entry point's graph.
 
 **The video's pieces.** The registry of a video recipe is `foundation/video.py`, loaded and pinned as an edit's is. The
-request and `--again` are `pipeline/video.py`, a stage that imports `foundation/` and `shared/image.py` and no stage, and
+request and `--again` are `pipeline/video.py`, a stage that imports `boundary/comfy/`, `boundary/ffmpeg.py`,
+`foundation/`, `shared/finish.py` and `shared/image.py` and no stage, and
 `run_video` of `interface/verbs/videos.py` calls it. A video's file names are `foundation/layout.py`'s, read through
 `run.py`, and its delete is `foundation/discard.py`'s `delete_video`, which `run_discard` of `interface/verbs/drafts.py`
 calls ([D78](decisions.md#d78--a-video-is-requested-free-and-lives-and-dies-with-its-render)).

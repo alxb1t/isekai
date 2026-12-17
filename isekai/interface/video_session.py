@@ -22,8 +22,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from isekai.boundary import gpu
-from isekai.boundary.comfy import ComfyTransport, read_runtime
-from isekai.boundary.ffmpeg import Codec
+from isekai.boundary.comfy import ComfyTransport, TransportFailure, read_runtime
+from isekai.boundary.ffmpeg import Codec, UnfinishableClip
 from isekai.boundary.gpu import Pod, Seams, land_models
 from isekai.foundation.artifacts import (
     VIDEO_SESSIONS,
@@ -123,7 +123,7 @@ def _session(
     _limit(asked.limit, ceiling_s, VIDEO_SPEC)
     with contextlib.ExitStack() as held:
         for runs in roots:
-            held.enter_context(video_hold(runs.parent))
+            held.enter_context(video_hold(_collection(runs)))
         found = _found(roots, asked.without)
         for message in found.refused:
             print(f"refused: {message}", file=wired.err)
@@ -150,6 +150,14 @@ def _session(
         made = [video for video, _ in found.make]
         rented = Rented(made, total, retry, ceiling_s)
         return _rented(rented, asked, wired, seams, steps)
+
+
+def _collection(runs: Path) -> Path:
+    """Return the folder `runs` sits in, the one the guards of a delete ask.
+
+    e.g. `.` named from inside <lib>/b/runs -> <lib>/b
+    """
+    return runs.absolute().parent
 
 
 @dataclass(frozen=True)
@@ -269,16 +277,22 @@ def _rented(
         f"${guess.seconds / 3600 * hourly:.2f}, at most ${limit / 3600 * hourly:.2f}",
         file=wired.err,
     )
-    names = [runs.parent.name for runs in held]
+    if guess.seconds > limit:
+        print(
+            f"the estimate is above the {limit}s limit, so the session ends before "
+            "every video is made; the rest stay queued",
+            file=wired.err,
+        )
+    names = [_collection(runs).name for runs in held]
     record = Records(
         {
             runs: Record(
-                runs.parent / VIDEO_SESSIONS,
+                _collection(runs) / VIDEO_SESSIONS,
                 asked.session,
                 limit,
                 Counter(video.flow for video in videos),
                 planned=_planned(videos),
-                others=[name for name in names if name != runs.parent.name],
+                others=[name for name in names if name != _collection(runs).name],
                 order=names,
             )
             for runs, videos in held.items()
@@ -380,10 +394,12 @@ def make_videos(
 ) -> PodBody:
     """Return the body that makes `videos` in turn, each finished as it lands.
 
-    A video the endpoint fails is recorded `failed`, and the endpoint asked again; one
-    whose finish fails keeps its raw file and stays queued. Either goes on to the next
-    video and the body says something failed. An endpoint that no longer answers ends
-    the session, naming `retry`, and the videos after it stay queued.
+    A video the endpoint fails is recorded `failed`, one a transient failure stops
+    stays queued, and either has the endpoint asked again; one whose finish fails
+    keeps its raw file and stays queued. Each goes on to the next video and the body
+    says something failed. An endpoint that no longer answers, or a disk that takes
+    no clip or record, ends the session, naming `retry`, and the videos after it
+    stay queued.
     """
 
     def say(line: str) -> None:
@@ -398,6 +414,27 @@ def make_videos(
                 f"made stays queued, and `{retry}` makes them in a new session"
             ) from None
 
+    def unwritten(said: str, fault: OSError) -> Refusal:
+        return Refusal(
+            f"{said} ({fault}), so the session ends; free the disk, and `{retry}` "
+            "makes every video not yet made"
+        )
+
+    def not_sampled(video: Video, record: VideoRecord, refused: Refusal) -> None:
+        if isinstance(refused, TransportFailure) and refused.kind == "transient":
+            say(
+                f"refused: {video.clip}: {refused}; it stays queued, and `{retry}` "
+                "makes it in a new session"
+            )
+            return
+        try:
+            fail(video, record, str(refused), now=now())
+        except OSError as fault:
+            raise unwritten(
+                f"{video.clip}: {refused}; it could not be recorded failed", fault
+            ) from None
+        say(f"refused: {video.clip}: {refused}; it is recorded failed")
+
     def body(session: Pod, client: ComfyTransport, server: str) -> bool:
         ran_on = answered(client)
         failed = False
@@ -406,14 +443,27 @@ def make_videos(
             try:
                 sampled = sample(client, video, record)
             except Refusal as refused:
-                fail(video, record, str(refused), now=now())
-                say(f"refused: {video.clip}: {refused}; it is recorded failed")
+                not_sampled(video, record, refused)
                 failed = True
                 ran_on = answered(client)
                 continue
-            kept = keep(video, record, sampled, ran_on)
+            try:
+                kept = keep(video, record, sampled, ran_on)
+            except OSError as fault:
+                lost = (
+                    f"its clip is kept as {video.raw.name}"
+                    if video.raw.is_file()
+                    else "its paid clip is lost"
+                )
+                raise unwritten(
+                    f"{video.clip} could not be kept, and {lost}", fault
+                ) from None
             try:
                 finish(video, kept, codec, now=now())
+            except UnfinishableClip as fault:
+                say(f"refused: {video.clip} was not finished ({fault})")
+                failed = True
+                continue
             except (Refusal, OSError) as fault:
                 say(
                     f"refused: {video.clip} was not finished ({fault}); its clip is "
