@@ -36,7 +36,7 @@ export function chainRows(bakes: readonly Bake[], videos: readonly ListedVideo[]
   return [...under(null, 0), ...baked]
 }
 
-/** Return whether the large view offers *Draft from this*, *Compare with…*, *Place a tattoo* and *Delete*: on a
+/** Return whether the large view offers *Draft from this*, *Place a tattoo* and the render's *Delete*: on a
     render's address, the bake's number `k` and the video's `n` absent.
 
     e.g. (undefined, undefined) -> true, ("1", undefined) -> false */

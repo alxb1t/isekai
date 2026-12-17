@@ -363,6 +363,11 @@ export function queueVideo(place: RenderPlace, ask: VideoAsk): Promise<VideoQueu
 
 const videoBase = (place: RenderPlace, n: string): string => `${renderAt(place)}/videos/${encodeURIComponent(n)}`
 
+/* Made video `n`'s clip, served by byte range; a video with none to play is refused. */
+export function clipAt(place: RenderPlace, n: string): string {
+  return `${videoBase(place, n)}/clip`
+}
+
 /* Video `n`'s record; a number the seed has no video for, or a damaged record, is refused. */
 export function videoDetail(place: RenderPlace, n: string): Promise<VideoDetail> {
   return get<VideoDetail>(videoBase(place, n))
@@ -371,19 +376,35 @@ export function videoDetail(place: RenderPlace, n: string): Promise<VideoDetail>
 /* Take queued video `n` back, as `isekai discard` does; a made or paid one is refused, as is a
    number that now holds another video than `shown`. */
 export function takeBack(place: RenderPlace, n: string, shown: VideoDetail): Promise<Deleted> {
-  const { prompt, seed, edit } = shown
-  return send<Deleted>(videoBase(place, n), 'DELETE', { prompt, seed, edit })
+  return send<Deleted>(videoBase(place, n), 'DELETE', asShown(shown))
 }
 
-/** Return `place` beside `other`, another image of its source, else its photograph. */
+/* What a video's view showed of it, which each of its writes sends back. */
+const asShown = ({ prompt, seed, edit }: VideoDetail) => ({ prompt, seed, edit })
+
+/* Delete finished video `n`, as `isekai discard` does; a queued one is refused, as is a number
+   that now holds another video than `shown`. */
+export function discardVideo(place: RenderPlace, n: string, shown: VideoDetail): Promise<Deleted> {
+  return send<Deleted>(`${videoBase(place, n)}/discard`, 'POST', asShown(shown))
+}
+
+/* Queue failed video `n` again, as `isekai video --again` does; a refusal is the verb's own. */
+export function queueVideoAgain(place: RenderPlace, n: string, shown: VideoDetail): Promise<VideoQueued> {
+  return send<VideoQueued>(`${videoBase(place, n)}/again`, 'POST', asShown(shown))
+}
+
+/** Return `place`, or its video `n`, beside `other` of its source, an image or a video, or its photograph. */
 export function comparison(
   place: RenderPlace,
-  other: { flow: string; version: number; seed: string } | null,
+  other: { flow: string; version: number; seed: string; video?: number } | null,
+  n?: string,
 ): Promise<Comparison> {
-  const pair = other
-    ? [other.flow, `v${other.version}`, other.seed].map(encodeURIComponent).join('/')
-    : 'photo'
-  return get<Comparison>(`${renderAt(place)}/compare/${pair}`)
+  const pair = other ? [other.flow, `v${other.version}`, other.seed].map(encodeURIComponent).join('/') : 'photo'
+  const videos = new URLSearchParams()
+  if (n !== undefined) videos.set('n', n)
+  if (other?.video !== undefined) videos.set('other_n', String(other.video))
+  const query = videos.toString()
+  return get<Comparison>(`${renderAt(place)}/compare/${pair}${query && `?${query}`}`)
 }
 
 /* The tattoo library, which belongs to no collection: the uploads and the cuts of the

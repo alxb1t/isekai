@@ -30,10 +30,24 @@ from httpx2 import Response
 from PIL import Image
 
 from isekai.boundary.comfy import ComfyTransport
-from isekai.foundation.artifacts import RENDER_FILE, read
+from isekai.foundation.artifacts import (
+    RENDER_FILE,
+    VIDEO_FILE,
+    VideoRecord,
+    create,
+    read,
+)
 from isekai.foundation.edit import load_edit
 from isekai.foundation.flow import Workflow, graph_digest
-from isekai.foundation.run import Run, open_run
+from isekai.foundation.run import (
+    VIDEO_CLIP,
+    VIDEO_RECORD,
+    Run,
+    digest_of,
+    open_run,
+    video_file,
+)
+from isekai.foundation.video import load_recipe
 from isekai.interface.cli import build_parser
 from isekai.interface.cli import main as cli
 from isekai.interface.ui import HOST
@@ -57,6 +71,8 @@ FLOWS = (
 )
 SEED = 42
 EDIT_SEED = 5
+# The sampling seed of the failed video the routes' pass queues again.
+FAILED_SEED = 6
 # A multiple of 32, so a video can be queued of the render.
 SIDE = 416
 SKIN = (200, 150, 120)
@@ -484,15 +500,51 @@ CHILD_ROUTES = frozenset(
 )
 
 
+def _finished_videos(library: Path, done: Done) -> None:
+    """Write a made video and a failed one of the other flow's render in `library`.
+
+    No verb of the pass makes a clip or fails a video, so the routes that read a
+    finished one are given them here: video 1 made, with its clip, and video 2 failed.
+    """
+    run = library / done.collection.name / "runs" / done.run.path.name
+    group = run / OTHER_FLOW / "outputs" / "001"
+    recipe = load_recipe("loop-wan")
+    record: VideoRecord = {
+        "schema": VIDEO_FILE.schema,
+        "recipe": recipe.id,
+        "recipe_digest": recipe.digest,
+        "source": f"{SEED}.png",
+        "source_sha256": digest_of((group / f"{SEED}.png").read_bytes()),
+        "size": [SIDE, SIDE],
+        "prompt": "she breathes",
+        "motion": "breathing",
+        "edited": False,
+        "seed": SEED,
+        "outcome": "made",
+        "at": "2026-12-16T09:12:00Z",
+    }
+    create(video_file(group, SEED, 1, VIDEO_RECORD), VIDEO_FILE, record)
+    video_file(group, SEED, 1, VIDEO_CLIP).write_bytes(b"clip")
+    failed: VideoRecord = {
+        **record,
+        "seed": FAILED_SEED,
+        "outcome": "failed",
+        "reason": "the endpoint failed",
+    }
+    create(video_file(group, SEED, 2, VIDEO_RECORD), VIDEO_FILE, failed)
+
+
 def served(done: Done) -> TestClient:
     """Return a client over the app, serving a copy of the pass's library.
 
     The copy lives under the pass's directory, so no call changes what the run's
-    record reads. The wiring is the browser tests', the bundle a one-line page.
+    record reads; a made and a failed video are written into it. The wiring is the
+    browser tests', the bundle a one-line page.
     """
     held = Path(tempfile.mkdtemp(prefix="served-", dir=done.root))
     library = held / "lib"
     shutil.copytree(done.library, library)
+    _finished_videos(library, done)
     bundle = held / "bundle"
     bundle.mkdir()
     (bundle / "index.html").write_text(BUNDLE_PAGE)
@@ -707,6 +759,15 @@ def _take_back_body(done: Done, seen: Seen) -> dict[str, object]:
     return {key: shown[key] for key in ("prompt", "seed", "edit")}
 
 
+def _finished_body(seed: int) -> Body:
+    """Return what the view of the `served` video of sampling seed `seed` sends."""
+    return lambda done, seen: {
+        "prompt": "she breathes",
+        "seed": str(seed),
+        "edit": None,
+    }
+
+
 def _draft_body(done: Done, seen: Seen) -> dict[str, object]:
     image = {"digest": done.run.digest, "flow": FIRST_FLOW, "version": 1}
     return {"flow": DRAFT_FLOW, "images": [{**image, "seed": str(SEED)}]}
@@ -797,6 +858,8 @@ CALLS += [
     # After the queue, so the detail lists a video and its shape is recorded.
     Call("GET", RENDER, _render()),
     Call("GET", f"{RENDER}/videos/{{n}}", _render(n="1")),
+    # The made video `served` writes, before its render is deleted.
+    Call("GET", f"{RENDER}/videos/{{n}}/clip", _render(flow=OTHER_FLOW, n="1")),
 ]
 
 CALLS += [
@@ -843,6 +906,18 @@ CALLS += [
 
 CALLS += [
     Call("DELETE", f"{RENDER}/videos/{{n}}", _render(n="1"), _take_back_body),
+    Call(
+        "POST",
+        f"{RENDER}/videos/{{n}}/again",
+        _render(flow=OTHER_FLOW, n="2"),
+        _finished_body(FAILED_SEED),
+    ),
+    Call(
+        "POST",
+        f"{RENDER}/videos/{{n}}/discard",
+        _render(flow=OTHER_FLOW, n="1"),
+        _finished_body(SEED),
+    ),
     Call("DELETE", RENDER, _render(flow=OTHER_FLOW)),
     Call("DELETE", "/api/tattoos/{name}", _tattoo, query=_digest),
     Call(

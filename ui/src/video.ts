@@ -1,13 +1,14 @@
 import type { RouteLocationRaw } from 'vue-router'
-import type { ChainRow } from './bakes'
+import { type ChainRow, offered } from './bakes'
 import type { Ask } from './leave'
 import type { Bake, ListedVideo, VideoAsk, VideoDetail, VideoOffer } from './types'
 import type { Offered } from './viewkey'
 import { noun } from './words'
 
 /* The videos' screens as plain functions: what the make-a-video screen holds, what each control
-   makes of it, what *Queue* sends and the question leaving it asks; where *Make a video* goes;
-   and the chain's views, its rows' words and the walk over them. */
+   makes of it, what *Queue* sends and the question leaving it asks; where *Make a video* and
+   *Make another* go, and back; how Compare plays its videos and where it goes back to; and the
+   chain's views, its rows' words and the walk over them. */
 
 /* What the screen holds: the offer, the motion chosen, each edited motion's prompt and the seed. */
 export interface Screen {
@@ -17,9 +18,15 @@ export interface Screen {
   seed: string
 }
 
-/** Return the screen as it opens: the offer's first motion and its seed, with no edit. */
-export function opened(offer: VideoOffer): Screen {
-  return { offer, motion: Object.keys(offer.prompts)[0] ?? '', edits: {}, seed: offer.seed }
+/** Return the screen as it opens, with the offer's seed: on its first motion with no edit, or
+    filled from a video, on that video's motion, its prompt held as an edit where the video's was
+    edited or its motion is not offered. */
+export function opened(offer: VideoOffer, from?: VideoDetail): Screen {
+  const motions = Object.keys(offer.prompts)
+  const kept = motions.find((motion) => motion === from?.motion)
+  const held: Screen = { offer, motion: kept ?? motions[0] ?? '', edits: {}, seed: offer.seed }
+  if (from === undefined || (kept !== undefined && !from.edited)) return held
+  return typed(held, from.prompt)
 }
 
 /** Return the prompt the box shows: the motion's edit, else its composed one. */
@@ -89,11 +96,77 @@ export function leaveGuard(ask: () => Ask | null, show: (ask: Ask | null) => voi
   return { leaving, answer }
 }
 
-/** Return whether the large view offers *Make a video*: on a render, a baked bake and a queued video. */
+/** What Compare asks of a video side's element, which an `HTMLVideoElement` answers. */
+export type Player = Pick<
+  HTMLVideoElement,
+  'readyState' | 'paused' | 'ended' | 'error' | 'currentTime' | 'play' | 'pause'
+>
+
+/* A `readyState` at which a `canplay` has fired. */
+const CAN_PLAY = 3
+
+/** Play `players`' clips together, none looping by itself unless it stands alone.
+
+    `ready` starts them all once, when each can play, unless `still`; `ended` starts them all
+    again once each has ended; `toggle` pauses them all where any plays, else plays each that
+    has not ended, or all from the start where all have. A clip that failed to load is left out. */
+export function together(sides: () => readonly Player[], still: boolean) {
+  // why: a clip that failed never ends, so waiting for it would stop the other for good
+  const players = () => sides().filter((one) => !one.error)
+  let asked = still
+  // why: a browser may refuse to play; the clip then stands, and `space` asks again
+  const play = (all: readonly Player[]) => all.forEach((one) => void one.play().catch(() => {}))
+  const restart = (all: readonly Player[]) => {
+    all.forEach((one) => (one.currentTime = 0))
+    play(all)
+  }
+  return {
+    ready(): void {
+      const all = players()
+      if (asked || !all.every((one) => one.readyState >= CAN_PLAY)) return
+      asked = true
+      play(all)
+    },
+    ended(): void {
+      const all = players()
+      if (all.every((one) => one.ended)) restart(all)
+    },
+    toggle(): void {
+      asked = true
+      const all = players()
+      if (all.some((one) => !one.paused)) all.forEach((one) => one.pause())
+      else if (all.every((one) => one.ended)) restart(all)
+      else play(all.filter((one) => !one.ended))
+    },
+  }
+}
+
+/** Return where Compare's *back* goes: the view of the video `n` it was started from, else the
+    render's. */
+export const compareBack = (place: Offered, n?: string): RouteLocationRaw => backTo(place, n)
+
+/** Return whether the large view offers *Make a video*, or *Make another*: on a render, a baked
+    bake and a video whose record is read. */
 export function videoOffered(k: string | undefined, bake: Bake | null, n?: string, video?: VideoDetail | null): boolean {
-  if (n !== undefined) return video?.state === 'queued'
+  if (n !== undefined) return Boolean(video)
   return k === undefined || bake?.state === 'baked'
 }
+
+/** Return whether the large view offers *Compare with…*: on a render's view and a made video's. */
+export const comparable = (k: string | undefined, n: string | undefined, video: VideoDetail | null): boolean =>
+  offered(k, n) || video?.state === 'made'
+
+/** Return whether a video's view offers *Delete*: on a made, failed or missing one, a queued
+    one being *Take back*'s. */
+export const removable = (video: VideoDetail | null): boolean => video !== null && video.state !== 'queued'
+
+/** Return whether a video's view offers *Queue again*: on a failed one. */
+export const retryable = (video: VideoDetail | null): boolean => video?.state === 'failed'
+
+/** Return the number *Make another* fills the screen from: a finished video's own, else none.
+    e.g. "2" of a made video -> "2", "2" of a queued one -> undefined */
+export const remadeFrom = (n: string | undefined, video: VideoDetail | null): string | undefined =>
+  removable(video) ? n : undefined
 
 /** Return the image *Make a video* takes: the view's own, or the one a video is made from.
     e.g. the view of a video of edit 2 -> the render's place with `k` "2" */
@@ -103,13 +176,13 @@ export function videoFrom(place: Offered & { k?: string }, video: VideoDetail | 
 }
 
 /** Return the large view of a chain's row, the render's own for null, or null where a row has none:
-    a bake's opens once baked, a video's while queued. */
+    a bake's opens once baked, a video's unless it is damaged. */
 export function viewTo(place: Offered, row: ChainRow | null): RouteLocationRaw | null {
   const { collection, digest, flow, version, seed } = place
   const params = { collection, digest, flow, version, seed }
   if (row === null) return { name: 'render', params }
   if (row.kind === 'bake') return row.state === 'baked' ? { name: 'bake', params: { ...params, k: String(row.k) } } : null
-  return row.state === 'queued' ? { name: 'video', params: { ...params, n: String(row.k) } } : null
+  return row.state !== 'damaged' ? { name: 'video', params: { ...params, n: String(row.k) } } : null
 }
 
 /** Return the view `by` rows with a view away from the one shown, or null at either end.
@@ -144,9 +217,20 @@ export function videoLabel(video: ListedVideo): string {
   return [`video ${video.k}`, video.motion, video.state, last].filter((part) => part !== null).join(' · ')
 }
 
-/** Return the make-a-video screen of a render, or of its bake `k`. */
-export function videoTo(place: Offered & { k?: string }): RouteLocationRaw {
+/** Return the make-a-video screen of a render, or of its bake `k`, filled from video `from`. */
+export function videoTo(place: Offered & { k?: string }, from?: string): RouteLocationRaw {
   const { collection, digest, flow, version, seed, k } = place
   const params = { collection, digest, flow, version, seed }
-  return k === undefined ? { name: 'make-video', params } : { name: 'make-video-bake', params: { ...params, k } }
+  const query = from === undefined ? {} : { from }
+  return k === undefined
+    ? { name: 'make-video', params, query }
+    : { name: 'make-video-bake', params: { ...params, k }, query }
+}
+
+/** Return the view of the video `from`, else of the image `place` names, its render or bake `k`. */
+export function backTo(place: Offered & { k?: string }, from?: string): RouteLocationRaw {
+  const { collection, digest, flow, version, seed, k } = place
+  const params = { collection, digest, flow, version, seed }
+  if (from !== undefined) return { name: 'video', params: { ...params, n: from } }
+  return k === undefined ? { name: 'render', params } : { name: 'bake', params: { ...params, k } }
 }

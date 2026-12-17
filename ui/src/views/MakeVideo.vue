@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter } from 'vue-router'
-import { bakeAt, imageAt, queueVideo, versionOf, videoOffer } from '../api'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
+import { bakeAt, imageAt, queueVideo, versionOf, videoDetail, videoOffer } from '../api'
 import KeyHint from '../components/KeyHint.vue'
 import LeaveDialog from '../components/LeaveDialog.vue'
 import RefusalPage from '../components/RefusalPage.vue'
@@ -11,6 +11,7 @@ import { modded, plain, shifted } from '../stores/keys'
 import {
   type Screen,
   asked,
+  backTo,
   chosen,
   composed,
   leaveAsk,
@@ -25,7 +26,8 @@ import {
 /* The make-a-video screen of a render, or of its bake `k` (design spec J10): the still, the
    recipe's motions, the chosen motion's prompt, the seed and the clip's shape. `j` `k` `↑` `↓`
    choose a motion, ⇧R brings its composed prompt back, ⇧N draws a seed, Mod+↵ queues and
-   esc goes back to the still. Leaving with an edited prompt asks first. */
+   esc goes back to the still. Leaving with an edited prompt asks first.
+   With `?from=<n>` it is *Make another*: filled from video `n`, and esc goes back to its view. */
 const props = defineProps<{
   collection: string
   digest: string
@@ -35,6 +37,9 @@ const props = defineProps<{
   k?: string
 }>()
 const router = useRouter()
+const route = useRoute()
+/* The video the screen is filled from, read once: the screen is mounted for one address. */
+const from = typeof route.query.from === 'string' ? route.query.from : undefined
 
 const held = ref<Screen | null>(null)
 /* Why the screen cannot open, and why a press on it was refused. */
@@ -52,12 +57,8 @@ const place = computed(() => ({
 const edit = computed(() => (props.k === undefined ? null : Number(props.k)))
 const media = computed(() => (edit.value === null ? imageAt(place.value) : bakeAt(place.value, edit.value)))
 
-/* The large view of the image the video is of. */
-const source = computed(() => {
-  const { collection, digest, flow, version, seed, k } = props
-  const params = { collection, digest, flow, version, seed }
-  return k === undefined ? { name: 'render', params } : { name: 'bake', params: { ...params, k } }
-})
+/* Where *Back* and esc go. */
+const source = computed(() => backTo(props, from))
 
 /* *Queue* leaves with no question, and its answer, come after the screen is left, moves no one. */
 let queued = false
@@ -134,7 +135,8 @@ useKeys('screen', [
 
 onMounted(async () => {
   try {
-    held.value = opened(await videoOffer(place.value, edit.value))
+    const offer = await videoOffer(place.value, edit.value)
+    held.value = opened(offer, from === undefined ? undefined : await videoDetail(place.value, from))
   } catch (reason) {
     refusal.value = (reason as Error).message
   }

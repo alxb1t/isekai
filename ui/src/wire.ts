@@ -1,6 +1,5 @@
 /* Written by `tools/derive_wire.py` from `isekai/interface/ui/shapes.py`. */
 
-export type ArtifactsVideoOutcome = 'queued' | 'made' | 'failed'
 export type ImportingState = 'ready' | 'converted' | 'not cleaned' | 'skipped'
 export type ImportingUpload = ImportingState | 'waiting' | 'converting' | 'refused'
 export type JobsKind = 'prepare' | 'render'
@@ -157,7 +156,7 @@ export interface Bake {
 
 export interface ListedVideo {
   k: number
-  state: 'queued' | 'made' | 'failed' | 'damaged'
+  state: 'queued' | 'made' | 'failed' | 'missing' | 'damaged'
   edit: number | null
   motion: string | null
   refusal: string | null
@@ -166,6 +165,7 @@ export interface ListedVideo {
 export interface SourceImage {
   version: number
   seed: string
+  videos: number[]
 }
 
 export interface SourceImages {
@@ -198,6 +198,7 @@ export interface CompareSide {
   renders: Renders
   tokens: number
   seed: string
+  video: number | null
 }
 
 export interface Comparison {
@@ -222,7 +223,7 @@ export interface VideoQueued {
 }
 
 export interface VideoDetail {
-  state: ArtifactsVideoOutcome
+  state: 'queued' | 'made' | 'failed' | 'missing'
   motion: string | null
   prompt: string
   edited: boolean

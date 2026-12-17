@@ -7,15 +7,21 @@ import { spec } from './test/spec'
 import type { Bake, ListedVideo, VideoDetail, VideoOffer } from './types'
 import {
   asked,
+  backTo,
   chainStep,
   chosen,
+  compareBack,
   composed,
   leaveAsk,
   leaveGuard,
   opened,
+  remadeFrom,
+  removable,
   reseeded,
+  retryable,
   shownPrompt,
   stepped,
+  together,
   typed,
   videoCount,
   videoFrom,
@@ -24,6 +30,7 @@ import {
   videoTo,
 } from './video'
 import modal from './components/CellModal.vue?raw'
+import compare from './views/Compare.vue?raw'
 import hub from './views/Hub.vue?raw'
 import screen from './views/MakeVideo.vue?raw'
 import large from './views/RenderLarge.vue?raw'
@@ -65,10 +72,10 @@ spec('ui:make-video:offered-on-an-image-with-a-file', () => {
   expect(videoOffered('1', bake('baked'))).toBe(true)
   expect(videoOffered('1', bake('queued'))).toBe(false)
   expect(videoOffered('1', null)).toBe(false)
-  // A queued video offers it once its record is read; no other video does.
+  // A video offers it once its record is read, queued or finished.
   expect(videoOffered(undefined, null, '1', detail(null))).toBe(true)
   expect(videoOffered(undefined, null, '1', null)).toBe(false)
-  expect(videoOffered(undefined, null, '1', detail(null, 'made'))).toBe(false)
+  expect(videoOffered(undefined, null, '1', detail(null, 'made'))).toBe(true)
 
   // The button and `⇧V` read it, and go to the screen of the image shown.
   const router = createRouter({ history: createMemoryHistory(), routes })
@@ -83,16 +90,39 @@ spec('ui:make-video:offered-on-an-image-with-a-file', () => {
   expect(videoFrom({ ...render, k: '2' }, null).k).toBe('2')
   expect(large).toContain("keys: [shifted('KeyV')],")
   expect(large).toContain('<div v-if="videoOffered(k, bake, n, video)" class="large__group">')
-  expect(large.match(/videoTo\(videoFrom\(props, video(\.value)?\)\)/g)).toHaveLength(2)
+  expect(large).toContain('videoTo(videoFrom(props, video.value), remadeFrom(props.n, video.value))')
+  expect(large).toContain('run: () => void router.push(making.value)')
+  expect(large).toContain('<RouterLink class="btn btn-secondary" :to="making" data-make-video')
+})
+
+const STATES = ['queued', 'made', 'failed', 'missing'] as const
+
+spec('ui:delete-video:offered-on-a-finished-video', () => {
+  expect(STATES.map((state) => removable(detail(null, state)))).toEqual([false, true, true, true])
+  // A view with no video's record read has none to delete.
+  expect(removable(null)).toBe(false)
+
+  // The button and `⇧⌫` read it.
+  expect(large).toContain('<div v-if="removable(video)" class="large__group">')
+  expect(large).toContain('data-discard-video')
+  expect(large).toContain('(offered(props.k, props.n) || removable(video.value))')
+})
+
+spec('ui:videos:queue-again-is-offered-on-a-failed-video', () => {
+  expect(STATES.map((state) => retryable(detail(null, state)))).toEqual([false, false, true, false])
+  expect(retryable(null)).toBe(false)
+
+  expect(large).toContain('<div v-if="retryable(video)" class="large__group">')
+  expect(large).toContain('data-queue-again')
 })
 
 spec('ui:videos:j-and-k-walk-the-views', () => {
   const router = createRouter({ history: createMemoryHistory(), routes })
   const base = '/c/wedding/renders/a1b2c3d4e5f6/summon-anime-wai/v2/41'
-  // The render, a baked bake 1, a queued bake 2, a queued video 1 and a made video 2.
+  // The render, its queued video 1 and damaged video 3, a baked bake 1 with a made video 2, and a queued bake 2.
   const rows = chainRows(
     [bake('baked'), { ...bake('queued'), k: 2 }],
-    [listed(1, 'queued'), listed(2, 'made', 1)],
+    [listed(1, 'queued'), listed(2, 'made', 1), listed(3, 'damaged')],
   )
   const to = (at: { k?: string; n?: string }, by: -1 | 1): string | null => {
     const next = chainStep({ ...render, ...at }, rows, by)
@@ -100,15 +130,18 @@ spec('ui:videos:j-and-k-walk-the-views', () => {
   }
 
   expect(to({}, 1)).toBe(`${base}/video/1`)
+  // The damaged video has no view, so the walk steps over it both ways.
   expect(to({ n: '1' }, 1)).toBe(`${base}/edit/1`)
-  // The made video and the queued bake have no view, so the walk ends at the baked bake.
-  expect(to({ k: '1' }, 1)).toBeNull()
   expect(to({ k: '1' }, -1)).toBe(`${base}/video/1`)
+  expect(to({ k: '1' }, 1)).toBe(`${base}/video/2`)
+  expect(to({ n: '2' }, -1)).toBe(`${base}/edit/1`)
+  // The queued bake has none either, so the walk ends at the made video.
+  expect(to({ n: '2' }, 1)).toBeNull()
   expect(to({ n: '1' }, -1)).toBe(base)
   expect(to({}, -1)).toBeNull()
   // An address whose row has no view steps from where the row stands; one with no row holds.
-  expect(to({ k: '2' }, -1)).toBe(`${base}/edit/1`)
-  expect(to({ n: '2' }, -1)).toBe(`${base}/edit/1`)
+  expect(to({ k: '2' }, -1)).toBe(`${base}/video/2`)
+  expect(to({ n: '3' }, -1)).toBe(`${base}/video/1`)
   expect(to({ n: '9' }, 1)).toBeNull()
 
   expect(large).toContain("keys: plain('KeyJ', 'ArrowDown'),")
@@ -201,6 +234,181 @@ spec('ui:make-video:leaving-with-an-edit-asks', async () => {
   expect(screen).toContain('onBeforeRouteUpdate(guard.leaving)')
   expect(screen).toContain('heading="Leave the video?"')
   expect(screen).toContain('const free = () => asking.value === null')
+})
+
+spec('ui:make-video:make-another-is-filled-from-the-video', () => {
+  const made = { ...detail(null, 'made'), motion: 'camera only', prompt: 'She waits.', edited: true, seed: '7' }
+  const held = opened({ ...offer, seed: '12' }, made)
+  expect(asked(held, null)).toEqual({ motion: 'camera only', prompt: 'She waits.', edited: true, seed: '12', edit: null })
+  // The prefilled edit is an edit, so leaving asks.
+  expect(leaveAsk(held)?.title).toBe('Your prompt for camera only is edited')
+  // A motion the recipe no longer offers, or none, opens on the first, holding the prompt as its edit.
+  for (const motion of ['a wink', null]) {
+    const gone = opened(offer, { ...made, motion, edited: false })
+    expect(asked(gone, null)).toMatchObject({ motion: 'breathing', prompt: 'She waits.', edited: true })
+  }
+
+  // The button and `⇧V` pass a finished video's number, and none from a queued one or an image's view.
+  expect(STATES.map((state) => remadeFrom('2', detail(null, state)))).toEqual([undefined, '2', '2', '2'])
+  expect(remadeFrom(undefined, null)).toBeUndefined()
+  expect(remadeFrom('2', null)).toBeUndefined()
+  const router = createRouter({ history: createMemoryHistory(), routes })
+  const base = '/c/wedding/renders/a1b2c3d4e5f6/summon-anime-wai/v2/41'
+  expect(router.resolve(videoTo(render, '2')).fullPath).toBe(`${base}/video?from=2`)
+  expect(router.resolve(videoTo({ ...render, k: '1' }, '2')).fullPath).toBe(`${base}/edit/1/video?from=2`)
+  expect(router.resolve(videoTo(render)).fullPath).toBe(`${base}/video`)
+  expect(large).toContain("remadeFrom(n, video) === undefined ? 'Make a video' : 'Make another'")
+  // The key list names the command as the button does.
+  expect(large).toContain("=== undefined ? 'make a video' : 'make another'")
+  expect(screen).toContain("typeof route.query.from === 'string' ? route.query.from : undefined")
+  expect(screen).toContain('await videoDetail(place.value, from)')
+})
+
+spec('ui:make-video:an-unedited-video-shows-the-composed-prompt', () => {
+  // The video's words are older than the motion's: the composed ones show all the same.
+  const made = { ...detail(null, 'made'), motion: 'camera only', prompt: 'She stood still.' }
+  const held = opened(offer, made)
+  expect(asked(held, null)).toMatchObject({ motion: 'camera only', prompt: 'She stays still.', edited: false })
+  expect(leaveAsk(held)).toBeNull()
+})
+
+spec('ui:make-video:make-another-goes-back-to-the-video', () => {
+  const router = createRouter({ history: createMemoryHistory(), routes })
+  const base = '/c/wedding/renders/a1b2c3d4e5f6/summon-anime-wai/v2/41'
+  const back = (k?: string, from?: string) => router.resolve(backTo({ ...render, k }, from)).fullPath
+  expect(back(undefined, '2')).toBe(`${base}/video/2`)
+  expect(back('1', '2')).toBe(`${base}/video/2`)
+  // A screen opened by *Make a video* goes back to its image.
+  expect(back()).toBe(base)
+  expect(back('1')).toBe(`${base}/edit/1`)
+
+  // `Esc` and *Back* both go there.
+  expect(screen).toContain('const source = computed(() => backTo(props, from))')
+  expect(screen).toContain('run: () => void router.push(source.value)')
+  expect(screen).toContain('<RouterLink class="btn btn-secondary" :to="source">')
+})
+
+/* A stand-in for a video's element: `readyState` is set as it loads, and `finish` ends its clip. */
+function standIn(readyState = 4) {
+  let at = 0
+  const one = {
+    readyState,
+    paused: true,
+    ended: false,
+    error: null as MediaError | null,
+    get currentTime() {
+      return at
+    },
+    set currentTime(to: number) {
+      at = to
+      one.ended = false
+    },
+    play: () => {
+      one.paused = false
+      return Promise.resolve()
+    },
+    pause: () => void (one.paused = true),
+    finish: () => {
+      at = 5
+      one.ended = true
+      one.paused = true
+    },
+  }
+  return one
+}
+
+spec('ui:compare:two-videos-start-and-loop-together', () => {
+  const both = [standIn(), standIn(0)]
+  const paused = () => both.map((one) => one.paused)
+  const pair = together(() => both, false)
+  pair.ready()
+  expect(paused()).toEqual([true, true])
+  both[1].readyState = 4
+  pair.ready()
+  expect(paused()).toEqual([false, false])
+
+  // One that ends waits for the other, then both start again.
+  both[0].finish()
+  pair.ended()
+  expect(paused()).toEqual([true, false])
+  both[1].finish()
+  pair.ended()
+  expect(both.map((one) => one.currentTime)).toEqual([0, 0])
+  expect(paused()).toEqual([false, false])
+
+  // A later `canplay`, as a rewind raises, starts nothing that was paused.
+  pair.toggle()
+  pair.ready()
+  expect(paused()).toEqual([true, true])
+
+  // Under *reduce motion* they stand paused until asked.
+  const still = [standIn(), standIn()]
+  const held = together(() => still, true)
+  held.ready()
+  expect(still.map((one) => one.paused)).toEqual([true, true])
+  held.toggle()
+  expect(still.map((one) => one.paused)).toEqual([false, false])
+
+  // A clip that fails after the other can play leaves it to start by itself.
+  const late = [standIn(), standIn(0)]
+  const lone = together(() => late, false)
+  lone.ready()
+  late[1].error = {} as MediaError
+  lone.ready()
+  expect(late.map((one) => one.paused)).toEqual([false, true])
+  expect(compare).toContain('@error="playing.ready()"')
+
+  // Compare drives its videos by these, and one beside an image loops.
+  expect(compare).toContain("together(() => [...(held.value?.querySelectorAll('video') ?? [])], reduced)")
+  expect(compare).toContain(':loop="videos === 1"')
+  expect(compare).toContain('@canplay="playing.ready()"')
+  expect(compare).toContain('@ended="playing.ended()"')
+})
+
+spec('ui:compare:space-pauses-both', () => {
+  const both = [standIn(), standIn()]
+  const paused = () => both.map((one) => one.paused)
+  const pair = together(() => both, false)
+  pair.ready()
+
+  pair.toggle()
+  expect(paused()).toEqual([true, true])
+  pair.toggle()
+  expect(paused()).toEqual([false, false])
+
+  // One ended stays ended while the other has not, so the two stay together.
+  both[0].finish()
+  pair.toggle()
+  expect(paused()).toEqual([true, true])
+  pair.toggle()
+  expect(paused()).toEqual([true, false])
+  expect(both[0].ended).toBe(true)
+
+  // Both ended: both from the start.
+  both[1].finish()
+  pair.toggle()
+  expect(both.map((one) => one.currentTime)).toEqual([0, 0])
+  expect(paused()).toEqual([false, false])
+
+  // A side whose clip never loads is left out, so the other still plays again after its end.
+  const lone = [standIn(), { ...standIn(0), error: {} as MediaError }]
+  const half = together(() => lone, false)
+  half.toggle()
+  lone[0].finish()
+  half.toggle()
+  expect(lone[0].paused).toBe(false)
+
+  // Compare's `space` is one command, left to a focused button or link.
+  expect(compare).toContain("keys: plain('Space')")
+  expect(compare).toContain('!isControl(')
+})
+
+spec('ui:compare:back-opens-the-view-it-started-from', () => {
+  const router = createRouter({ history: createMemoryHistory(), routes })
+  const base = '/c/wedding/renders/a1b2c3d4e5f6/summon-anime-wai/v2/41'
+  expect(router.resolve(compareBack(render, '2')).fullPath).toBe(`${base}/video/2`)
+  expect(router.resolve(compareBack(render)).fullPath).toBe(base)
+  expect(compare).toContain('run: () => void router.push(compareBack(large.value, n))')
 })
 
 spec('ui:videos:the-badge-reads-the-count', () => {

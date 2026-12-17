@@ -10,6 +10,23 @@ its new digest.
 
 ## [Unreleased]
 
+## [0.92.0] - 2026-12-17
+
+Gate: local 1m34s · CI not read under mf-ship · 0.91.0: local 1m40s · CI not read under mf-ship
+
+- A made video's clip is served whole and by byte range, checked again before a reuse, so a player can seek and
+  loop it; a video that is not made, or whose clip is gone, is refused (0209 D17).
+- Every video's row but a damaged one opens its view. A made video's plays there, muted and looped, `space` pausing
+  it and *reduce motion* opening it paused; the record adds its time and marks an edited prompt (0209 D18, D19).
+- A made, failed or missing video is deleted from its view after asking, and a failed one is queued again there, so
+  neither needs the terminal; a gone clip reads `missing`, and *Delete this render?* names what goes (0209 D20–D23).
+- A made, failed or missing video offers *Make another* (`⇧V`), which opens the make-a-video screen holding its motion
+  and any edited prompt, so a nearly right clip is remade by changing one thing; *Back* returns to it (0209 D24).
+- Compare sets a video beside an image or a video: the pick holds each made video, `⇧C` opens it on a made video's view
+  too, and two videos start and loop together, `space` pausing both, so clips are judged side by side (0209 D25, D26).
+- The design spec, the decisions and the operator's pages say what the app does with a finished video, so none of them
+  still says the app plays no clip (0209 D4).
+
 ## [0.91.0] - 2026-12-17
 
 Gate: local 1m40s · CI not read under mf-ship · 0.90.0: local 1m18s · CI not read under mf-ship

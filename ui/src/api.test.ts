@@ -1,12 +1,15 @@
 import { afterEach, expect, vi } from 'vitest'
 import {
   bakeTattoo,
+  comparison,
+  discardVideo,
   draft,
   inkView,
   keepTattoo,
   placementPreview,
   proposePairs,
   queueVideo,
+  queueVideoAgain,
   saveOutline,
   saveStageOne,
   takeBack,
@@ -14,7 +17,7 @@ import {
 import type { Place, PreviewAsk } from './api'
 import { spec } from './test/spec'
 import wire from './test/wire.json'
-import type { Outline, Pair } from './types'
+import type { Outline, Pair, VideoDetail } from './types'
 
 const place: Place = { collection: 'b', digest: 'abc123def456', flow: 'summon-anime-wai' }
 
@@ -110,6 +113,47 @@ spec('ui:make-video:queue-sends-what-shows', async () => {
   const shown = { state: 'queued' as const, motion: null, prompt: 'She breathes.', edited: true }
   const record = { ...shown, seed: '5', size: [320, 480] as [number, number], edit: 2, at: 'x', reason: null }
   holds('takeBack', await sent(() => takeBack(render, '1', record)))
+})
+
+/** A video's record as its view reads it, in `state`. */
+const finished = (state: VideoDetail['state']): VideoDetail => ({
+  state,
+  motion: null,
+  prompt: 'She breathes.',
+  edited: false,
+  seed: '5',
+  size: [320, 480],
+  edit: null,
+  at: 'x',
+  reason: null,
+})
+
+spec('ui:delete-video:yes-discards-the-video', async () => {
+  const render = { ...place, version: 1, seed: '7' }
+  const got = await sent(() => discardVideo(render, '2', finished('made')))
+  holds('discardVideo', got)
+  expect(got.url).toMatch(/\/videos\/2\/discard$/)
+})
+
+spec('ui:videos:queue-again-queues-the-video', async () => {
+  const render = { ...place, version: 1, seed: '7' }
+  const got = await sent(() => queueVideoAgain(render, '2', finished('failed')))
+  holds('queueVideoAgain', got)
+  expect(got.url).toMatch(/\/videos\/2\/again$/)
+})
+
+spec('ui:compare:a-video-is-served-as-a-side', async () => {
+  const fetcher = vi.fn(async () => new Response('{}', { status: 200 }))
+  vi.stubGlobal('fetch', fetcher)
+  const render = { ...place, version: 1, seed: '7' }
+  const image = { flow: 'summon-anime-wai', version: 1, seed: '7' }
+
+  await comparison(render, { ...image, video: 2 }, '1')
+  await comparison(render, image)
+  await comparison(render, null, '1')
+
+  const asked = (fetcher.mock.calls as unknown as [string][]).map(([url]) => url.split('/compare/')[1])
+  expect(asked).toEqual(['summon-anime-wai/v1/7?n=1&other_n=2', 'summon-anime-wai/v1/7', 'photo?n=1'])
 })
 
 spec('ui:picker:a-refusal-shows-its-fix', async () => {

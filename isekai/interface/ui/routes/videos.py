@@ -1,4 +1,4 @@
-"""The video routes: a video's offer and queueing, its record and its taking back.
+"""The video routes: a video's offer, queueing, record, clip, delete and requeue.
 
 An image is a render, or its baked edit `edit`. Both take the render's approval.
 """
@@ -7,15 +7,24 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, TypeGuard
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 
 from isekai.foundation.refusal import Refusal
-from isekai.foundation.run import VIDEO_CLIP, is_seed, video_file, video_numbers
+from isekai.foundation.run import VIDEO_CLIP, is_seed, video_file
 from isekai.interface.ui.routes.common import _approved, _needs, _whole
 from isekai.interface.ui.routes.keys import TAKE_BACK_KEYS, VIDEO_KEYS
 from isekai.interface.ui.routes.table import Route, register
 from isekai.interface.ui.surface import Surface
-from isekai.interface.ui.videos import queue, source_edit, take_back
+from isekai.interface.ui.videos import (
+    discard,
+    numbered,
+    playable,
+    queue,
+    queue_again,
+    source_edit,
+    standing,
+    take_back,
+)
 from isekai.pipeline.video import offer, whole_record
 
 VIDEOS = "/api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos"
@@ -62,6 +71,19 @@ def _edit_number(edit: object) -> int | None:
     if edit is not None and not (_whole(edit) and edit >= 1):
         raise Refusal("edit is a baked edit's number; send it, or none for the render")
     return edit
+
+
+def _shown(payload: dict[str, Any]) -> dict[str, Any]:
+    """Return what a body says its video's view showed: prompt, seed and edit."""
+    _needs(payload, TAKE_BACK_KEYS)
+    prompt, sampling_seed, edit = (payload[key] for key in TAKE_BACK_KEYS)
+    if not isinstance(prompt, str):
+        raise Refusal("prompt is the video's whole prompt; send it as text")
+    return {
+        "prompt": prompt,
+        "seed": _sampling_seed(sampling_seed),
+        "edit": _edit_number(edit),
+    }
 
 
 class VideoRoutes:
@@ -132,18 +154,10 @@ class VideoRoutes:
         seed: int,
         n: str,
     ) -> tuple[Path, int]:
-        """Return the render's group and the number `n` spells, refusing one it lacks.
-
-        `n` is text, so no number a request spells is a 422.
-        """
+        """Return the render's group and the number `n` spells, or refuse it."""
         _, image, _ = self.surface.rendered(collection, digest, flow, version, seed)
-        number = {str(k): k for k in video_numbers(image.parent, seed)}.get(n)
-        if number is None:
-            raise Refusal(
-                f"{flow} {version} · {seed} holds no video {n!r}; go back to its "
-                "large view to choose one"
-            )
-        return image.parent, number
+        at = f"{flow} {version} · {seed}"
+        return image.parent, numbered(image.parent, seed, n, at)
 
     def read_video(
         self,
@@ -157,8 +171,9 @@ class VideoRoutes:
         """Return video `n`'s record as its view shows it, refusing a damaged one."""
         group, k = self._video(collection, digest, flow, version, seed, n)
         body = whole_record(group, seed, k)
+        state, reason = standing(video_file(group, seed, k, VIDEO_CLIP), body)
         return {
-            "state": body["outcome"],
+            "state": state,
             "motion": body.get("motion"),
             "prompt": body["prompt"],
             "edited": body["edited"],
@@ -166,8 +181,29 @@ class VideoRoutes:
             "size": body["size"],
             "edit": source_edit(body["source"]),
             "at": body["at"],
-            "reason": body.get("reason"),
+            "reason": reason,
         }
+
+    def read_video_clip(
+        self,
+        collection: str,
+        digest: str,
+        flow: str,
+        version: str,
+        seed: int,
+        n: str,
+    ) -> Response:
+        """Serve video `n`'s clip, whole or the byte range asked for.
+
+        A freed number goes to the next video, so the browser checks the clip again
+        before it reuses one.
+        """
+        group, k = self._video(collection, digest, flow, version, seed, n)
+        return self.surface.file_response(
+            playable(group, seed, k),
+            media_type="video/mp4",
+            headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"},
+        )
 
     def delete_video(
         self,
@@ -181,25 +217,54 @@ class VideoRoutes:
         payload: dict[str, Any],
     ) -> dict[str, Any]:
         """Take queued video `n` back, as `discard` does, if it is the one shown."""
-        _needs(payload, TAKE_BACK_KEYS)
-        prompt, sampling_seed, edit = (payload[key] for key in TAKE_BACK_KEYS)
-        if not isinstance(prompt, str):
-            raise Refusal("prompt is the video's whole prompt; send it as text")
+        shown = _shown(payload)
         group, k = self._video(collection, digest, flow, version, seed, n)
-        take_back(
-            video_file(group, seed, k, VIDEO_CLIP),
-            prompt=prompt,
-            seed=_sampling_seed(sampling_seed),
-            edit=_edit_number(edit),
-        )
+        take_back(video_file(group, seed, k, VIDEO_CLIP), **shown)
         return {"deleted": True}
+
+    def post_discard(
+        self,
+        collection: str,
+        digest: str,
+        flow: str,
+        version: str,
+        seed: int,
+        n: str,
+        *,
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Delete finished video `n`, as `discard` does, if it is the one shown."""
+        shown = _shown(payload)
+        group, k = self._video(collection, digest, flow, version, seed, n)
+        discard(video_file(group, seed, k, VIDEO_CLIP), **shown)
+        return {"deleted": True}
+
+    def post_again(
+        self,
+        collection: str,
+        digest: str,
+        flow: str,
+        version: str,
+        seed: int,
+        n: str,
+        *,
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Queue failed video `n` again, if it is the one shown; answer its number."""
+        shown = _shown(payload)
+        group, k = self._video(collection, digest, flow, version, seed, n)
+        queue_again(video_file(group, seed, k, VIDEO_CLIP), **shown)
+        return {"k": k}
 
 
 ROUTES = (
     Route("GET", f"{VIDEOS}/offer", "read_offer"),
     Route("POST", VIDEOS, "post_video"),
     Route("GET", f"{VIDEOS}/{{n}}", "read_video"),
+    Route("GET", f"{VIDEOS}/{{n}}/clip", "read_video_clip"),
     Route("DELETE", f"{VIDEOS}/{{n}}", "delete_video"),
+    Route("POST", f"{VIDEOS}/{{n}}/discard", "post_discard"),
+    Route("POST", f"{VIDEOS}/{{n}}/again", "post_again"),
 )
 
 

@@ -222,9 +222,11 @@ and `python -m isekai render` runs it. The guide is [`docs/edit-tattoo.md`](docs
 
 `python -m isekai video <image> --prompt <text>` requests a looping video of a finished render or a baked edit, free and
 local. The app queues the same video: *Make a video* (`⇧V`) on a render or a baked bake composes each motion's prompt
-from the approved sheet, lets you edit it, and *Queue* runs that verb. The render's large view lists its videos, and a
-queued one's view has *Take back*. A video session, run from the terminal, then makes every queued one on a GPU of its
-own, and **this spends real money**:
+from the approved sheet, lets you edit it, and *Queue* runs that verb. The render's large view lists its videos, and each
+opens its own view: a queued one has *Take back*, a made one plays there, and a failed one has *Queue again*. A finished
+one can be deleted (`⇧⌫`) or made again from what made it (*Make another*), and **Compare** sets a made one beside an
+image or another video. A video session, run from the terminal, then makes every queued one on a GPU of its own, and
+**this spends real money**:
 
 ```sh
 brew install ffmpeg                                                 # once: the Mac reads and writes each video
@@ -310,12 +312,12 @@ read-only. **Render** opens a dialog quoting what renders, the images and the ta
 price at most; **its confirmation is the one act on the page that spends money**, and the session view shows it to
 *Nothing is billing.* The hub's cell modal sets a cell's images side by side, each marked with its version, and an
 image's large view shows the sheet it came from, headed a revision or a re-roll of the one it came from, the
-photograph's thumbnail, and the chain of its bakes and videos, each baked bake and queued video opening its own view.
+photograph's thumbnail, and the chain of its bakes and videos, each baked bake and undamaged video opening its own view.
 **Draft from this** (`⇧D`),
 from the large view, lists every flow the app offers, the image's own first; `↵` runs what
 `isekai draft --flow` does and opens Review on the first draft it wrote, the others of its flow in the rail, with the
 render beside the photograph; **Compare** (`⇧C`) sets the image beside any image of its source — another
-version's, another flow's, or the photograph — the pair alone, as big as the window. Every screen has its own URL, so a reload lands where it was. Stop it
+version's, another flow's, the photograph, or a made video — the pair alone, as big as the window. Every screen has its own URL, so a reload lands where it was. Stop it
 with Ctrl-C, which interrupts a running job; mid-render
 it says so and waits, up to the teardown's estimate and one volume verb, for the pod's teardown and the
 window's close — killing it then can leave the window open, and a wait that runs out names `gpunit volume down`.

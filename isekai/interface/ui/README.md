@@ -33,7 +33,7 @@ render ─▶ <collection>/sessions/<id>.json ─▶ GET …/sessions/<id> ─�
   runs. The offer of `GET …/render` carries `bakes` and `other_bakes`, which the Render bar counts beside images.
   Only `POST /api/render` rents: `gpunit volume up --yes`, then `isekai render --limit … --session <id>
   --progress json <runs>… --without …`, then `volume down` unless the window is kept.
-- **Delete** on a large view, `⇧⌫`, asks first; Yes is `DELETE …/renders/{digest}/{flow}/{version}/{seed}`, refused
+- **Delete** on a render's large view, `⇧⌫`, asks first; Yes is `DELETE …/renders/{digest}/{flow}/{version}/{seed}`, refused
   while this server's render slot runs or a session of any process holds the collection, then the Hub opens on the cell.
 - **Sessions** are read from the records the render verb writes, `<collection>/sessions/<id>.json`:
   `GET …/sessions/<id>` serves one to the render drawer, and the render slot adds the volume steps and Stop.
@@ -50,9 +50,13 @@ render ─▶ <collection>/sessions/<id>.json ─▶ GET …/sessions/<id> ─�
   are refused, naming the session or the file, and no route writes or deletes a bake. A thumbnail, a render's or a
   source's, is made once, into the library's `.cache/`.
 - **A video** is asked for on its own screen and queued by `POST …/{seed}/videos`, which runs `isekai video`. A
-  queued one has its own view, `…/{seed}/videos/{n}` for its record, and *Take back* is `DELETE` of it, which runs
+  video's own view reads `…/{seed}/videos/{n}` for its record. *Take back* is `DELETE` of it, which runs
   `isekai discard`; a made or paid one is refused, naming what to run, and so is a number that now holds another
   video than the view showed.
+- **A finished video**: its clip is `GET …/videos/{n}/clip`, whole or by byte range, refused unless the video is made
+  and its clip is there. `POST …/videos/{n}/discard` deletes a made, failed or missing one by `isekai discard`, and
+  `POST …/videos/{n}/again` queues a failed one by `isekai video --again`; both are refused for a number that now
+  holds another video than the view showed.
 - **Billing** (`billing.py`) is read from gpunit's records in `.gpunit/`: a pod alert, the window's quiet
   item, or the band. gpunit is asked at start, every half minute while a session runs or an alert is
   open, and on Check again.

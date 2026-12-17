@@ -177,17 +177,18 @@ class ListedVideo(TypedDict):
     """One video of a render's seed, as the render's chain lists it."""
 
     k: int
-    state: Literal["queued", "made", "failed", "damaged"]
+    state: Literal["queued", "made", "failed", "missing", "damaged"]
     edit: int | None
     motion: str | None
     refusal: str | None
 
 
 class SourceImage(TypedDict):
-    """One render of a source, as a large view walks it."""
+    """One render of a source, as a large view walks it, and its videos that play."""
 
     version: int
     seed: str
+    videos: list[int]
 
 
 class SourceImages(TypedDict):
@@ -226,17 +227,18 @@ class CompareSide(TypedDict):
     renders: Renders
     tokens: int
     seed: str
+    video: int | None
 
 
 class Comparison(TypedDict):
-    """Two renders side by side, the left `None` when it is the photograph."""
+    """Two sides side by side, the left `None` when it is the photograph."""
 
     left: CompareSide | None
     right: CompareSide
 
 
 class Deleted(TypedDict):
-    """A render's withdrawal, or a video taken back."""
+    """A render's withdrawal, or a video taken back or deleted."""
 
     deleted: bool
 
@@ -260,7 +262,7 @@ class VideoQueued(TypedDict):
 class VideoDetail(TypedDict):
     """One video's record, as its view shows it."""
 
-    state: artifacts.VideoOutcome
+    state: Literal["queued", "made", "failed", "missing"]
     motion: str | None
     prompt: str
     edited: bool
@@ -708,6 +710,8 @@ ANSWERS: dict[str, Any] = {
     f"POST {RENDER}/videos": VideoQueued,
     f"GET {RENDER}/videos/{{n}}": VideoDetail,
     f"DELETE {RENDER}/videos/{{n}}": Deleted,
+    f"POST {RENDER}/videos/{{n}}/discard": Deleted,
+    f"POST {RENDER}/videos/{{n}}/again": VideoQueued,
     f"GET {REVIEW}": InputDetail,
     f"PUT {REVIEW}/draft": DraftSaved,
     f"POST {REVIEW}/approve": Approval,

@@ -439,6 +439,131 @@ def test_take_back_route_deletes_the_video_it_names(served: Served) -> None:
     ]
 
 
+def _recorded(served: Served, outcome: VideoOutcome) -> tuple[Path, Path]:
+    """Queue video 1 of the render, give it `outcome`; return its record and clip."""
+    served.client.post(f"{served.at}/videos", json={**BODY, "edit": None})
+    record = served.group / "42.video-1.json"
+    body: VideoRecord = {**read(record, VIDEO_FILE), "outcome": outcome}
+    replace(record, VIDEO_FILE, body)
+    return record, served.group / "42.video-1.mp4"
+
+
+def _shown(served: Served) -> dict[str, Any]:
+    """Return what video 1's view shows of it, as its writes send it back."""
+    view = served.client.get(f"{served.at}/videos/1").json()
+    return {key: view[key] for key in ("prompt", "seed", "edit")}
+
+
+@pytest.mark.spec("ui:videos:a-gone-clip-reads-missing")
+def test_video_missing_is_what_a_made_video_with_no_clip_reads(served: Served) -> None:
+    def read_both() -> tuple[str, dict[str, Any]]:
+        (row,) = served.client.get(served.at).json()["videos"]
+        return row["state"], served.client.get(f"{served.at}/videos/1").json()
+
+    record, clip = _recorded(served, "made")
+    clip.write_bytes(b"clip")
+    listed_as, view = read_both()
+    assert (listed_as, view["state"], view["reason"]) == ("made", "made", None)
+    clip.unlink()
+    held = record.read_bytes()
+
+    listed_as, view = read_both()
+
+    assert (listed_as, view["state"]) == ("missing", "missing")
+    assert f"`python -m isekai discard {shlex.quote(str(clip))}`" in view["reason"]
+    refused = served.client.get(f"{served.at}/videos/1/clip").json()["refusal"]
+    assert refused == f"{clip.name}: {view['reason']}"
+    assert record.read_bytes() == held
+
+
+@pytest.mark.spec("ui:delete-video:yes-discards-the-video")
+@pytest.mark.parametrize(
+    ("outcome", "clipped"),
+    [("made", True), ("failed", False), ("made", False)],
+)
+def test_video_discard_deletes_a_finished_video_and_keeps_its_render(
+    outcome: VideoOutcome, clipped: bool, served: Served
+) -> None:
+    before = _names(served.group)
+    _, clip = _recorded(served, outcome)
+    if clipped:
+        clip.write_bytes(b"clip")
+
+    answered = served.client.post(f"{served.at}/videos/1/discard", json=_shown(served))
+
+    assert (answered.status_code, answered.json()) == (200, {"deleted": True})
+    assert _names(served.group) == before
+
+
+@pytest.mark.spec("ui:delete-video:a-queued-or-changed-video-is-refused")
+@pytest.mark.parametrize(
+    ("outcome", "changed", "said"),
+    [
+        ("queued", {}, "Take back"),
+        ("made", {"prompt": "she waves"}, "reload"),
+        ("made", {"seed": "6"}, "reload"),
+        ("made", {"edit": 1}, "reload"),
+    ],
+)
+def test_video_discard_refuses_a_queued_or_changed_video(
+    outcome: VideoOutcome, changed: dict[str, Any], said: str, served: Served
+) -> None:
+    _recorded(served, outcome)
+    sent = {**_shown(served), **changed}
+    before = snapshot(served.run.path)
+
+    refused = served.client.post(f"{served.at}/videos/1/discard", json=sent)
+
+    assert refused.status_code == 409
+    assert said in refused.json()["refusal"]
+    assert snapshot(served.run.path) == before
+
+
+@pytest.mark.spec("ui:videos:queue-again-queues-the-video")
+def test_video_again_queues_a_failed_video_under_its_number_prompt_and_seed(
+    served: Served,
+) -> None:
+    record, _ = _recorded(served, "failed")
+    failed: VideoRecord = {**read(record, VIDEO_FILE), "reason": "the endpoint failed"}
+    replace(record, VIDEO_FILE, failed)
+
+    answered = served.client.post(f"{served.at}/videos/1/again", json=_shown(served))
+
+    assert (answered.status_code, answered.json()) == (200, {"k": 1})
+    queued = read(record, VIDEO_FILE)
+    assert (queued["outcome"], queued["prompt"], queued["seed"]) == (
+        "queued",
+        failed["prompt"],
+        failed["seed"],
+    )
+    assert "reason" not in queued
+
+
+@pytest.mark.spec("ui:videos:queue-again-is-refused")
+@pytest.mark.parametrize(
+    ("outcome", "changed", "said"),
+    [
+        ("queued", {}, "not failed"),
+        ("made", {}, "not failed"),
+        ("failed", {"prompt": "she waves"}, "reload"),
+        ("failed", {"seed": "6"}, "reload"),
+        ("failed", {"edit": 1}, "reload"),
+    ],
+)
+def test_video_again_refuses_a_video_not_failed_or_changed(
+    outcome: VideoOutcome, changed: dict[str, Any], said: str, served: Served
+) -> None:
+    _recorded(served, outcome)
+    sent = {**_shown(served), **changed}
+    before = snapshot(served.run.path)
+
+    refused = served.client.post(f"{served.at}/videos/1/again", json=sent)
+
+    assert refused.status_code == 409
+    assert said in refused.json()["refusal"]
+    assert snapshot(served.run.path) == before
+
+
 @pytest.mark.spec_exempt("structural: a malformed body is refused, never failed")
 @pytest.mark.parametrize(
     ("key", "value", "said"),

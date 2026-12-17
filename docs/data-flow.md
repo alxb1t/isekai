@@ -60,8 +60,8 @@ sheet. Every image is checked first, and a selection is written whole or not at 
 waiting draft with edits of its own refuses it, and `review --discard` deletes that draft,
 while one equal to its sheet is replaced. Approval refuses a
 revision that would only re-render images its approval already made. The app's
-Compare sets any image of a source — any flow's, or the photograph — on the left of the
-one it started from, its pick opening on the newest older version that rendered the seed:
+Compare sets any image of a source — any flow's, or the photograph — or any made video of one on the left of the
+image or video it started from. From an image its pick opens on the newest older version that rendered the seed:
 
 ```
 outputs/001/7.png ─▶ draft ─▶ review/003.draft.json   {count 1, seeds [7]}
@@ -120,6 +120,11 @@ a sentence about the still, written from its render's approved sheet with no mod
 `isekai video`, and *Take back* runs `isekai discard`, each a child of the server
 ([D4](decisions.md#d4--the-ui-runs-stages-only-as-the-clis-children)). *Take back* takes a queued video with no paid
 clip waiting, and refuses any other, naming what to run.
+
+**A finished video has a view in the app.** A made one plays there, its clip served whole or by byte range. *Queue
+again* on a failed one runs `isekai video --again`, *Delete* on a made, failed or missing one runs `isekai discard`,
+and *Make another* opens the make-a-video screen filled from it. A made video whose clip is gone reads `missing`: the
+app derives the word, and the record still says `made`.
 
 **A video's files** sit in its render's group: the record `<seed>.video-<k>.json`, which the request writes, the pod's
 clip `<seed>.video-<k>.raw.mp4` and the video `<seed>.video-<k>.mp4`. `k` counts per seed, so a video of an edit's

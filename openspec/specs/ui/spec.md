@@ -2061,15 +2061,15 @@ The system SHALL head each image's large view with its approval version, the ver
 producer, naming it a revision when its fields differ from that version's and a re-roll when only its count or seeds
 do, and the approval's time, count and seeds. `⇧C` on a large view SHALL open a pick of its source's images: the
 photograph's row on top, then a row per flow holding images of the source, each row its images oldest to newest, each
-captioned by its version, the image compare started from marked, the pick's head naming the focused image's flow,
-version and seed on two lines, `Compare <the image started from>` and `with <the focused image>`, each cut at its end;
-the pick SHALL be as wide as its longest row, its images 20 px apart, at least 480 px and at most the window less 96
-px, a longer row scrolling inside it, whatever is focused; the focus SHALL start on the newest older version of its
-seed, else the image before it, else the photograph; `h j k l` and the arrows SHALL move it, keeping the column, held
-at a shorter row's end, `↵` SHALL compare the image picked and `Esc` close the pick. Compare SHALL set the image
-picked on the left and the image compare started from on the right, at equal size, each headed by its flow, version
-and seed, and nothing else: the pair as tall as the window less the app bar and the heads, centred. The large view
-SHALL offer no *Side by side*.
+captioned by its version and followed by its seed's videos, the image compare started from marked, the pick's head
+naming the focused image's flow, version and seed on two lines, `Compare <the image started from>` and
+`with <the focused image>`, each cut at its end; the pick SHALL be as wide as its longest row, its images 20 px apart,
+at least 480 px and at most the window less 96 px, a longer row scrolling inside it, whatever is focused; from an image
+the focus SHALL start on the newest older version of its seed, else the image before it, else the photograph;
+`h j k l` and the arrows SHALL move it, keeping the column, held at a shorter row's end, `↵` SHALL compare the image
+picked and `Esc` close the pick. Compare SHALL set the image picked on the left and the image compare started from on
+the right, at equal size, each headed by its flow, version and seed, a video's with its number, and nothing else: the
+pair as tall as the window less the app bar and the heads, centred. The large view SHALL offer no *Side by side*.
 
 ```
 large view · summon v2 · seed 9423  ⇧C ─▶  photo                  [▣]
@@ -2290,7 +2290,8 @@ runs root so it works when pasted: a collection's runs root in the library is ne
 ### Requirement: The large view deletes its render after asking, and the Hub opens on its cell
 
 The system SHALL offer *Delete* on a render's large view, on `⇧⌫`, after *Compare with…*, opening a modal dialog,
-*Delete this render?*, whose *No* comes first and holds the focus; `h` `l` and `←` `→` SHALL move between *No* and
+*Delete this render?*, naming under it each bake and video that goes with the render, and no name where there
+is none, whose *No* comes first and holds the focus; `h` `l` and `←` `→` SHALL move between *No* and
 *Yes*, `↵` SHALL press the focused one, and `Esc` SHALL answer *No*. *Yes* SHALL delete the render's own thumbnails from
 the library's cache, discard the render through the render stage — its approval going with its last render, and a flow
 left with no approval keeping only its assignment — and open the Hub focused on the render's cell, from whichever screen
@@ -2365,6 +2366,12 @@ large view ──⇧⌫──▶ Delete this render?  [No] [Yes]
 - **WHEN** *Yes* is pressed, the dialog is dismissed before the deletion answers, and the deletion succeeds
 - **THEN** the Hub is read again and opens on the render's cell
 - **AND** a deletion that is refused opens nothing
+
+#### Scenario: the dialog names the bakes and videos
+- **Key:** `ui:delete-render:the-dialog-names-bakes-and-videos`
+- **Layers:** unit
+- **WHEN** *Delete this render?* opens on a render with a bake and two videos, and on one with neither
+- **THEN** the first names `edit 1`, `video 1` and `video 2`, and the second names nothing
 
 ### Requirement: A dialog holds the focus from its first control while it is open
 
@@ -2499,14 +2506,15 @@ before the screen beneath it, and the screen before the keys offered everywhere.
 command SHALL fire but `Esc`, `Mod+↵`, `Mod+Z`, `⇧Mod+Z`, `Mod+K`, `⌃/` and `⌃;`, Review's `⌃P`, and on macOS Review's
 `⌃H` and `⌃L`, which move between its panes, and `⌃J` and `⌃K`, which move between its fields as `↓` and `↑` do, and
 in ④'s seed slots `j` `k` `↓` `↑`, which move between the slots; the field SHALL keep its own editing keys. On a grid,
-a move between rows SHALL keep the column it is in, held at a shorter row's end. On the hub and in the session drawer,
-a focused button or link SHALL keep `↵` and `Space`. An `Esc` that ends an input method's composition SHALL be the
-input method's, closing nothing. `Esc` SHALL close an open suggestion list first, then leave the field, then close the
-top overlay, then go back on the screen, and SHALL never close a billing alert. On macOS Review's panes SHALL move by
-`⌃H` and `⌃L` alone, from a field or not, and `h` `l` and `←` `→` SHALL move within a pane; elsewhere `h` `l` and `←`
-`→` SHALL move between the panes. A plain letter SHALL move the focus, and a command SHALL take `⇧` and a letter, but
-for `⌫` on a chosen file, which removes it before anything is committed, and `⇧⌫` on a large view, which asks before
-it deletes the render. No key SHALL spend money but the Render dialog's `Mod+↵`, which confirms the price it quotes.
+a move between rows SHALL keep the column it is in, held at a shorter row's end. On the hub, in the session drawer and
+where a video plays, a focused button or link SHALL keep `↵` and `Space`. An `Esc` that ends an input method's
+composition SHALL be the input method's, closing nothing. `Esc` SHALL close an open suggestion list first, then leave
+the field, then close the top overlay, then go back on the screen, and SHALL never close a billing alert. On macOS
+Review's panes SHALL move by `⌃H` and `⌃L` alone, from a field or not, and `h` `l` and `←` `→` SHALL move within a
+pane; elsewhere `h` `l` and `←` `→` SHALL move between the panes. A plain letter SHALL move the focus, and a command
+SHALL take `⇧` and a letter, but for `⌫` on a chosen file, which removes it before anything is committed, and `⇧⌫` on a
+large view, which asks before it deletes the render or the video shown. No key SHALL spend money but the Render
+dialog's `Mod+↵`, which confirms the price it quotes.
 
 A key typed into a field is text, never a command; a list drawn from the declarations cannot disagree with the keys.
 Option is the window manager's on Linux and types characters on macOS, and a layout moves letters but not keys.
@@ -3648,8 +3656,8 @@ showed: a freed number goes to the next video.
 
 The CLI is the one path
 ([D4](../../../docs/decisions.md#d4--the-ui-runs-stages-only-as-the-clis-children)), so a video queued from the page is
-the video the terminal queues, with the same refusals. A queued video costs nothing to take back, and a paid clip is
-money, which goes from the terminal alone.
+the video the terminal queues, with the same refusals. A queued video costs nothing to take back, so it takes no
+question; a paid clip is money, so it goes only after one.
 
 #### Scenario: the offer is served
 - **Key:** `ui:video:the-offer-is-served`
@@ -3685,14 +3693,14 @@ money, which goes from the terminal alone.
 ### Requirement: A render's large view lists its videos, and a queued video has a view of its own
 
 The system SHALL show in a render's chain each video of its seed by its number, one level in from the image it was made
-from, with its motion and state, and SHALL show the chain when the render has a bake or a video. A queued video's row
-SHALL open its view at `…/<seed>/video/<n>`, showing the still, motion, prompt, seed, size and state with *Take back*
-and none of the render's writes, and a video whose record cannot be read SHALL be listed damaged, naming its file,
-and open no view. On the
-large view `j` and `k` SHALL walk the chain's rows that have a view, held at its ends.
+from, with its motion and state, and SHALL show the chain when the render has a bake or a video. Each video's row but a
+damaged one SHALL open its view at `…/<seed>/video/<n>`, showing the still, motion, prompt, marked where it was edited,
+seed, size, state and time, and none of the render's writes; a queued one's SHALL offer *Take back*. A video whose
+record cannot be read SHALL be listed damaged, naming its file, and open no view. On the large view `j` and `k` SHALL
+walk the chain's rows that have a view, held at its ends.
 
-A video is made from one image, so it is listed under it. A made or a failed video's row names its state and opens
-nothing, as the app plays no clip.
+A video is made from one image, so it is listed under it, and its own view is where it is watched, queued again or
+deleted.
 
 #### Scenario: the render's detail lists its videos
 - **Key:** `ui:videos:the-detail-lists-the-videos`
@@ -3715,14 +3723,16 @@ nothing, as the app plays no clip.
 #### Scenario: j and k walk the chain's views
 - **Key:** `ui:videos:j-and-k-walk-the-views`
 - **Layers:** unit
-- **WHEN** `j` and `k` are pressed on a chain holding a baked bake, a queued bake, a queued video and a made one
-- **THEN** they step through the render, the baked bake and the queued video alone, held at the ends
+- **WHEN** `j` and `k` are pressed on a chain holding a baked bake, a queued bake, a queued video, a made one and a
+  damaged one
+- **THEN** they step through the render, the baked bake and each video but the damaged one, held at the ends
 
 #### Scenario: a video's view offers no writes
 - **Key:** `ui:videos:a-videos-view-offers-no-writes`
 - **Layers:** unit
 - **WHEN** the large view is opened on a video's address
-- **THEN** it offers no *Draft from this*, *Compare with…*, *Place a tattoo* or *Delete*
+- **THEN** it offers no *Draft from this*, *Place a tattoo* or delete of the render
+- **AND** *Compare with…* is offered on a made video alone
 
 #### Scenario: a queued video's view shows its record
 - **Key:** `ui:videos:a-queued-video-shows-its-record`
@@ -3748,3 +3758,206 @@ A video is kept with its render, so the grid says where videos are without openi
 - **Layers:** unit
 - **WHEN** the counts 0, 1 and 2 are drawn
 - **THEN** they read nothing, `1 video` and `2 videos`
+
+### Requirement: A made video's clip is served, whole and by byte range
+
+The system SHALL serve a made video's clip at `…/<seed>/videos/<n>/clip` as `video/mp4`, answering a byte range with
+that range alone, and SHALL ask the browser to check the clip again before it reuses it. It SHALL refuse the clip of a
+video that is not made, and of one whose clip is gone.
+
+A browser seeks and loops a clip by ranges, and Safari plays nothing without them. A freed number goes to the next
+video, so a copy kept at its address could be another video's clip.
+
+#### Scenario: the clip is served whole and by range
+- **Key:** `ui:video:the-clip-is-served-by-range`
+- **Layers:** unit
+- **WHEN** a made video's clip is asked for whole, then by a byte range
+- **THEN** the whole clip answers as `video/mp4`, and the range answers its bytes alone
+- **AND** each answer asks the browser to check again
+
+#### Scenario: a video with no clip to play is refused
+- **Key:** `ui:video:a-clip-of-no-made-video-is-refused`
+- **Layers:** unit
+- **WHEN** the clip of a queued video, of a failed one and of a made one whose clip is gone is asked for
+- **THEN** each is refused, saying why
+
+### Requirement: A made video's view plays it
+
+The system SHALL show on a made video's view a player of its clip in place of the still it was made from, the still
+standing as its poster, muted, looped and playing as the view opens, with a chip on it reading `playing` or `paused`.
+`space`, the chip and a click on the player SHALL pause it and play it again, a focused button or link keeping
+`space`. Under the browser's *reduce motion* the view SHALL open paused on the still.
+
+A video is judged by watching it, and its loop by watching it come round. Motion a person asked their system to reduce
+starts only when they ask for it.
+
+#### Scenario: a made video plays as its view opens
+- **Key:** `ui:videos:a-made-video-plays`
+- **Layers:** e2e
+- **WHEN** a made video's view is opened
+- **THEN** a player holds its clip as source and the still as poster, muted and looped
+- **AND** the chip reads `playing`
+
+#### Scenario: space pauses and plays
+- **Key:** `ui:videos:space-pauses-and-plays`
+- **Layers:** e2e
+- **WHEN** `space` is pressed on a made video's view, then again
+- **THEN** the chip reads `paused`, then `playing`
+
+#### Scenario: reduced motion opens paused
+- **Key:** `ui:videos:reduced-motion-opens-paused`
+- **Layers:** e2e
+- **WHEN** a made video's view is opened under the browser's *reduce motion*
+- **THEN** the player does not start by itself, and the chip reads `paused`
+
+### Requirement: A made video whose clip is gone reads missing
+
+The system SHALL list and show as `missing` a video recorded made whose clip is gone, its view showing the still, no
+player, and the command that deletes it. The record SHALL stay as it is.
+
+The record still says made, so without the word a row would offer a clip that cannot play.
+
+#### Scenario: a gone clip reads missing
+- **Key:** `ui:videos:a-gone-clip-reads-missing`
+- **Layers:** unit
+- **WHEN** a made video's clip is deleted by hand, then its render and the video are read
+- **THEN** its row and its view read `missing`, the view naming the `discard` that deletes it
+- **AND** its record is unchanged
+
+### Requirement: A made, failed or missing video is deleted from its view after asking
+
+The system SHALL offer *Delete* on the view of a made, failed or missing video, on `⇧⌫`, opening *Delete this video?*
+over the video's number and motion, *No* first and focused. *Yes* SHALL delete the video by `isekai discard` and open
+the large view of the image it was made from, and the verb's refusal SHALL stand in the dialog. It SHALL delete only
+while the video's number holds the image, prompt and seed the view showed, and never a queued video, which *Take back*
+takes.
+
+A made clip was paid for, so it goes only after a question. The CLI's `discard` keeps its own refusals beside a
+running session.
+
+#### Scenario: Delete is offered on a finished video
+- **Key:** `ui:delete-video:offered-on-a-finished-video`
+- **Layers:** unit
+- **WHEN** the views of a queued, a made, a failed and a missing video are opened
+- **THEN** each but the queued one offers *Delete*
+
+#### Scenario: the dialog names the video
+- **Key:** `ui:delete-video:the-dialog-names-the-video`
+- **Layers:** unit
+- **WHEN** `⇧⌫` is pressed on the view of video 2, of the motion breathing
+- **THEN** *Delete this video?* names `video 2 · breathing`
+
+#### Scenario: Yes discards the video
+- **Key:** `ui:delete-video:yes-discards-the-video`
+- **Layers:** unit
+- **WHEN** a made video is deleted from its view
+- **THEN** its record and clip are gone, and its render stays
+
+#### Scenario: a queued or changed video is refused
+- **Key:** `ui:delete-video:a-queued-or-changed-video-is-refused`
+- **Layers:** unit
+- **WHEN** a queued video is deleted, and one whose number now holds another video than the view showed
+- **THEN** each is refused, and every file stays
+
+### Requirement: A failed video's view says why and queues it again
+
+The system SHALL show on a failed video's view its reason and *Queue again*, which SHALL queue it again by
+`isekai video --again` under its number, prompt and seed, and SHALL then show it queued, a refusal standing on the view.
+It SHALL queue it again only while its number holds the image, prompt and seed the view showed.
+
+Queueing is free, so it takes no question.
+
+#### Scenario: Queue again queues the failed video
+- **Key:** `ui:videos:queue-again-queues-the-video`
+- **Layers:** unit
+- **WHEN** a failed video is queued again from its view
+- **THEN** its record reads queued under its number, prompt and seed, its reason gone
+
+#### Scenario: Queue again is refused for another video
+- **Key:** `ui:videos:queue-again-is-refused`
+- **Layers:** unit
+- **WHEN** a video that is not failed is queued again, and one whose number now holds another video
+- **THEN** each is refused, and every record is unchanged
+
+#### Scenario: Queue again is on a failed video's view alone
+- **Key:** `ui:videos:queue-again-is-offered-on-a-failed-video`
+- **Layers:** unit
+- **WHEN** the views of a queued, a made, a failed and a missing video are opened
+- **THEN** only the failed one offers *Queue again*
+
+### Requirement: Make another opens the make-a-video screen filled from a video
+
+The system SHALL offer *Make another*, on `⇧V`, on the view of a made, failed or missing video, opening the
+make-a-video screen of the image it was made from with its motion chosen and a fresh seed. Where the video's prompt was
+edited, or its motion is not offered, its prompt SHALL stand as the chosen motion's edit; else the composed prompt
+SHALL show. *Back* and `Esc` there SHALL return to the video's view.
+
+A video that is nearly right is remade by changing one thing, so the screen opens holding what made it.
+
+#### Scenario: the screen is filled from the video
+- **Key:** `ui:make-video:make-another-is-filled-from-the-video`
+- **Layers:** unit
+- **WHEN** *Make another* is chosen on a video whose prompt was edited
+- **THEN** its motion is chosen, its prompt shows as that motion's edit, and the seed is the offer's
+
+#### Scenario: an unedited video shows the composed prompt
+- **Key:** `ui:make-video:an-unedited-video-shows-the-composed-prompt`
+- **Layers:** unit
+- **WHEN** *Make another* is chosen on a video whose prompt was not edited
+- **THEN** its motion is chosen with the composed prompt, and nothing reads as edited
+
+#### Scenario: Back returns to the video
+- **Key:** `ui:make-video:make-another-goes-back-to-the-video`
+- **Layers:** unit
+- **WHEN** `Esc` is pressed on a screen opened by *Make another*
+- **THEN** the video's view opens
+
+### Requirement: Compare sets a video beside an image or a video, played together
+
+The system SHALL hold in Compare's pick, after each image, a tile per video of its seed that has a clip, captioned
+`v<n> · video <k>`, and SHALL offer `⇧C` on a made video's view too, that video marked and the focus on the video of its
+seed before it, else its image. A video SHALL be named with its number, in the pick's head as over its side, and its
+side SHALL play its clip, muted. Two videos
+SHALL start once both can play and start again together once both have ended, and one beside an image SHALL loop.
+`space` SHALL pause every video, or play them all when none plays, and under *reduce motion* they SHALL stand paused.
+A video whose clip fails to load SHALL be left out, the other playing as if alone in the pair.
+`h` `l` on a large view SHALL still step through images alone.
+
+Every video is the same length, so two started together stay together.
+
+#### Scenario: the pick holds each made video
+- **Key:** `ui:compare:the-pick-holds-each-made-video`
+- **Layers:** unit
+- **WHEN** an image's seed has a made video, a queued one and a made one whose clip is gone
+- **THEN** the pick holds the made video's tile after the image, and no other video's
+
+#### Scenario: a video's pick starts on the video before it
+- **Key:** `ui:compare:a-videos-pick-starts-on-the-video-before-it`
+- **Layers:** unit
+- **WHEN** `⇧C` is pressed on the view of a seed's second made video, then on its first's
+- **THEN** the focus opens on the first video, then on the image
+
+#### Scenario: a video is served as a side
+- **Key:** `ui:compare:a-video-is-served-as-a-side`
+- **Layers:** unit
+- **WHEN** an image is compared with its own video, and a video with itself and with a queued one
+- **THEN** the first pair is served, the video's side naming its number
+- **AND** the others are refused
+
+#### Scenario: two videos start and loop together
+- **Key:** `ui:compare:two-videos-start-and-loop-together`
+- **Layers:** unit
+- **WHEN** both videos of a pair can play, and later one ends before the other
+- **THEN** both start at once, and both start again only once both have ended
+
+#### Scenario: space pauses both
+- **Key:** `ui:compare:space-pauses-both`
+- **Layers:** unit
+- **WHEN** `space` is pressed with two videos playing, then again
+- **THEN** both pause, then both play
+
+#### Scenario: back opens the view compare started from
+- **Key:** `ui:compare:back-opens-the-view-it-started-from`
+- **Layers:** unit
+- **WHEN** `Esc` is pressed on a compare started from a video's view
+- **THEN** that video's view opens

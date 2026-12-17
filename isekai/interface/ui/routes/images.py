@@ -13,6 +13,7 @@ from isekai.foundation.artifacts import (
 from isekai.foundation.discard import delete_render, takes_videos
 from isekai.foundation.flow import Flow
 from isekai.foundation.refusal import Refusal
+from isekai.foundation.run import Run, group_of
 from isekai.interface.ui import library
 from isekai.interface.ui.routes.common import (
     _approved,
@@ -22,12 +23,14 @@ from isekai.interface.ui.routes.common import (
 )
 from isekai.interface.ui.routes.table import Route, register
 from isekai.interface.ui.surface import Surface, _version
-from isekai.interface.ui.videos import listed
+from isekai.interface.ui.videos import listed, numbered, playable
 from isekai.pipeline.review import token_budget
 
 
-def _side(flow: Flow, version: int, approval: Path) -> dict[str, Any]:
-    """Return one side of a comparison as the page shows it."""
+def _side(
+    flow: Flow, version: int, approval: Path, video: int | None
+) -> dict[str, Any]:
+    """Return one side of a comparison as the page shows it, `video` its number."""
     body, fields = _approved(approval)
     remedy = f"restore it in {approval} by hand, then reload the page"
     for name in flow.schema.names:
@@ -37,7 +40,20 @@ def _side(flow: Flow, version: int, approval: Path) -> dict[str, Any]:
         "approved_at": _saved(approval),
         "renders": _renders_out(renders_of(approval, body, remedy)),
         "tokens": token_budget(fields, flow.schema, flow).total,
+        "video": video,
     }
+
+
+def _played(image: Path, seed: int, n: str | None, at: str) -> int | None:
+    """Return the number of the video `n` names beside `image`, None for none named.
+
+    A video with no clip to play is refused, as the clip's route refuses it.
+    """
+    if n is None:
+        return None
+    k = numbered(image.parent, seed, n, at)
+    playable(image.parent, seed, k)
+    return k
 
 
 def _filled(fields: Mapping[str, list[str]]) -> dict[str, list[str]]:
@@ -54,6 +70,26 @@ def _images_out(images: Sequence[tuple[int, int]]) -> list[dict[str, Any]]:
     e.g. [(1, 7)] -> [{"version": 1, "seed": "7"}]
     """
     return [{"version": version, "seed": str(seed)} for version, seed in images]
+
+
+def _source_images(
+    run: Run, flow: str, images: Sequence[tuple[int, int]]
+) -> list[dict[str, Any]]:
+    """Describe a source's images, each with the numbers of its videos that play.
+
+    e.g. [(1, 7)], video 1 made and video 2 queued -> [{…, "videos": [1]}]
+    """
+    return [
+        {
+            **out,
+            "videos": [
+                one.k
+                for one in listed(group_of(run, flow, version), seed)
+                if one.state == "made"
+            ],
+        }
+        for out, (version, seed) in zip(_images_out(images), images, strict=True)
+    ]
 
 
 class ImageRoutes:
@@ -107,7 +143,7 @@ class ImageRoutes:
             # The source's images, a row per offered flow holding any, each oldest
             # version first, then by seed: the large view's walk and the pick.
             "source": [
-                {"flow": name, "images": _images_out(images)}
+                {"flow": name, "images": _source_images(run, name, images)}
                 for name in self.surface.flows
                 if (
                     images := library.rendered_images(
@@ -128,39 +164,64 @@ class ImageRoutes:
         other_flow: str,
         other_version: str,
         other_seed: int,
+        n: str | None = None,
+        other_n: str | None = None,
     ) -> dict[str, Any]:
-        """Return the image picked beside the one compare started from, of one source.
+        """Return the side picked beside the one compare started from, of one source.
 
-        The picked is the left, this the right: the pair alone.
+        The picked is the left, this the right: the pair alone. A side is an image,
+        or its video `n` here and `other_n` on the picked.
         e.g. `…/summon/v4/7/compare/flat/v1/5` -> flat's v1 · 5 left, summon's
         v4 · 7 right
         """
         number, other_number = _version(version), _version(other_version)
-        if (other_flow, other_number, other_seed) == (flow, number, seed):
+        if (other_flow, other_number, other_seed, other_n) == (flow, number, seed, n):
+            kind = "an image" if n is None else "a video"
             raise Refusal(
-                f"{flow} {version} · {seed}: an image compared with itself shows no "
+                f"{flow} {version} · {seed}: {kind} compared with itself shows no "
                 "change; go back to its large view and pick another"
             )
-        _, _, origin = self.surface.rendered(collection, digest, flow, version, seed)
-        _, _, picked = self.surface.rendered(
+        _, image, origin = self.surface.rendered(
+            collection, digest, flow, version, seed
+        )
+        _, other_image, picked = self.surface.rendered(
             collection, digest, other_flow, other_version, other_seed
         )
-        right = _side(self.surface.offered(flow), number, origin)
-        left = _side(self.surface.offered(other_flow), other_number, picked)
+        video = _played(image, seed, n, f"{flow} {version} · {seed}")
+        other_video = _played(
+            other_image,
+            other_seed,
+            other_n,
+            f"{other_flow} {other_version} · {other_seed}",
+        )
+        right = _side(self.surface.offered(flow), number, origin, video)
+        left = _side(
+            self.surface.offered(other_flow), other_number, picked, other_video
+        )
         return {
             "left": {"flow": other_flow, **left, "seed": str(other_seed)},
             "right": {"flow": flow, **right, "seed": str(seed)},
         }
 
     def read_compare_photo(
-        self, collection: str, digest: str, flow: str, version: str, seed: int
+        self,
+        collection: str,
+        digest: str,
+        flow: str,
+        version: str,
+        seed: int,
+        n: str | None = None,
     ) -> dict[str, Any]:
-        """Return the image beside its source's photograph: the pair, no fields.
+        """Return the image, or its video `n`, beside its source's photograph.
 
-        The photograph is the left; the page reads its bytes at the run's `/photo`.
+        The pair alone, no fields. The photograph is the left; the page reads its
+        bytes at the run's `/photo`.
         """
-        _, _, origin = self.surface.rendered(collection, digest, flow, version, seed)
-        right = _side(self.surface.offered(flow), _version(version), origin)
+        _, image, origin = self.surface.rendered(
+            collection, digest, flow, version, seed
+        )
+        video = _played(image, seed, n, f"{flow} {version} · {seed}")
+        right = _side(self.surface.offered(flow), _version(version), origin, video)
         return {"left": None, "right": {"flow": flow, **right, "seed": str(seed)}}
 
     def read_render_image(
