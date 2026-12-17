@@ -64,10 +64,8 @@ export function asked(held: Screen, edit: number | null): VideoAsk {
 export function leaveAsk(held: Screen | null): Ask | null {
   const motions = held ? Object.keys(held.offer.prompts).filter((motion) => motion in held.edits) : []
   if (motions.length === 0) return null
-  const title =
-    motions.length === 1
-      ? `Your prompt for ${motions[0]} is edited`
-      : `Your prompts for ${motions.join(', ')} are edited`
+  const verb = motions.length === 1 ? 'is' : 'are'
+  const title = `Your ${noun(motions.length, 'prompt')} for ${motions.join(', ')} ${verb} edited`
   return { title, standing: 'nothing is queued', saved: null }
 }
 
