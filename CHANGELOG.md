@@ -10,6 +10,10 @@ its new digest.
 
 ## [Unreleased]
 
+## [0.92.0] - 2026-12-17
+
+Gate: local 1m34s · CI not read under mf-ship · 0.91.0: local 1m40s · CI not read under mf-ship
+
 - A made video's clip is served whole and by byte range, checked again before a reuse, so a player can seek and
   loop it; a video that is not made, or whose clip is gone, is refused (0209 D17).
 - Every video's row but a damaged one opens its view. A made video's plays there, muted and looped, `space` pausing

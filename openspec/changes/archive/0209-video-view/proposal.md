@@ -1,5 +1,6 @@
 ---
 bump: minor
+version: v0.92
 after: [0208-video-queue]
 ---
 

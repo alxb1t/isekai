@@ -1,0 +1,59 @@
+{
+  "change": "0209-video-view",
+  "version": "v0.92",
+  "base": "4ff62562",
+  "analyzed": "1c6a7494",
+  "measured_on": "local",
+  "collected_at": "2026-12-17T17:01:28+02:00",
+  "mf_version": "v0.152.1",
+  "executor": "unidentified",
+  "model": "unidentified",
+  "values": {
+    "tests-unit": {
+      "value": 2878
+    },
+    "tests-browser": {
+      "value": 23
+    },
+    "gate-seconds": {
+      "value": 94
+    },
+    "open-backlog-cards": {
+      "status": "unavailable",
+      "why": "debt unreadable: [Errno 2] No such file or directory: '~/Developer/isekai/isekai/.minions/debt.md'"
+    },
+    "commits-without-trailer": {
+      "value": 0
+    },
+    "minions-files-tracked": {
+      "value": 0
+    },
+    "amends": {
+      "value": 0
+    },
+    "broken-references": {
+      "value": 0
+    },
+    "diff-lines": {
+      "value": 3198
+    },
+    "diff-files": {
+      "value": 47
+    },
+    "phases": {
+      "value": 6
+    },
+    "shared-reading-set": {
+      "value": 19514
+    },
+    "pinned-flows": {
+      "value": 6
+    },
+    "living-scenarios": {
+      "value": 1217
+    },
+    "decisions": {
+      "value": 79
+    }
+  }
+}
