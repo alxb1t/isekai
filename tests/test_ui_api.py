@@ -72,6 +72,7 @@ from isekai.foundation.flow import (  # noqa: E402
     load_flow,
     manifest_digest,
 )
+from isekai.foundation.library import video_hold  # noqa: E402
 from isekai.foundation.refusal import Refusal  # noqa: E402
 from isekai.foundation.run import (  # noqa: E402
     APPROVED,
@@ -2169,6 +2170,40 @@ def test_deleting_a_render_is_refused_while_another_process_renders(
         deleted = client.delete(f"{at}/v2/22")
 
     assert deleted.status_code == 200
+
+
+@pytest.mark.spec("video:held:the-app-refuses-the-same")
+def test_the_app_refuses_beside_a_video_session(
+    wired: Wiring,
+    made: Run,
+    tmp_path: Path,
+    schema: Schema,
+    vocabulary: Vocabulary,
+) -> None:
+    _source(made)
+    _rendered_twice(made, schema, vocabulary)
+    client = _client(wired, made, tmp_path, drafted=False)
+    (made.directory(FLOW, "outputs") / "001" / "11.video-1.json").write_text("{}")
+    before = snapshot(made.path)
+    at = f"/api/c/{COLLECTION}/renders/{made.digest}/{FLOW}"
+    held = "A video session is running."
+
+    with video_hold(made.path.parents[1]):
+        refused = client.delete(f"{at}/v1/11")
+        named = client.get(_at(made)).json()["cancel"]
+        cancelled = client.post(_at(made, "/cancel"))
+
+    assert refused.status_code == 409
+    assert held in refused.json()["refusal"]
+    assert named == held
+    assert cancelled.status_code == 409
+    assert held in cancelled.json()["refusal"]
+    assert snapshot(made.path) == before
+
+    # A render with no video goes beside the session; with none, no cancel names it.
+    with video_hold(made.path.parents[1]):
+        assert client.delete(f"{at}/v2/22").status_code == 200
+    assert client.get(_at(made)).json()["cancel"] != held
 
 
 def _bake(

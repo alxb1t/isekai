@@ -5,11 +5,14 @@ records how its block ended, `ssh_run` a fake `subprocess.run` answering from a 
 the endpoint a fake client and the codec a fake reading and writing frames in memory.
 """
 
+import argparse
+import dataclasses
 import io
 import json
 import os
 import re
 import subprocess
+import threading
 import tomllib
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import AbstractContextManager, contextmanager
@@ -28,21 +31,44 @@ from isekai.boundary import gpu
 from isekai.boundary.comfy import ComfyTransport, TransportFailure, read_runtime
 from isekai.boundary.gpu import LAND_SCRIPT, LAND_TRIES, Pod, Seams, land_models
 from isekai.boundary.pod_start import POD
-from isekai.foundation.artifacts import VIDEO_FILE, Runtime, VideoRecord, read
-from isekai.foundation.flow import Workflow, graph_digest
+from isekai.foundation.artifacts import (
+    EDIT_FILE,
+    SESSIONS,
+    VIDEO_FILE,
+    VIDEO_SESSIONS,
+    Runtime,
+    VideoRecord,
+    read,
+)
+from isekai.foundation.discard import takes_videos
+from isekai.foundation.flow import Schema, Workflow, graph_digest
+from isekai.foundation.library import video_hold
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import FRAME_NAME, REPOSITORY, Run, digest_of
 from isekai.foundation.video import load_recipe
 from isekai.interface import video_session
+from isekai.interface.cli import build_parser, dispatch
+from isekai.interface.plan import (
+    FLOOR_S,
+    RECENT,
+    Estimate,
+    estimate_videos,
+    load_timing,
+    recent_videos,
+)
 from isekai.interface.progress import Steps, progress_line
 from isekai.interface.render import PORT, Record, Records
+from isekai.interface.requests import again
+from isekai.interface.verbs.drafts import run_discard
 from isekai.interface.video_session import (
     VIDEO,
     VIDEO_MODELS,
     VIDEO_PORT,
     make_videos,
+    run_video_session,
     video_pod,
 )
+from isekai.interface.wiring import wiring_from
 from isekai.pipeline.video import (
     FEWEST,
     FPS,
@@ -55,8 +81,10 @@ from isekai.pipeline.video import (
     videos_of,
 )
 from isekai.shared.image import strip_metadata
+from isekai.shared.vocabulary import Vocabulary
 from tests.fakes import SESSION_IMAGE, FakeComfyClient
 from tests.stages import bare_wiring
+from tests.test_render import approved
 
 SPEC = VIDEO / "gpunit.toml"
 SSH = ("ssh", "-F", "none", "root@203.0.113.7", "-p", "22022")
@@ -324,7 +352,7 @@ class VideoPod:
 
 @pytest.mark.spec("video:landing:the-manifest-is-landed-first")
 def test_the_manifest_is_landed_first(tmp_path: Path) -> None:
-    folder = tmp_path / "b" / "video-sessions"
+    folder = tmp_path / "b" / VIDEO_SESSIONS
     pod = VideoPod(folder, Ssh((0, b"")))
     pod.ssh.seen = lambda: pod.record()["steps"]
 
@@ -345,7 +373,7 @@ def test_the_manifest_is_landed_first(tmp_path: Path) -> None:
 
 @pytest.mark.spec("video:landing:three-failures-end-the-session")
 def test_three_failed_landings(tmp_path: Path) -> None:
-    folder = tmp_path / "b" / "video-sessions"
+    folder = tmp_path / "b" / VIDEO_SESSIONS
     pod = VideoPod(folder, Ssh(*[(255, b"")] * LAND_TRIES))
 
     with pytest.raises(Refusal, match=f"in {LAND_TRIES} tries.*`{RETRY}`"):
@@ -682,7 +710,7 @@ class Making:
     err: io.StringIO = field(default_factory=io.StringIO)
 
     def run(self, videos: list[Video]) -> int:
-        folder = self.runs.parent / "video-sessions"
+        folder = self.runs.parent / VIDEO_SESSIONS
         records = Records({self.runs: Record(folder, None, 900, {})})
         steps = Steps(self.out, True)
         steps.record = records
@@ -717,7 +745,7 @@ class Making:
             records.close()
 
     def record(self) -> dict[str, Any]:
-        (path,) = (self.runs.parent / "video-sessions").glob("*.json")
+        (path,) = (self.runs.parent / VIDEO_SESSIONS).glob("*.json")
         return json.loads(path.read_text())
 
     def images(self) -> list[dict[str, Any]]:
@@ -823,3 +851,550 @@ def test_a_failed_video_before_a_silent_endpoint_ends_the_session(
     record = session.record()
     assert record["outcome"] == "failed"
     assert record["steps"] == {"pod": "ready", "teardown": "done"}
+
+
+# --- the limit and the price ----------------------------------------------------
+
+
+def _made(video: Video, outcome: str, seconds: float, at: int) -> None:
+    """Rewrite `video`'s record at `outcome` and `seconds`, written at `at`."""
+    body = {**video.read(), "outcome": outcome, "duration": seconds}
+    video.record.write_text(json.dumps(body))
+    os.utime(video.record, (at, at))
+
+
+@pytest.mark.spec("video:limit:the-limit-is-estimated")
+def test_estimate_of_two_videos_none_recorded(tmp_path: Path) -> None:
+    runs = tmp_path / "runs"
+
+    got = estimate_videos({runs: 2}, {runs: recent_videos(runs)}, load_timing(), 7200)
+
+    # 1.5 x (boot 480 + models 360 + 2 videos x 360 + teardown 120)
+    assert got == Estimate(1680.0, 2520, False)
+
+
+@pytest.mark.spec("video:limit:the-limit-is-estimated")
+def test_estimate_takes_the_median_above_the_configured_video(tmp_path: Path) -> None:
+    runs = tmp_path / "runs"
+    timing = load_timing()
+
+    got = estimate_videos({runs: 2}, {runs: [500.0, 900.0, 400.0]}, timing, 7200)
+
+    assert got == Estimate(1960.0, 2940, False)
+    # The twin: a median under the configured video counts as the configured one.
+    assert estimate_videos({runs: 2}, {runs: [100.0]}, timing, 7200).seconds == 1680
+    assert estimate_videos({runs: 9}, {runs: []}, timing, 3600).capped
+
+
+@pytest.mark.spec("video:limit:the-limit-is-estimated")
+def test_estimate_reads_the_newest_made_videos_alone(tmp_path: Path) -> None:
+    runs = tmp_path / "runs"
+    group = _group(runs)
+    for k in range(1, RECENT + 2):
+        _made(_video(group, k=k, prompt=f"turn {k}"), "made", 100.0 * k, 1000 + k)
+    left = _video(group, k=RECENT + 2, prompt="kept, not finished")
+    _made(left, "queued", 99999.0, 9000)
+    _video(group, k=RECENT + 3, prompt="still queued")
+
+    got = recent_videos(runs)
+
+    assert got == [100.0 * k for k in range(RECENT + 1, 1, -1)]
+
+
+# --- render --videos: the free pass ---------------------------------------------
+
+
+@dataclass
+class Session:
+    """`render --videos` over `roots` on the fakes, and what it rented and printed."""
+
+    roots: list[Path]
+    client: Endpoint = field(default_factory=Endpoint)
+    codec: FakeCodec = field(default_factory=FakeCodec)
+    opener: FakeOpen = field(default_factory=FakeOpen)
+    busy: bool = False
+    out: io.StringIO = field(default_factory=io.StringIO)
+    err: io.StringIO = field(default_factory=io.StringIO)
+
+    def run(
+        self,
+        *requests: str,
+        without: list[Path] | None = None,
+        limit: int | None = None,
+        **seams: object,
+    ) -> int:
+        args = argparse.Namespace(
+            runs=self.roots,
+            requests=list(requests),
+            without=without,
+            limit=limit,
+            session=None,
+            progress="json",
+        )
+        wired = bare_wiring(out=self.out, err=self.err)
+        fakes: dict[str, Any] = {
+            "open_session": self.opener,
+            "environ": {},
+            "connect": lambda server: self.client,
+            "busy": lambda port: self.busy,
+            "kill": lambda: None,
+            "codec": self.codec,
+            "ssh_run": Ssh((0, b"")),
+            "retry_s": 0,
+        }
+        fakes.update(seams)
+        return run_video_session(args, wired, Seams(**fakes))
+
+    @property
+    def rented(self) -> bool:
+        return bool(self.opener.folders)
+
+    def records(self, runs: Path | None = None) -> list[dict[str, Any]]:
+        folder = (runs or self.roots[0]).parent / VIDEO_SESSIONS
+        return [json.loads(path.read_text()) for path in folder.glob("*.json")]
+
+    def lines(self, step: str) -> list[dict[str, Any]]:
+        lines = [progress_line(line) for line in self.out.getvalue().splitlines()]
+        return [line for line in lines if line and line.get("step") == step]
+
+
+@pytest.mark.spec("video:session:a-left-clip-is-finished-free")
+def test_free_pass_finishes_a_left_clip_and_rents_nothing(tmp_path: Path) -> None:
+    runs, first, _ = _two(tmp_path)
+    _kept(first)
+    second = _video(first.group, k=2, prompt="she looks away")
+    _made(second, "made", 300.0, 1000)
+    session = Session([runs])
+
+    assert session.run() == 0
+
+    assert not session.rented
+    assert first.read()["outcome"] == "made"
+    assert not first.raw.exists()
+    assert first.clip.read_bytes() == b"the finished video"
+    assert "nothing left to render; nothing was rented" in session.err.getvalue()
+    assert [line["seed"] for line in session.lines("image")] == ["42"]
+    assert session.records() == []
+
+
+@pytest.mark.spec("video:session:a-failed-free-finish-rents-nothing")
+def test_free_pass_a_failed_finish_rents_nothing(tmp_path: Path) -> None:
+    runs, first, second = _two(tmp_path)
+    _kept(first)
+    fault = Refusal("ffmpeg could not write 42.video-1.mp4: Conversion failed!")
+    session = Session([runs], codec=FakeCodec(fails={first.clip.name: fault}))
+
+    assert session.run() == 1
+
+    assert not session.rented
+    assert first.raw.read_bytes() == CLIP
+    assert first.read()["outcome"] == "queued"
+    assert second.read()["outcome"] == "queued"
+    said = session.err.getvalue()
+    assert "Conversion failed!" in said
+    keeping = f"--without {first.clip}"
+    assert keeping in said
+    assert said.index(keeping) < said.index(f"deleting {first.raw}")
+    assert session.records() == []
+
+
+def _stale_by(change: str, video: Video) -> None:
+    """Make `video` stale by `change`: its source gone or changed, recipe or record."""
+    body = video.read()
+    if change == "gone":
+        (video.group / body["source"]).unlink()
+    elif change == "changed":
+        Picture.new("RGB", (2 * WIDTH, 2 * HEIGHT), (0, 0, 0)).save(
+            video.group / body["source"]
+        )
+    elif change == "recipe":
+        video.record.write_text(json.dumps({**body, "recipe_digest": "0" * 64}))
+    else:
+        video.record.write_text("{")
+
+
+@pytest.mark.spec("video:session:a-stale-record-refuses")
+@pytest.mark.parametrize(
+    ("change", "refusal"),
+    [
+        ("gone", "its source 42.png is gone"),
+        ("changed", "its source 42.png has changed"),
+        ("recipe", "the recipe loop-wan has changed"),
+        ("record", "42.video-1.json: is not valid JSON"),
+    ],
+)
+def test_free_pass_a_stale_video_refuses_the_session(
+    change: str, refusal: str, tmp_path: Path
+) -> None:
+    runs, first, second = _two(tmp_path)
+    other = _video(_group(runs, "0456_bea"))
+    _stale_by(change, first)
+    _stale_by("recipe", other)
+    session = Session([runs])
+
+    assert session.run() == 1
+
+    assert not session.rented
+    said = session.err.getvalue()
+    assert refusal in said
+    assert f"discard {first.clip.absolute()}" in said
+    # Every refusal is printed, not the first alone.
+    assert f"discard {other.clip.absolute()}" in said
+    assert second.read()["outcome"] == "queued"
+    assert session.records() == []
+
+
+@pytest.mark.spec("video:session:a-stale-record-refuses")
+def test_free_pass_a_left_clip_of_a_gone_source_is_refused(tmp_path: Path) -> None:
+    runs, first, _ = _two(tmp_path)
+    _kept(first)
+    _stale_by("gone", first)
+    session = Session([runs])
+
+    assert session.run() == 1
+
+    assert not session.rented
+    assert session.codec.reads == []
+    assert first.raw.read_bytes() == CLIP
+    assert "its source 42.png is gone" in session.err.getvalue()
+
+
+@pytest.mark.spec("video:session:a-wrong-argument-is-refused")
+@pytest.mark.parametrize("wrong", ["request", "made", "nowhere"])
+def test_free_pass_a_wrong_argument_is_refused(wrong: str, tmp_path: Path) -> None:
+    runs, first, second = _two(tmp_path)
+    made = _video(first.group, k=3, prompt="made already")
+    _made(made, "made", 300.0, 1000)
+    session = Session([runs])
+
+    if wrong == "request":
+        status = session.run(f"{FLOW}=1")
+        refusal = f"{FLOW}=1 names images"
+    else:
+        named = made.clip if wrong == "made" else tmp_path / "42.video-1.mp4"
+        status = session.run(without=[named])
+        refusal = f"--without {named} names no video this session"
+
+    assert status == 1
+    assert refusal in session.err.getvalue()
+    assert not session.rented
+    assert first.read()["outcome"] == second.read()["outcome"] == "queued"
+
+
+@pytest.mark.spec("video:session:nothing-queued-rents-nothing")
+def test_free_pass_nothing_queued_rents_nothing(tmp_path: Path) -> None:
+    runs, first, second = _two(tmp_path)
+    _made(first, "made", 300.0, 1000)
+    _made(second, "made", 300.0, 1000)
+    session = Session([runs])
+
+    assert session.run() == 0
+
+    assert not session.rented
+    assert "nothing queued; nothing was rented" in session.err.getvalue()
+    assert session.records() == []
+
+
+@pytest.mark.spec("video:failing:a-failed-video-is-not-taken")
+def test_free_pass_a_failed_video_is_not_taken(tmp_path: Path) -> None:
+    runs = tmp_path / "b" / "runs"
+    video = _video(_group(runs))
+    failed = {**video.read(), "outcome": "failed", "reason": "no FrameInterpolate"}
+    video.record.write_text(json.dumps(failed))
+    session = Session([runs])
+
+    assert session.run() == 0
+
+    assert not session.rented
+    assert video.read() == failed
+    assert "nothing queued; nothing was rented" in session.err.getvalue()
+
+
+@pytest.mark.spec("video:pod:a-busy-port-is-refused")
+def test_free_pass_a_busy_port_is_refused_before_a_finish(tmp_path: Path) -> None:
+    runs, first, _ = _two(tmp_path)
+    _kept(first)
+    session = Session([runs], busy=True)
+
+    assert session.run() == 1
+
+    assert f"127.0.0.1:{VIDEO_PORT} already answers" in session.err.getvalue()
+    assert session.codec.reads == []
+    assert first.raw.read_bytes() == CLIP
+    assert not session.rented
+
+
+# --- render --videos: the rented half -------------------------------------------
+
+
+@pytest.mark.spec("video:session:queued-videos-alone")
+@pytest.mark.spec("video:record:written-apart")
+def test_rented_makes_the_queued_videos_alone(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    short = approved(tmp_path, schema, vocabulary, "ada")
+    runs = short.path.parent
+    video = _video(_group(runs, "0123_bea"))
+    done = _video(video.group, k=2, prompt="made already")
+    _made(done, "made", 300.0, 1000)
+    made = done.read()
+    session = Session([runs])
+
+    assert session.run() == 0
+
+    assert [name for name, _ in session.client.uploads] == ["42.video-1.png"]
+    assert video.read()["outcome"] == "made"
+    assert done.read() == made
+    assert not (runs.parent / SESSIONS).exists()
+    (record,) = session.records()
+    assert record["outcome"] == "done"
+    assert record["asked"] == {FLOW: 1}
+    digest = video.run.digest
+    assert record["planned"] == [{"digest": digest, "flow": FLOW, "images": 1}]
+    assert record["images"] == [
+        {"digest": digest, "flow": FLOW, "version": 1, "seed": "42"}
+    ]
+
+
+@pytest.mark.spec("video:record:progress-is-reported")
+def test_rented_reports_its_steps_and_each_video(tmp_path: Path) -> None:
+    runs, first, second = _two(tmp_path)
+    session = Session([runs])
+
+    assert session.run() == 0
+
+    assert [line["state"] for line in session.lines("pod")] == ["starting", "ready"]
+    assert [line["state"] for line in session.lines("teardown")] == ["done"]
+    assert session.lines("image") == [_made_line(first, 1), _made_line(second, 2)]
+    said = session.err.getvalue()
+    assert f"made {first.clip}" in said
+    assert f"made {second.clip}" in said
+
+
+@pytest.mark.spec("video:limit:the-limit-is-estimated")
+@pytest.mark.spec("video:limit:the-price-is-printed")
+def test_rented_prints_its_limit_and_price_before_it_rents(tmp_path: Path) -> None:
+    runs, _, _ = _two(tmp_path)
+    seen: list[str] = []
+    session = Session([runs])
+    opened = session.opener.__call__
+
+    def opening(
+        cwd: Path, environ: Mapping[str, str], say: Callable[[str], None], limit_s: int
+    ) -> AbstractContextManager[FakeSession]:
+        seen.append(session.err.getvalue())
+        return opened(cwd, environ, say, limit_s)
+
+    assert session.run(open_session=opening) == 0
+
+    (said,) = seen
+    assert "session limit 2520s\n" in said
+    assert "2 video(s), about 28 min and $0.52, at most $0.77\n" in said
+    (record,) = session.records()
+    assert record["limit"] == 2520
+
+
+@pytest.mark.spec("video:limit:a-limit-outside-the-bounds-is-refused")
+@pytest.mark.parametrize(
+    ("limit", "refusal"),
+    [
+        (7201, "--limit 7201s is above video/gpunit.toml's ceiling of 7200s"),
+        (FLOOR_S - 1, f"--limit {FLOOR_S - 1}s ends before a pod held"),
+    ],
+)
+def test_rented_a_limit_outside_the_bounds_is_refused(
+    limit: int, refusal: str, tmp_path: Path
+) -> None:
+    runs, first, _ = _two(tmp_path)
+    _kept(first)
+    session = Session([runs])
+
+    assert session.run(limit=limit) == 1
+
+    assert refusal in session.err.getvalue()
+    assert not session.rented
+    assert session.codec.reads == []
+
+    # The twin: the floor itself is the session's limit.
+    assert Session([runs]).run(limit=FLOOR_S) == 0
+    assert [record["limit"] for record in Session([runs]).records()] == [FLOOR_S]
+
+
+@pytest.mark.spec("video:session:without-takes-a-video-out")
+def test_rented_without_takes_a_video_out(tmp_path: Path) -> None:
+    runs, first, second = _two(tmp_path)
+    session = Session([runs])
+
+    assert session.run(without=[first.clip]) == 0
+
+    assert first.read()["outcome"] == "queued"
+    assert second.read()["outcome"] == "made"
+    assert [name for name, _ in session.client.uploads] == ["42.video-2.png"]
+    (record,) = session.records()
+    assert record["asked"] == {FLOW: 1}
+
+
+class Interrupted(Endpoint):
+    """An endpoint whose first upload waits for the watchdog, then is interrupted.
+
+    gpunit's handler raises `Interrupted` on the signal the watchdog sends.
+    """
+
+    def __init__(self, fired: threading.Event) -> None:
+        super().__init__()
+        self.fired = fired
+
+    def upload_image(self, name: str, data: bytes) -> str:
+        assert self.fired.wait(5)
+        raise gpunit.Interrupted(15)
+
+
+@pytest.mark.spec("video:pod:every-exit-closes-the-session")
+def test_rented_a_silent_endpoint_closes_the_session(tmp_path: Path) -> None:
+    runs, first, second = _two(tmp_path)
+    session = Session([runs], client=Endpoint(answers=0))
+
+    assert session.run(wait_s=0, poll_s=0) == 1
+
+    assert session.opener.closed == 1
+    assert isinstance(session.opener.ended, Refusal)
+    assert first.read()["outcome"] == second.read()["outcome"] == "queued"
+    (record,) = session.records()
+    assert record["outcome"] == "failed"
+    assert "did not answer" in record["message"]
+
+
+@pytest.mark.spec("video:pod:every-exit-closes-the-session")
+def test_rented_the_limit_closes_the_session(tmp_path: Path) -> None:
+    runs, first, second = _two(tmp_path)
+    fired = threading.Event()
+    session = Session([runs], client=Interrupted(fired))
+
+    assert session.run(kill=fired.set, watchdog_s=0.05) == 143
+
+    assert session.opener.closed == 1
+    assert first.read()["outcome"] == second.read()["outcome"] == "queued"
+    said = session.err.getvalue()
+    assert f"`{again([runs], videos=True)}` makes only the rest" in said
+    (record,) = session.records()
+    assert record["outcome"] == "stopped"
+    assert record["message"].startswith("the session reached its")
+
+
+# --- the guards on a delete and a cancel ----------------------------------------
+
+
+def _discard(path: Path) -> tuple[int, str]:
+    """Run `discard` on `path`; return its exit and what it printed on stderr."""
+    err = io.StringIO()
+    status = run_discard(argparse.Namespace(image=path), bare_wiring(err=err))
+    return status, err.getvalue()
+
+
+def _edited(group: Path) -> Path:
+    """Write edit 1 of seed 42 made from its render, with a video made from it."""
+    (group / "42.edit-1.json").write_text(
+        json.dumps({"schema": EDIT_FILE.schema, "source": "42.png"})
+    )
+    (group / "42.edit-1.png").write_bytes(b"an edit")
+    video = _video(group, k=2, prompt="the edit turns")
+    video.record.write_text(json.dumps({**video.read(), "source": "42.edit-1.png"}))
+    return group / "42.edit-1.png"
+
+
+@pytest.mark.spec("video:held:a-delete-is-refused")
+@pytest.mark.parametrize("named", ["video", "render", "edit"])
+def test_held_a_delete_that_takes_a_video_is_refused(
+    named: str, tmp_path: Path
+) -> None:
+    runs = tmp_path / "b" / "runs"
+    group = _group(runs)
+    video = _video(group)
+    (group / "42.render.json").write_text("{}")
+    path = {"video": video.clip, "render": group / "42.png", "edit": _edited(group)}
+    before = _names(group)
+
+    with video_hold(runs.parent):
+        status, said = _discard(path[named])
+
+    assert status == 1
+    assert "A video session is running" in said
+    assert _names(group) == before
+    assert takes_videos(path[named])
+
+    # The twin: once no session holds the root, the delete goes.
+    assert _discard(path[named])[0] == 0
+    assert not path[named].exists()
+
+
+@pytest.mark.spec("video:held:an-image-with-no-video-goes")
+def test_held_an_image_with_no_video_goes(tmp_path: Path) -> None:
+    runs = tmp_path / "b" / "runs"
+    group = _group(runs)
+    _video(group)
+    Picture.new("RGB", (8, 8), STILL).save(group / "7.png")
+    (group / "7.render.json").write_text("{}")
+
+    with video_hold(runs.parent):
+        status, _ = _discard(group / "7.png")
+
+    assert status == 0
+    assert _names(group) == ["42.png", "42.video-1.json"]
+    # An edit no video was made from takes none, though its render's seed has one.
+    (group / "42.edit-1.json").write_text(
+        json.dumps({"schema": EDIT_FILE.schema, "source": "42.png"})
+    )
+    assert not takes_videos(group / "42.edit-1.png")
+
+
+@pytest.mark.spec("video:held:a-free-finish-holds-its-root")
+def test_held_a_free_finish_holds_its_root(tmp_path: Path) -> None:
+    runs = tmp_path / "b" / "runs"
+    video = _video(_group(runs))
+    _kept(video)
+    tried: list[tuple[int, str]] = []
+
+    @dataclass
+    class Discarding(FakeCodec):
+        """A codec whose read tries to discard the video it reads."""
+
+        def read(self, clip: Path, width: int, height: int) -> bytes:
+            tried.append(_discard(video.clip))
+            return super().read(clip, width, height)
+
+    session = Session([runs], codec=Discarding())
+
+    assert session.run() == 0
+
+    ((status, said),) = tried
+    assert status == 1
+    assert "A video session is running" in said
+    assert not session.rented
+    assert video.read()["outcome"] == "made"
+    assert _names(video.group) == ["42.png", "42.video-1.json", "42.video-1.mp4"]
+
+
+@pytest.mark.spec("video:held:a-cancel-is-refused")
+def test_held_a_cancel_is_refused(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    run = approved(tmp_path, schema, vocabulary, "ada")
+    runs = run.path.parent
+    review = run.directory(FLOW, "review")
+
+    def cancel() -> tuple[int, str]:
+        argv = ["approve", "--flow", FLOW, "--cancel", "--runs", str(runs), run.id]
+        err = io.StringIO()
+        wired = dataclasses.replace(wiring_from(runs=runs), err=err)
+        return dispatch(build_parser().parse_args(argv), wired), err.getvalue()
+
+    with video_hold(runs.parent):
+        status, said = cancel()
+
+    assert status == 1
+    assert "A video session is running" in said
+    assert (review / "001.approved.json").is_file()
+
+    # The twin: once no session holds the root, the cancel goes.
+    assert cancel()[0] == 0
+    assert not (review / "001.approved.json").exists()

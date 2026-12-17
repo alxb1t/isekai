@@ -9,7 +9,7 @@ from typing import TypeVar
 from isekai.boundary.wd14 import LocalTagger
 from isekai.foundation.caption_config import load_caption_config
 from isekai.foundation.flow import Flow
-from isekai.foundation.library import render_running
+from isekai.foundation.library import render_running, video_running
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
     PHOTOGRAPH_VERBS,
@@ -243,6 +243,11 @@ def _approve_step(run: Run, item: _Item) -> _Step:
             if render_running(run):
                 raise Refusal(
                     f"{run.id}: A render session is running. Wait for it to end, "
+                    "then cancel the approval again."
+                )
+            if video_running(run):
+                raise Refusal(
+                    f"{run.id}: A video session is running. Wait for it to end, "
                     "then cancel the approval again."
                 )
             left, changed = cancel_approval(run, name)

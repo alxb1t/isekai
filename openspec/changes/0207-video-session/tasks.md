@@ -7,7 +7,7 @@ From the codec to the documents; [design](design.md) says how each part is built
 - [x] 1 — `ffmpeg` checked, read and written; the colour match and the loop's blend · hard
 - [x] 2 — `video/gpunit.toml`, a session on it, and the models landed over SSH · hard
 - [x] 3 — one video made: the still scaled, the graph run, the clip kept raw, then finished or failed · hard
-- [ ] 4 — `render --videos`: the free pass, the quote, the limit, the records, the steps, `--without`, the guards on a delete · hard
+- [x] 4 — `render --videos`: the free pass, the quote, the limit, the records, the steps, `--without`, the guards on a delete · hard
 - [ ] 5 — the documents: D26, D27 and D36 amended, the threat model, the operator's pages · moderate
 
 ## 1 — `ffmpeg` checked, read and written; the colour match and the loop's blend
@@ -48,19 +48,19 @@ From the codec to the documents; [design](design.md) says how each part is built
 
 ## 4 — `render --videos`: the free pass, the quote, the limit, the records, the steps, `--without`, the guards on a delete
 
-- [ ] 4.1 [The limit](design.md#the-limit-and-the-price): `config/render.json`, `isekai/interface/plan.py`, `_limit` in `render.py`,
+- [x] 4.1 [The limit](design.md#the-limit-and-the-price): `config/render.json`, `isekai/interface/plan.py`, `_limit` in `render.py`,
   `TIMING` in `tests/test_render.py`; tests `test_estimate_*`. Verify: `uv run pytest tests/test_video_session.py -k estimate` passes.
-- [ ] 4.2 `--videos` (`isekai/interface/verbs/session.py`, `isekai/interface/requests.py`, `isekai/interface/cli.py`), checks, free finish; `video_hold` in `isekai/foundation/library.py`, `VIDEO_SESSIONS` added to `isekai/foundation/artifacts.py` ([D23](design.md#d23)).
+- [x] 4.2 `--videos` (`isekai/interface/verbs/session.py`, `isekai/interface/requests.py`, `isekai/interface/cli.py`), checks, free finish; `video_hold` in `isekai/foundation/library.py`, `VIDEO_SESSIONS` added to `isekai/foundation/artifacts.py` ([D23](design.md#d23)).
   `test_free_pass_*` bind `a-left-clip-is-finished-free`, `a-failed-free-finish-rents-nothing`, `a-stale-record-refuses`, `a-wrong-argument-is-refused`, `nothing-queued-rents-nothing`, `a-failed-video-is-not-taken`, `a-busy-port-is-refused`.
   Verify: `uv run pytest tests/test_video_session.py -k free_pass` passes.
-- [ ] 4.3 The rented half in `video_session.py`; `test_rented_*` bind the `video:limit:*`, `video:record:*` keys, `queued-videos-alone`,
+- [x] 4.3 The rented half in `video_session.py`; `test_rented_*` bind the `video:limit:*`, `video:record:*` keys, `queued-videos-alone`,
   `without-takes-a-video-out` and `every-exit-closes-the-session`. Verify: `uv run pytest tests/test_video_session.py -k rented` passes.
-- [ ] 4.4 Regenerate `tests/record/verbs.json` with `uv run python -m tests.record`. Verify: `uv run pytest tests/test_record.py` passes.
-- [ ] 4.5 [The guards](design.md#the-guards): `isekai/foundation/library.py`, `isekai/foundation/discard.py`, `isekai/interface/verbs/drafts.py`,
+- [x] 4.4 Regenerate `tests/record/verbs.json` with `uv run python -m tests.record`. Verify: `uv run pytest tests/test_record.py` passes.
+- [x] 4.5 [The guards](design.md#the-guards): `isekai/foundation/library.py`, `isekai/foundation/discard.py`, `isekai/interface/verbs/drafts.py`,
   `isekai/interface/verbs/runner.py`; `test_held_*`, the free finish's hold among them. Verify: `uv run pytest tests/test_video_session.py -k held` passes.
-- [ ] 4.6 Guard `isekai/interface/ui/surface.py`, `isekai/interface/ui/routes/images.py`, `isekai/interface/ui/routes/reviewing.py`; bind the app key as
+- [x] 4.6 Guard `isekai/interface/ui/surface.py`, `isekai/interface/ui/routes/images.py`, `isekai/interface/ui/routes/reviewing.py`; bind the app key as
   `test_the_app_refuses_beside_a_video_session` in `tests/test_ui_api.py`. Verify: `uv run pytest tests/test_ui_api.py -k video_session` passes.
-- [ ] 4.7 Say the new functions and `--videos` in `isekai/foundation/README.md` and `isekai/interface/README.md`, and
+- [x] 4.7 Say the new functions and `--videos` in `isekai/foundation/README.md` and `isekai/interface/README.md`, and
   rerun `uv run python -m tools.derive_imported_by`. Verify: `uv run pytest tests/test_docs.py` passes.
 
 ## 5 — the documents: D26, D27 and D36 amended, the threat model, the operator's pages

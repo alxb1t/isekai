@@ -100,6 +100,7 @@ from isekai.interface.verbs import (
     generate_batch,
     require_tracked,
 )
+from isekai.interface.video_session import run_video_session
 from isekai.interface.wiring import Wiring, wiring
 
 # What each of the photograph's verbs writes, for its refusal of `--flow`.
@@ -248,7 +249,12 @@ def _dispatch_argv(argv: list[str], wired: Wiring) -> int:
 
 
 def _render(args: argparse.Namespace, wired: Wiring) -> int:
-    """Run `render`'s session, handing it `_dispatch_argv` to run each flow's line."""
+    """Run `render`'s session, handing it `_dispatch_argv` to run each flow's line.
+
+    Under `--videos` the session is a video session, which runs no verb line.
+    """
+    if args.videos:
+        return run_video_session(args, wired)
     return run_session(args, wired, _dispatch_argv)
 
 

@@ -4,7 +4,8 @@
 is a file, drop them, delete the files and, for a render, the approval its last render
 leaves (D72), then unlink any named thumbnail that came back. Each takes the videos
 made from an image that goes, and `delete_video` takes one video, which has no
-thumbnail. The bodies they call are here too, bound back at the stages that held them.
+thumbnail; `takes_videos` says whether a delete would take one. The bodies they call
+are here too, bound back at the stages that held them.
 
 Stdlib only, and on `python -m isekai`'s import graph.
 """
@@ -19,6 +20,7 @@ from isekai.foundation.library import named_thumbnail
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
     DESCRIPTION,
+    EDIT_STEM,
     OUTPUTS,
     PHOTO,
     PROMPTS,
@@ -28,6 +30,7 @@ from isekai.foundation.run import (
     VIDEO_CLIP,
     VIDEO_RAW,
     VIDEO_RECORD,
+    VIDEO_STEM,
     Run,
     approval_of,
     approved_versions,
@@ -224,6 +227,24 @@ def _edit_delete(image: Path) -> tuple[list[int], Callable[[], list[Path]]]:
         *delete_edits(group, ref.seed, edits),
         *delete_videos(group, ref.seed, videos),
     ]
+
+
+def takes_videos(image: Path) -> bool:
+    """Return whether deleting `image` takes a video with it.
+
+    A video's own path does; a render does when its seed has a video, and an edit
+    when a video was made from an image of its chain. A record that cannot be read
+    is refused, as the delete refuses it.
+    e.g. outputs/001/42.png beside 42.video-1.json -> True
+    """
+    if VIDEO_STEM.match(image.stem):
+        video_at(image)
+        return True
+    group = image.absolute().parent
+    if EDIT_STEM.match(image.stem):
+        ref = edit_at(image)
+        return bool(_videos_of(group, ref.seed, _chain(group, ref.seed, ref.k)))
+    return bool(video_numbers(group, rendered_at(image).seed))
 
 
 def discard_edit(image: Path) -> list[Path]:

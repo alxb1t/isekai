@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from isekai.foundation.flow import Flow, load_flow, tracked_flows
-from isekai.foundation.library import collection_held
+from isekai.foundation.library import collection_held, video_held
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
     APPROVED,
@@ -205,6 +205,15 @@ class Surface:
         ours = slot and collection in slot.get("collections", [slot["collection"]])
         if ours or collection_held(library.collection(self.root, collection)):
             return "A render session is running."
+        return None
+
+    def filming(self, collection: str) -> str | None:
+        """Return what a video session holding `collection` says, or None.
+
+        A session any process holds answers by its lock, as the verb's guard does.
+        """
+        if video_held(library.collection(self.root, collection)):
+            return "A video session is running."
         return None
 
     def rendered(

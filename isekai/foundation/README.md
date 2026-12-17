@@ -22,8 +22,8 @@ endpoint or a score; everything here is imported by something that does.
 | `caption_config.py` | reads `config/caption.json` — the model the reader and the hosted tagger run, and the briefing beside it — the library's, not a flow's |
 | `config.py` | reads a JSON config by the keys a build reads, refusing a key it does not read and a key it lacks |
 | `atomic_write.py` | writes bytes to a path, or writes nothing — temp-then-replace on one filesystem |
-| `library.py` | the library's folder names and a collection's, `root`, `is_collection`, `listed` and `collection`, and the read side of a collection's session records: `UNSUPPORTED`, `record_running`, `running`, `collection_held`, `render_running` and `session`, and where a thumbnail sits in the cache and what names it: `stat_key`, `file_digest`, `thumbnail_of`, `named_thumbnail` and `drop_thumbnails` |
-| `discard.py` | a delete's one owner: `delete_render` and `delete_edit`, which name each thumbnail, drop them, delete the files and the approval, then unlink any that came back, `delete_video`, and the bodies they call, `discard_video` among them |
+| `library.py` | the library's folder names and a collection's, `root`, `is_collection`, `listed` and `collection`, and the read side of a collection's session records: `UNSUPPORTED`, `record_running`, `running`, `collection_held`, `render_running` and `session`, a video session's hold: `video_hold`, `video_held` and `video_running`, and where a thumbnail sits in the cache and what names it: `stat_key`, `file_digest`, `thumbnail_of`, `named_thumbnail` and `drop_thumbnails` |
+| `discard.py` | a delete's one owner: `delete_render` and `delete_edit`, which name each thumbnail, drop them, delete the files and the approval, then unlink any that came back, `delete_video`, `takes_videos`, whether a delete takes a video, and the bodies they call, `discard_video` among them |
 
 ## Imported by
 
@@ -41,11 +41,11 @@ endpoint or a score; everything here is imported by something that does.
 | `failures.py` | `run.py` | — |
 | `flow.py` | `boundary/comfy/client.py`, `boundary/comfy/contract.py`, `boundary/comfy/prompt.py`, `edit.py`, `layout.py`, `video.py`, `interface/cli.py`, `interface/compare_view.py`, `interface/drafting.py`, `interface/plan.py`, `interface/render.py`, `interface/requests.py`, `interface/run_view.py`, `interface/ui/library.py`, `interface/ui/routes/images.py`, `interface/ui/routes/rendering.py`, `interface/ui/surface.py`, `interface/verbs/common.py`, `interface/verbs/drafts.py`, `interface/verbs/generate.py`, `interface/verbs/prepare.py`, `interface/verbs/runner.py`, `interface/wiring.py`, `pipeline/edit.py`, `pipeline/generate.py`, `pipeline/review/approval.py`, `pipeline/review/budget.py`, `pipeline/review/drafts.py`, `pipeline/review/records.py`, `pipeline/sheet.py`, `pipeline/video.py`, `shared/field_map.py`, `shared/fields.py` | `evaluation/__main__.py`, `evaluation/recall.py` |
 | `migrate.py` | `interface/cli.py` | — |
-| `video.py` | `pipeline/video.py` | — |
+| `video.py` | `interface/video_session.py`, `pipeline/video.py` | — |
 | `caption_config.py` | `interface/verbs/runner.py`, `interface/wiring.py` | — |
 | `config.py` | `caption_config.py`, `pipeline/tattoos.py`, `shared/ink.py` | — |
 | `atomic_write.py` | `artifacts.py`, `run.py`, `interface/compare_view.py`, `interface/ui/library.py`, `pipeline/edit.py`, `pipeline/generate.py`, `pipeline/importing.py`, `pipeline/review/drafts.py`, `pipeline/tattoos.py`, `pipeline/video.py`, `shared/ink.py` | — |
-| `library.py` | `discard.py`, `interface/compare_view.py`, `interface/render.py`, `interface/ui/library.py`, `interface/ui/surface.py`, `interface/verbs/runner.py`, `pipeline/importing.py` | — |
+| `library.py` | `discard.py`, `interface/compare_view.py`, `interface/render.py`, `interface/ui/library.py`, `interface/ui/surface.py`, `interface/verbs/drafts.py`, `interface/verbs/runner.py`, `interface/video_session.py`, `pipeline/importing.py` | — |
 | `discard.py` | `interface/ui/routes/images.py`, `interface/verbs/drafts.py`, `pipeline/edit.py`, `pipeline/generate.py`, `pipeline/review/__init__.py`, `pipeline/video.py` | — |
 | `command.py` | `run.py` | — |
 

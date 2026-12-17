@@ -27,7 +27,7 @@ import re
 import signal
 import threading
 import time
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TextIO
@@ -408,13 +408,13 @@ def in_runs(
             return 1
 
 
-def _limit(asked: int | None, ceiling_s: int) -> None:
-    """Refuse a `--limit` above `ceiling_s` or below the floor, naming the bound."""
+def _limit(asked: int | None, ceiling_s: int, spec: str = "gpunit.toml") -> None:
+    """Refuse a `--limit` above `spec`'s `ceiling_s` or below the floor, naming it."""
     if asked is None:
         return
     if asked > ceiling_s:
         raise Refusal(
-            f"--limit {asked}s is above gpunit.toml's ceiling of {ceiling_s}s; give "
+            f"--limit {asked}s is above {spec}'s ceiling of {ceiling_s}s; give "
             f"at most --limit {ceiling_s}, or none to have it estimated"
         )
     if asked < FLOOR_S:
@@ -565,25 +565,37 @@ def _session(
         }
     )
     steps.record = record
+    ended = (
+        f"the session reached its {limit}s limit; renders so far are "
+        f"kept, and in a new session `{retry}{rest}` renders only the rest"
+    )
+    print(f"session limit {limit}s", file=wired.err)
+    with watched(limit, ended, seams=seams, record=record, wired=wired):
+        return _rendered(lines, edits, limit, wired, generate, seams, steps, record)
+
+
+@contextlib.contextmanager
+def watched(
+    limit: int, ended: str, *, seams: Seams, record: Records, wired: Wiring
+) -> Iterator[None]:
+    """Run the block under a watchdog that ends the session at `limit`, saying `ended`.
+
+    It is armed before the session opens, so it counts from before the pod (D36);
+    the records' locks are released after the block.
+    """
 
     def reached() -> None:
-        ended = (
-            f"the session reached its {limit}s limit; renders so far are "
-            f"kept, and in a new session `{retry}{rest}` renders only the rest"
-        )
         record.note = ended
         print(f"refused: {ended}", file=wired.err)
         seams.kill()
 
-    print(f"session limit {limit}s", file=wired.err)
-    # Started before the session opens, so it counts from before the pod (D36).
     watchdog = threading.Timer(
         limit if seams.watchdog_s is None else seams.watchdog_s, reached
     )
     watchdog.daemon = True
     watchdog.start()
     try:
-        return _rendered(lines, edits, limit, wired, generate, seams, steps, record)
+        yield
     finally:
         watchdog.cancel()
         record.close()

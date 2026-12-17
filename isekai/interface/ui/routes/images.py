@@ -10,7 +10,7 @@ from fastapi import FastAPI, Response
 from isekai.foundation.artifacts import (
     renders_of,
 )
-from isekai.foundation.discard import delete_render
+from isekai.foundation.discard import delete_render, takes_videos
 from isekai.foundation.flow import Flow
 from isekai.foundation.refusal import Refusal
 from isekai.interface.ui import library
@@ -203,14 +203,17 @@ class ImageRoutes:
     def delete_render(
         self, collection: str, digest: str, flow: str, version: str, seed: int
     ) -> dict[str, Any]:
-        """Delete the render, as `discard` does, while none runs.
+        """Delete the render, as `discard` does, while no render runs.
 
         The foundation's `delete_render` deletes the render, its edits, its videos,
-        the images' thumbnails and the approvals its last render leaves.
+        the images' thumbnails and the approvals its last render leaves. A render
+        with videos is refused while a video session holds the collection too.
         """
         _, image, _ = self.surface.rendered(collection, digest, flow, version, seed)
         with self.surface.draft_lock:
             rendering = self.surface.rendering(collection)
+            if rendering is None and takes_videos(image):
+                rendering = self.surface.filming(collection)
             if rendering is not None:
                 raise Refusal(
                     f"{rendering} Wait for it to end, then delete the render again."

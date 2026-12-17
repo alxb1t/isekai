@@ -92,13 +92,18 @@ def in_session_sources(requests: Sequence[Request]) -> list[bool]:
     return deferred
 
 
-def again(roots: Sequence[Path], without: Sequence[Path] = ()) -> str:
+def again(
+    roots: Sequence[Path], without: Sequence[Path] = (), *, videos: bool = False
+) -> str:
     """Return the command that renders what each of `roots` lacks, in one session.
 
-    Each of `without` stays out of it, as its `--without`.
+    Each of `without` stays out of it, as its `--without`; with `videos`, it makes
+    the queued videos instead.
+    e.g. [b/runs], videos -> uv run python -m isekai render --videos b/runs
     """
-    argv = ["uv", "run", "python", "-m", "isekai", "render", *map(str, roots)]
-    return shlex.join([*argv, *without_flags(without)])
+    argv = ["uv", "run", "python", "-m", "isekai", "render"]
+    argv += ["--videos"] if videos else []
+    return shlex.join([*argv, *map(str, roots), *without_flags(without)])
 
 
 def without_flags(without: Sequence[Path]) -> list[str]:
