@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
-import { lasted } from '../sessions'
 import { type DrawerKind, useDrawerStore } from '../stores/drawer'
-import { clock, useLiveStore } from '../stores/live'
+import { useLiveStore } from '../stores/live'
 import KeyHint from './KeyHint.vue'
 
 /* The session drawer's switch, in each drawer's head while a render and a video session
@@ -12,13 +11,11 @@ import KeyHint from './KeyHint.vue'
 const drawer = useDrawerStore()
 const live = useLiveStore()
 const { kind, both } = storeToRefs(drawer)
-const { jobs, activeRender, now } = storeToRefs(live)
+const { clocks } = storeToRefs(live)
 
-const since = (started: string | undefined) =>
-  clock(started ? (lasted(started, null, true, now.value) ?? 0) : 0)
-const sessions = computed<{ kind: DrawerKind; command: string; clock: string }[]>(() => [
-  { kind: 'render', command: 'show-render', clock: since(activeRender.value?.started) },
-  { kind: 'video', command: 'show-video', clock: since(jobs.value.video?.session?.started) },
+const sessions = computed<{ kind: DrawerKind; command: string; clock: string | null }[]>(() => [
+  { kind: 'render', command: 'show-render', clock: clocks.value.render },
+  { kind: 'video', command: 'show-video', clock: clocks.value.video },
 ])
 </script>
 

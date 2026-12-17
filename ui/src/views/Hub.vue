@@ -73,7 +73,7 @@ const modal = ref<{ title: string; digest: string; grid: CellGrid } | null>(null
 const store = useCollectionStore()
 const { hub: info, running, refusals, offer, dialog, rendering, plan, preparing: busy } =
   storeToRefs(store)
-const { videoDialog, videoBar, closeVideos } = useHubVideo()
+const { videoDialog, videoBar } = useHubVideo()
 
 /* Render opens only from its own bar: while changes wait, Prepare holds it. */
 function openRender(): void {
@@ -387,7 +387,7 @@ onUnmounted(() => {
       @close="modal = null"
     />
     <RenderDialog v-if="dialog" @close="store.closeDialog" />
-    <VideoDialog v-if="videoDialog" @close="closeVideos" />
+    <VideoDialog v-if="videoDialog" @close="store.closeVideoDialog" />
     <div class="hub__head">
       <span class="mono">
         {{ sources.length }} {{ noun(sources.length, 'source') }} ×

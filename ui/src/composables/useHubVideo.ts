@@ -36,5 +36,5 @@ export function useHubVideo() {
     if (videoDialog.value) store.closeVideoDialog()
   })
 
-  return { videoDialog, videoBar, closeVideos: () => store.closeVideoDialog() }
+  return { videoDialog, videoBar }
 }

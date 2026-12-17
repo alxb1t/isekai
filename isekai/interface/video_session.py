@@ -228,16 +228,14 @@ def quoted_videos(
     """
     _ready(seams)
     found = {
-        runs: _found([runs], [path for path in without if _under(path, runs)])
+        runs: _found(
+            [runs],
+            [one for one in without if one.resolve().is_relative_to(runs.resolve())],
+        )
         for runs in roots
     }
     made = [video for one in found.values() for video, _ in one.make]
     return Quoted(found, priced(made, gpu.bounds(VIDEO).ceiling_s))
-
-
-def _under(path: Path, runs: Path) -> bool:
-    """Return whether `path` lies inside runs root `runs`."""
-    return runs.resolve() in path.resolve().parents
 
 
 def _collection(runs: Path) -> Path:

@@ -133,18 +133,11 @@ def moved(videos: Sequence[SessionVideo], line: Mapping[str, Any]) -> bool:
     e.g. {"digest": "ab12", "flow": "f", "version": 1, "seed": "7", "video": 2,
          "state": "failed", "message": "…"} -> that video reads failed, with "…"
     """
-    named = tuple(
-        line.get(key) for key in ("digest", "flow", "version", "seed", "video")
-    )
+    keys = ("digest", "flow", "version", "seed", "video")
     for video in videos:
-        held = (
-            video["digest"],
-            video["flow"],
-            video["version"],
-            video["seed"],
-            video["video"],
-        )
-        if video["state"] == "waiting" and held == named:
+        if video["state"] == "waiting" and all(
+            video[key] == line.get(key) for key in keys
+        ):
             made = line.get("state") == DONE
             video["state"] = "made" if made else "failed"
             message = line.get("message")
