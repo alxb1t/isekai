@@ -11,6 +11,7 @@ its new digest.
 ## [Unreleased]
 
 - The Mac's `ffmpeg` reads a clip as an MP4 file alone and writes a video whole, refusing one missing or without `libx264`; a video's finish takes it to the still's colours and closes its loop. Nothing calls them yet (0207 D3, D4, D17).
+- A video session has a pod, a volume and a port of its own, `video/gpunit.toml`, and lands the video's models over SSH with the image's own fetcher, so no image rebuild; `render.py`'s runs-root checks and pod block are shared with it (0207 D2, D7, D8, D16, D21).
 
 ## [0.89.0] - 2026-12-16
 

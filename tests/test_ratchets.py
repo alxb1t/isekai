@@ -459,10 +459,9 @@ LONG_FUNCTIONS = {
     "isekai/boundary/ollama.py::ask": 105,
     "isekai/foundation/flow.py::load_flow": 150,
     "isekai/interface/render.py::_session": 119,
-    "isekai/interface/render.py::_rendered": 118,
     "isekai/pipeline/generate.py::render": 122,
 }
-FUNCTION_ROWS = 5
+FUNCTION_ROWS = 4
 
 WIDE_FUNCTIONS = {
     "isekai/interface/render.py::_session": 9,

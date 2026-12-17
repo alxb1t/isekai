@@ -5,7 +5,7 @@ From the codec to the documents; [design](design.md) says how each part is built
 ## Progress
 
 - [x] 1 — `ffmpeg` checked, read and written; the colour match and the loop's blend · hard
-- [ ] 2 — `video/gpunit.toml`, a session on it, and the models landed over SSH · hard
+- [x] 2 — `video/gpunit.toml`, a session on it, and the models landed over SSH · hard
 - [ ] 3 — one video made: the still scaled, the graph run, the clip kept raw, then finished or failed · hard
 - [ ] 4 — `render --videos`: the free pass, the quote, the limit, the records, the steps, `--without`, the guards on a delete · hard
 - [ ] 5 — the documents: D26, D27 and D36 amended, the threat model, the operator's pages · moderate
@@ -21,16 +21,16 @@ From the codec to the documents; [design](design.md) says how each part is built
 
 ## 2 — `video/gpunit.toml`, a session on it, and the models landed over SSH
 
-- [ ] 2.1 Write `video/gpunit.toml` per [the pod](design.md#the-pod-and-the-models). New `tests/test_video_session.py` binds
+- [x] 2.1 Write `video/gpunit.toml` per [the pod](design.md#the-pod-and-the-models). New `tests/test_video_session.py` binds
   `the-spec-states-the-pod`, `the-ceiling-ends-inside-the-window`, the pinned digest as `test_spec_*`. Verify: `uv run pytest tests/test_video_session.py -k spec` passes.
-- [ ] 2.2 Add `land_models`, `LAND_SCRIPT`, `Seams.codec`, `ssh_run`, `retry_s` to `isekai/boundary/gpu.py`; `test_models_*` bind
+- [x] 2.2 Add `land_models`, `LAND_SCRIPT`, `Seams.codec`, `ssh_run`, `retry_s` to `isekai/boundary/gpu.py`; `test_models_*` bind
   `a-failed-try-is-tried-again`, hold the lines and `Dockerfile` paths. Verify: `uv run pytest tests/test_video_session.py -k models` passes.
-- [ ] 2.3 Extract `in_runs` and `in_pod` in `isekai/interface/render.py` ([D16](design.md#d16)); update `tests/test_ratchets.py`.
+- [x] 2.3 Extract `in_runs` and `in_pod` in `isekai/interface/render.py` ([D16](design.md#d16)); update `tests/test_ratchets.py`.
   Verify: `git grep -n "in_pod" isekai/interface/render.py` prints a line; `uv run pytest tests/test_render.py tests/test_ratchets.py` passes.
-- [ ] 2.4 Add `isekai/interface/video_session.py` with `VIDEO_PORT` and `video_pod`, landing before the body; bind
+- [x] 2.4 Add `isekai/interface/video_session.py` with `VIDEO_PORT` and `video_pod`, landing before the body; bind
   `the-manifest-is-landed-first` as `test_the_manifest_is_landed_first`, `three-failures-end-the-session` as `test_three_failed_landings`.
   Verify: `uv run pytest tests/test_video_session.py -k "landed_first or three_failed"` passes.
-- [ ] 2.5 Add the rows to `isekai/interface/README.md` and `isekai/README.md`, and rerun
+- [x] 2.5 Add the rows to `isekai/interface/README.md` and `isekai/README.md`, and rerun
   `uv run python -m tools.derive_imported_by`. Verify: `uv run pytest tests/test_docs.py` passes.
 
 ## 3 — one video made: the still scaled, the graph run, the clip kept raw, then finished or failed
