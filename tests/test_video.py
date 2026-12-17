@@ -201,7 +201,7 @@ def test_video_recipe_refuses_a_role_whose_node_the_graph_lacks(
         registry.load_recipe(RECIPE, root)
 
 
-@pytest.mark.spec_exempt("structural: a recipe is a manifest and its graph")
+@pytest.mark.spec_exempt("structural: a recipe without its graph is refused")
 def test_video_recipe_refuses_a_directory_without_its_graph(tmp_path: Path) -> None:
     root = _recipe_scratch(tmp_path)
     (root / RECIPE / registry.GRAPH_NAME).unlink()
@@ -832,6 +832,10 @@ def test_video_sentence_follows_the_sheet_whatever_the_order_of_its_fields() -> 
             "A person, in a shirt, jeans and an open jacket.",
         ),
         ({"clothes": ["hat", "scarf"]}, "A person, in a hat and a scarf."),
+        (
+            {"clothes": ["uniform", "one-piece swimsuit"]},
+            "A person, in a uniform and a one-piece swimsuit.",
+        ),
         ({"pose": ["sitting", "arms up"]}, "A person, sitting, arms up."),
         (
             {"background": ["simple background", "outdoors", "white background"]},
@@ -1236,7 +1240,9 @@ def test_video_discard_takes_the_group_of_a_last_render_with_videos(
     ids=["discard", "delete"],
 )
 def test_video_discard_takes_the_videos_of_each_edit_that_goes(
-    owner: Callable[[Path], list[Path]], tmp_path: Path
+    owner: Callable[[Path], list[Path]],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     group = _group(tmp_path)
     _held(group, "42.png")
@@ -1246,6 +1252,16 @@ def test_video_discard_takes_the_videos_of_each_edit_that_goes(
     sources = ["42.png", "42.edit-1.png", "42.edit-2.png", "42.edit-3.png"]
     for number, source in enumerate(sources, start=1):
         _video(group, number, source, VIDEO_CLIP)
+    real = Path.unlink
+
+    def requested_first(path: Path, missing_ok: bool = False) -> None:
+        # A request lands after the records were read, while the image is there.
+        late = video_file(group, 42, 5, VIDEO_RECORD)
+        if path.name == "42.edit-1.png" and not late.exists():
+            _video(group, 5, "42.edit-1.png")
+        real(path, missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", requested_first)
 
     deleted = owner(group / "42.edit-1.png")
 
@@ -1258,6 +1274,7 @@ def test_video_discard_takes_the_videos_of_each_edit_that_goes(
         "42.video-2.json",
         "42.video-3.mp4",
         "42.video-3.json",
+        "42.video-5.json",
     ]
     assert video_numbers(group, 42) == [1, 4]
 

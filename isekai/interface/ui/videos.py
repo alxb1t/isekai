@@ -87,11 +87,13 @@ def queue(image: Path, *, motion: str, prompt: str, edited: bool, seed: int) -> 
     return int(named["k"])
 
 
-def take_back(clip: Path) -> None:
-    """Delete the queued video at `clip` by `isekai discard`.
+def take_back(clip: Path, *, prompt: str, seed: int, edit: int | None) -> None:
+    """Delete the queued video at `clip` by `isekai discard`, if it is the one shown.
 
-    A made or failed video, one whose paid clip waits and one whose record cannot
-    be read are refused, naming what to run, and every file stays.
+    `prompt`, `seed` and `edit` are what the page showed: a freed number goes to
+    the next video, so a record holding others is refused. A made or failed video,
+    one whose paid clip waits and one whose record cannot be read are refused,
+    naming what to run. A refusal leaves every file.
     e.g. outputs/001/42.video-1.mp4, queued -> 42.video-1.json is gone
     """
     clip = clip.absolute()
@@ -100,6 +102,13 @@ def take_back(clip: Path) -> None:
     except Refusal as unnamed:
         raise Refusal(f"{clip}: {unnamed}") from unnamed
     body = whole_record(clip.parent, ref.seed, ref.k)
+    # What no two videos of a seed share, and first: a later refusal names a delete.
+    held = (body["prompt"], body["seed"], source_edit(body["source"]))
+    if held != (prompt, seed, edit):
+        raise Refusal(
+            f"{clip.name}: its number now holds another video than the one shown; "
+            "reload to see it"
+        )
     if body["outcome"] != "queued":
         discarding = command("discard", shlex.quote(str(clip)))
         raise Refusal(

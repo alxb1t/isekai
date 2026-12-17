@@ -395,7 +395,13 @@ def test_a_cell_lists_its_images_oldest_to_newest_from_one_listing(
     # Every listing of a group and every read of a run file, wherever it is made.
     listed: list[Path] = []
     opened: list[Path] = []
+    counted: list[Path] = []
     for module, name, record in (
+        *(
+            (library, name, counted)
+            for name in ("video_numbers", "numbered_videos")
+            if hasattr(library, name)
+        ),
         (library, "_written", listed),
         (library, "rendered_seeds", listed),
         (generate, "rendered_seeds", listed),
@@ -417,6 +423,8 @@ def test_a_cell_lists_its_images_oldest_to_newest_from_one_listing(
     assert (cell.renders, cell.newest, cell.short) == (1, Rendered(2, 4), 0)
     assert sorted(group.name for group in listed) == ["001", "002"]
     assert len(opened) == 1
+    # The videos of a group are counted from one listing, whatever its images.
+    assert sorted(group.name for group in counted) == ["001", "002"]
 
 
 @pytest.mark.spec("ui:review:a-cell-counts-what-it-lacks")

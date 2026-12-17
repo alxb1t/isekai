@@ -51,7 +51,8 @@ render ─▶ <collection>/sessions/<id>.json ─▶ GET …/sessions/<id> ─�
   source's, is made once, into the library's `.cache/`.
 - **A video** is asked for on its own screen and queued by `POST …/{seed}/videos`, which runs `isekai video`. A
   queued one has its own view, `…/{seed}/videos/{n}` for its record, and *Take back* is `DELETE` of it, which runs
-  `isekai discard`; a made or paid one is refused, naming what to run.
+  `isekai discard`; a made or paid one is refused, naming what to run, and so is a number that now holds another
+  video than the view showed.
 - **Billing** (`billing.py`) is read from gpunit's records in `.gpunit/`: a pod alert, the window's quiet
   item, or the band. gpunit is asked at start, every half minute while a session runs or an alert is
   open, and on Check again.

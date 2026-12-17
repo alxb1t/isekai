@@ -48,7 +48,8 @@ edited prompt is work, so neither a change of motion nor a stray key loses it.
 The system SHALL serve an image's offer, which is each motion's composed prompt, the size, the frame rate, the frame
 count and a fresh seed, writing nothing. It SHALL queue a video by running `isekai video` and take one back by running
 `isekai discard`, each as a child of the server, answering the verb's refusal in its own words. It SHALL take back
-only a queued video with no paid clip waiting.
+only a queued video with no paid clip waiting, and only while its number holds the image, prompt and seed the view
+showed: a freed number goes to the next video.
 
 The CLI is the one path
 ([D4](../../../docs/decisions.md#d4--the-ui-runs-stages-only-as-the-clis-children)), so a video queued from the page is

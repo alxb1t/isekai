@@ -25,7 +25,8 @@ and stage ②'s `sheet()` when a draft from another flow fills a target with
 no sheet -- run in this process by `interface/drafting.py`'s `draft_across`,
 the sequence `draft --flow` runs too (D4); `delete_render()` of the foundation's
 `discard.py` deletes a render, its edits, its videos, the images' thumbnails and the
-approvals its last render leaves; a video is queued by an `isekai video` child.
+approvals its last render leaves; a video is queued by an `isekai video` child and a
+queued one taken back by an `isekai discard` child.
 Nothing here builds an artifact body or an artifact filename, and
 `tests/test_ui.py`'s grep is what keeps it so.
 
@@ -58,6 +59,9 @@ DELETE /api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}
 GET  …/renders/{digest}/{flow}/{version}/{seed}/videos/offer[?edit=k]
 POST …/renders/{digest}/{flow}/{version}/{seed}/videos
      {motion, prompt, edited, seed, edit}      {k}
+GET  …/renders/{digest}/{flow}/{version}/{seed}/videos/{n}
+DELETE …/renders/{digest}/{flow}/{version}/{seed}/videos/{n}
+     {prompt, seed, edit}
 GET  /api/c/{collection}/sources/{name}   and its /thumb
 GET  /api/tattoos?digest=   ·   POST /api/tattoos   {staging, file, name}
 GET  /api/tattoos/{name}?digest=   and its /design

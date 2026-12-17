@@ -215,18 +215,37 @@ def _videos_of(group: Path, seed: int, edits: Iterable[int]) -> list[int]:
 def _edit_delete(image: Path) -> tuple[list[int], Callable[[], list[Path]]]:
     """Return the edits a delete of `image` takes, and the act that deletes them.
 
-    Every record is read here, so the act reads none. The edits go first, then the
-    videos made from their images.
+    Every record is read here first, so one that cannot be read is refused before
+    anything goes. The edits go first, then the videos are listed, so one requested
+    meanwhile goes too: a request landing later finds its image gone.
     e.g. 42.edit-1.png -> ([1, 2], a call that deletes both and their videos)
     """
     ref = edit_at(image)
     group = image.absolute().parent
     edits = _chain(group, ref.seed, ref.k)
-    videos = _videos_of(group, ref.seed, edits)
+    _videos_of(group, ref.seed, edits)
     return edits, lambda: [
         *delete_edits(group, ref.seed, edits),
-        *delete_videos(group, ref.seed, videos),
+        *delete_videos(group, ref.seed, _videos_left(group, ref.seed, edits)),
     ]
+
+
+def _videos_left(group: Path, seed: int, edits: Iterable[int]) -> list[int]:
+    """Return the numbers of `seed`'s videos whose record names an image of `edits`.
+
+    For after those images are deleted, so nothing is refused: a record gone or
+    unreadable by now, as a request takes its own back, is left.
+    """
+    images = {edit_files(group, seed, each)[0].name for each in edits}
+    left: list[int] = []
+    for number in video_numbers(group, seed):
+        try:
+            body = read(video_file(group, seed, number, VIDEO_RECORD), VIDEO_FILE)
+        except Refusal:
+            continue
+        if body.get("source") in images:
+            left.append(number)
+    return left
 
 
 def takes_videos(image: Path) -> bool:

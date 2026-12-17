@@ -158,7 +158,9 @@ See [the routes](#the-routes).
 
 ### D22
 
-`take_back` reads the record first. Its refusals name the next step:
+`take_back` reads the record first. The page sends the prompt, seed and source edit its view showed, and a record
+holding others is refused, naming a reload, as a freed number goes to the next video. Its other refusals name the next
+step:
 
 | the video | refused, naming |
 |---|---|
@@ -183,8 +185,8 @@ See [show and the counts](#show-and-the-counts).
 ### D26
 
 In `publish`, after `create` succeeds: `if not image.is_file()`, `path.unlink(missing_ok=True)` and raise the same
-refusal, as a delete may take the record first. A render's delete unlinks the image before it lists the videos, so it
-leaves none; an edit's delete keeps a window of its own ([Risks](#risks--trade-offs)).
+refusal, as a delete may take the record first. A render's delete and an edit's each unlink the images before they
+list the videos, so neither leaves one.
 
 ### D27
 

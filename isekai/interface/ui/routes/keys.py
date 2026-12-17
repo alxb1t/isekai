@@ -29,3 +29,6 @@ BAKE_KEYS = ("digest", "flow", "version", "seed", "pairs", "limb", "exclusions")
 
 # What a body names to queue a video of an image.
 VIDEO_KEYS = ("motion", "prompt", "edited", "seed")
+
+# What a body names to take a video back: what its view showed of it.
+TAKE_BACK_KEYS = ("prompt", "seed", "edit")

@@ -702,6 +702,11 @@ def _video_body(done: Done, seen: Seen) -> dict[str, object]:
     }
 
 
+def _take_back_body(done: Done, seen: Seen) -> dict[str, object]:
+    shown = seen[f"GET {RENDER}/videos/{{n}}"]
+    return {key: shown[key] for key in ("prompt", "seed", "edit")}
+
+
 def _draft_body(done: Done, seen: Seen) -> dict[str, object]:
     image = {"digest": done.run.digest, "flow": FIRST_FLOW, "version": 1}
     return {"flow": DRAFT_FLOW, "images": [{**image, "seed": str(SEED)}]}
@@ -837,7 +842,7 @@ CALLS += [
 ]
 
 CALLS += [
-    Call("DELETE", f"{RENDER}/videos/{{n}}", _render(n="1")),
+    Call("DELETE", f"{RENDER}/videos/{{n}}", _render(n="1"), _take_back_body),
     Call("DELETE", RENDER, _render(flow=OTHER_FLOW)),
     Call("DELETE", "/api/tattoos/{name}", _tattoo, query=_digest),
     Call(

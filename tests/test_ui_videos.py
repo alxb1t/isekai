@@ -98,6 +98,11 @@ def test_queue_answers_the_verbs_refusal_and_writes_no_second_record(
     assert _names(image.parent) == ["42.png", "42.video-1.json"]
 
 
+def _take_back(clip: Path) -> None:
+    """Take `clip` back as a view of the video `_queue` queued does."""
+    take_back(clip, prompt=PROMPT, seed=5, edit=None)
+
+
 def _queued(tmp_path: Path, outcome: VideoOutcome) -> tuple[Path, Path]:
     """Queue a video and give it `outcome`; return its image and its clip's path."""
     image = _image(tmp_path)
@@ -114,7 +119,7 @@ def test_take_back_deletes_a_queued_video_and_keeps_its_render(
 ) -> None:
     image, clip = _queued(tmp_path, "queued")
 
-    take_back(clip)
+    _take_back(clip)
 
     assert _names(image.parent) == ["42.png"]
 
@@ -138,7 +143,7 @@ def test_take_back_refuses_a_made_or_paid_video_naming_what_to_run(
     target = tmp_path / "runs" if raw else clip
 
     with pytest.raises(Refusal) as refused:
-        take_back(clip)
+        _take_back(clip)
 
     assert f"`python -m isekai {verb} {shlex.quote(str(target))}`" in str(refused.value)
     assert _names(image.parent) == held
@@ -152,7 +157,7 @@ def test_take_back_refuses_a_record_it_cannot_read_naming_the_discard(
     (image.parent / "42.video-1.json").write_text("{")
 
     with pytest.raises(Refusal) as refused:
-        take_back(clip)
+        _take_back(clip)
 
     assert f"`python -m isekai discard {shlex.quote(str(clip))}`" in str(refused.value)
     assert _names(image.parent) == ["42.png", "42.video-1.json"]
@@ -164,7 +169,7 @@ def test_take_back_of_no_video_is_refused_naming_its_path(tmp_path: Path) -> Non
     clip = image.parent / "42.video-1.mp4"
 
     with pytest.raises(Refusal) as refused:
-        take_back(clip)
+        _take_back(clip)
 
     assert str(refused.value).startswith(f"{clip}: is not a video's path")
     assert _names(image.parent) == ["42.png"]
@@ -409,10 +414,24 @@ def test_read_video_of_none_or_of_a_damaged_one_is_refused(
 
 @pytest.mark.spec("ui:video:take-back-deletes-a-queued-video")
 def test_take_back_route_deletes_the_video_it_names(served: Served) -> None:
+    def take(shown: dict[str, Any]) -> Any:  # noqa: ANN401 -- the client's response
+        named = {key: shown[key] for key in ("prompt", "seed", "edit")}
+        return served.client.request("DELETE", f"{served.at}/videos/1", json=named)
+
     served.client.post(f"{served.at}/videos", json=BODY)
+    first = served.client.get(f"{served.at}/videos/1").json()
+    # Another view takes video 1 back and queues another, which takes its number.
+    take(first)
+    served.client.post(f"{served.at}/videos", json={**BODY, "prompt": "she waves"})
     before = _names(served.group)
 
-    taken = served.client.delete(f"{served.at}/videos/1")
+    stale = take(first)
+
+    assert stale.status_code == 409
+    assert "reload" in stale.json()["refusal"]
+    assert _names(served.group) == before
+
+    taken = take(served.client.get(f"{served.at}/videos/1").json())
 
     assert (taken.status_code, taken.json()) == (200, {"deleted": True})
     assert _names(served.group) == [

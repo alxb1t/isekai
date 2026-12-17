@@ -18,6 +18,7 @@ No web framework, so the whole of it is tested with no server involved.
 import contextlib
 import json
 import os
+from collections import Counter
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -73,10 +74,10 @@ from isekai.foundation.run import (
     group_of,
     is_render,
     latest_artifact,
+    numbered_videos,
     photo_of,
     rendered_seeds,
     runs_in,
-    video_numbers,
 )
 from isekai.interface.wiring import trackable
 from isekai.pipeline.generate import lacks
@@ -631,8 +632,11 @@ def _images(
     for version in approved:
         group = group_of(run, flow, version)
         written = _written(group, suffix)
+        if not written:
+            continue
+        videos = Counter(seed for seed, _ in numbered_videos(group))
         images += (
-            Rendered(version, seed, len(video_numbers(group, seed)))
+            Rendered(version, seed, videos[seed])
             for seed in sorted(written, key=lambda seed: (written[seed], seed))
         )
     return tuple(images)

@@ -51,6 +51,13 @@
       "keys": ["motion", "prompt", "edited", "seed", "edit"],
       "server": "VIDEO_KEYS",
       "optional": ["edit"]
+    },
+    {
+      "builder": "takeBack",
+      "method": "DELETE",
+      "path": "/api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos/{n}",
+      "keys": ["prompt", "seed", "edit"],
+      "server": "TAKE_BACK_KEYS"
     }
   ]
 }

@@ -172,7 +172,7 @@
   color: var(--ink-2);
 }
 
-/* The chain of a render and its bakes: one row each, indented by `--depth`; the
+/* The chain of a render, its bakes and videos: one row each, indented by `--depth`; the
    shown row is framed in the chain's tokens. */
 .chain {
   display: flex;

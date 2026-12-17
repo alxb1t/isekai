@@ -368,9 +368,11 @@ export function videoDetail(place: RenderPlace, n: string): Promise<VideoDetail>
   return get<VideoDetail>(videoBase(place, n))
 }
 
-/* Take queued video `n` back, as `isekai discard` does; a made or paid one is refused. */
-export function takeBack(place: RenderPlace, n: string): Promise<Deleted> {
-  return request<Deleted>(videoBase(place, n), { method: 'DELETE' })
+/* Take queued video `n` back, as `isekai discard` does; a made or paid one is refused, as is a
+   number that now holds another video than `shown`. */
+export function takeBack(place: RenderPlace, n: string, shown: VideoDetail): Promise<Deleted> {
+  const { prompt, seed, edit } = shown
+  return send<Deleted>(videoBase(place, n), 'DELETE', { prompt, seed, edit })
 }
 
 /** Return `place` beside `other`, another image of its source, else its photograph. */

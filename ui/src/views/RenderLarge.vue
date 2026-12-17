@@ -120,7 +120,7 @@ async function withdraw(): Promise<void> {
   refused.value = null
   const from = video.value.edit
   try {
-    await takeBack(place.value, props.n)
+    await takeBack(place.value, props.n, video.value)
     if (gone) return
     void router.replace(
       from === null ? { name: 'render', params: params.value } : { name: 'bake', params: { ...params.value, k: String(from) } },

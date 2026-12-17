@@ -9,6 +9,7 @@ import {
   queueVideo,
   saveOutline,
   saveStageOne,
+  takeBack,
 } from './api'
 import type { Place, PreviewAsk } from './api'
 import { spec } from './test/spec'
@@ -106,6 +107,9 @@ spec('ui:make-video:queue-sends-what-shows', async () => {
   const render = { ...place, version: 1, seed: '7' }
   const video = { motion: 'breathing', prompt: 'She breathes.', edited: true, seed: '5', edit: 2 }
   holds('queueVideo', await sent(() => queueVideo(render, video)))
+  const shown = { state: 'queued' as const, motion: null, prompt: 'She breathes.', edited: true }
+  const record = { ...shown, seed: '5', size: [320, 480] as [number, number], edit: 2, at: 'x', reason: null }
+  holds('takeBack', await sent(() => takeBack(render, '1', record)))
 })
 
 spec('ui:picker:a-refusal-shows-its-fix', async () => {

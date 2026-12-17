@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import VIDEO_CLIP, is_seed, video_file, video_numbers
 from isekai.interface.ui.routes.common import _approved, _needs, _whole
-from isekai.interface.ui.routes.keys import VIDEO_KEYS
+from isekai.interface.ui.routes.keys import TAKE_BACK_KEYS, VIDEO_KEYS
 from isekai.interface.ui.routes.table import Route, register
 from isekai.interface.ui.surface import Surface
 from isekai.interface.ui.videos import queue, source_edit, take_back
@@ -47,11 +47,21 @@ def _asked(payload: dict[str, Any]) -> tuple[str, str, bool, int, int | None]:
         raise Refusal("prompt is the video's whole prompt; send it as text")
     if not isinstance(edited, bool):
         raise Refusal("edited says whether a person edited the prompt; send a boolean")
+    return motion, prompt, edited, _sampling_seed(seed), _edit_number(edit)
+
+
+def _sampling_seed(seed: object) -> int:
+    """Return the sampling seed a body spells."""
     if not isinstance(seed, str) or not is_seed(seed):
-        raise Refusal("seed is the sampling seed; send it as the offer states it")
+        raise Refusal("seed is the sampling seed; send it as the server states it")
+    return int(seed)
+
+
+def _edit_number(edit: object) -> int | None:
+    """Return a body's bake number, None for the render."""
     if edit is not None and not (_whole(edit) and edit >= 1):
         raise Refusal("edit is a baked edit's number; send it, or none for the render")
-    return motion, prompt, edited, int(seed), edit
+    return edit
 
 
 class VideoRoutes:
@@ -167,10 +177,21 @@ class VideoRoutes:
         version: str,
         seed: int,
         n: str,
+        *,
+        payload: dict[str, Any],
     ) -> dict[str, Any]:
-        """Take queued video `n` back, as `discard` does."""
+        """Take queued video `n` back, as `discard` does, if it is the one shown."""
+        _needs(payload, TAKE_BACK_KEYS)
+        prompt, sampling_seed, edit = (payload[key] for key in TAKE_BACK_KEYS)
+        if not isinstance(prompt, str):
+            raise Refusal("prompt is the video's whole prompt; send it as text")
         group, k = self._video(collection, digest, flow, version, seed, n)
-        take_back(video_file(group, seed, k, VIDEO_CLIP))
+        take_back(
+            video_file(group, seed, k, VIDEO_CLIP),
+            prompt=prompt,
+            seed=_sampling_seed(sampling_seed),
+            edit=_edit_number(edit),
+        )
         return {"deleted": True}
 
 

@@ -535,7 +535,9 @@ def _with_article(tag: str) -> str:
     """
     if tag.endswith("s") and not tag.endswith("ss"):
         return tag
-    return f"{'an' if tag.startswith(tuple('aeiou')) else 'a'} {tag}"
+    # "uniform" and "one-piece swimsuit" open with a consonant's sound.
+    vowel = tag.startswith(tuple("aeiou")) and not tag.startswith(("uni", "one"))
+    return f"{'an' if vowel else 'a'} {tag}"
 
 
 def _listed(words: Sequence[str]) -> str:
