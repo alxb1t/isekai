@@ -196,7 +196,8 @@
           "images": [
             {
               "seed": "str",
-              "version": "int"
+              "version": "int",
+              "videos": []
             }
           ]
         }
@@ -229,7 +230,8 @@
         },
         "seed": "str",
         "tokens": "int",
-        "version": "int"
+        "version": "int",
+        "video": "null"
       }
     },
     "status": 200
@@ -245,7 +247,8 @@
         },
         "seed": "str",
         "tokens": "int",
-        "version": "int"
+        "version": "int",
+        "video": "null"
       },
       "right": {
         "approved_at": "float",
@@ -256,7 +259,8 @@
         },
         "seed": "str",
         "tokens": "int",
-        "version": "int"
+        "version": "int",
+        "video": "null"
       }
     },
     "status": 200

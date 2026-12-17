@@ -1,4 +1,4 @@
-/* — Compare: two images at equal size, top-aligned, centred (J5·9) — */
+/* — Compare: two images or videos at equal size, top-aligned, centred (J5·9) — */
 .compare {
   display: flex;
   flex: 1;
@@ -8,7 +8,7 @@
   padding: 12px;
 }
 
-/* Widths in proportion to each image's aspect ratio, so both stand at one
+/* Widths in proportion to each side's aspect ratio, so both stand at one
    height, top-aligned. */
 .compare__sides {
   display: flex;
@@ -26,7 +26,8 @@
   margin: 0;
 }
 
-.compare__side img {
+.compare__side img,
+.compare__side video {
   width: 100%;
   background: var(--ground-media);
 }

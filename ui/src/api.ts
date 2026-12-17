@@ -393,15 +393,18 @@ export function queueVideoAgain(place: RenderPlace, n: string, shown: VideoDetai
   return send<VideoQueued>(`${videoBase(place, n)}/again`, 'POST', asShown(shown))
 }
 
-/** Return `place` beside `other`, another image of its source, else its photograph. */
+/** Return `place`, or its video `n`, beside `other` of its source, an image or a video, or its photograph. */
 export function comparison(
   place: RenderPlace,
-  other: { flow: string; version: number; seed: string } | null,
+  other: { flow: string; version: number; seed: string; video?: number } | null,
+  n?: string,
 ): Promise<Comparison> {
-  const pair = other
-    ? [other.flow, `v${other.version}`, other.seed].map(encodeURIComponent).join('/')
-    : 'photo'
-  return get<Comparison>(`${renderAt(place)}/compare/${pair}`)
+  const pair = other ? [other.flow, `v${other.version}`, other.seed].map(encodeURIComponent).join('/') : 'photo'
+  const videos = new URLSearchParams()
+  if (n !== undefined) videos.set('n', n)
+  if (other?.video !== undefined) videos.set('other_n', String(other.video))
+  const query = videos.toString()
+  return get<Comparison>(`${renderAt(place)}/compare/${pair}${query && `?${query}`}`)
 }
 
 /* The tattoo library, which belongs to no collection: the uploads and the cuts of the

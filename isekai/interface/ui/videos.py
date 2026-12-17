@@ -94,6 +94,21 @@ def standing(
     return body["outcome"], body.get("reason")
 
 
+def numbered(group: Path, seed: int, n: str, at: str) -> int:
+    """Return the number `n` spells of a video of `seed`, refusing one `at` lacks.
+
+    `n` is text, so no number a request spells is a 422. `at` names the image in
+    the refusal.
+    e.g. "2" beside 42.video-2.json -> 2
+    """
+    held = {str(k): k for k in video_numbers(group, seed)}.get(n)
+    if held is None:
+        raise Refusal(
+            f"{at} holds no video {n!r}; go back to its large view to choose one"
+        )
+    return held
+
+
 def playable(group: Path, seed: int, k: int) -> Path:
     """Return the clip of video `k` of `seed`, refusing a video with none to play.
 

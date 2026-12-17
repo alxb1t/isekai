@@ -1,6 +1,7 @@
 import { afterEach, expect, vi } from 'vitest'
 import {
   bakeTattoo,
+  comparison,
   discardVideo,
   draft,
   inkView,
@@ -139,6 +140,20 @@ spec('ui:videos:queue-again-queues-the-video', async () => {
   const got = await sent(() => queueVideoAgain(render, '2', finished('failed')))
   holds('queueVideoAgain', got)
   expect(got.url).toMatch(/\/videos\/2\/again$/)
+})
+
+spec('ui:compare:a-video-is-served-as-a-side', async () => {
+  const fetcher = vi.fn(async () => new Response('{}', { status: 200 }))
+  vi.stubGlobal('fetch', fetcher)
+  const render = { ...place, version: 1, seed: '7' }
+  const image = { flow: 'summon-anime-wai', version: 1, seed: '7' }
+
+  await comparison(render, { ...image, video: 2 }, '1')
+  await comparison(render, image)
+  await comparison(render, null, '1')
+
+  const asked = (fetcher.mock.calls as unknown as [string][]).map(([url]) => url.split('/compare/')[1])
+  expect(asked).toEqual(['summon-anime-wai/v1/7?n=1&other_n=2', 'summon-anime-wai/v1/7', 'photo?n=1'])
 })
 
 spec('ui:picker:a-refusal-shows-its-fix', async () => {

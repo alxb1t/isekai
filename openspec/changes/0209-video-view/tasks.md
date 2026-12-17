@@ -8,7 +8,7 @@ The phases of [design](design.md): the clip, the view, the writes, *Make another
 - [x] 2 — ⑤ a video's view: playback, the chip, `space`, reduced motion, the record · moderate
 - [x] 3 — *Delete this video?*, *Delete this render?* naming bakes and videos, the failed view and *Queue again*, the missing state · moderate
 - [x] 4 — *Make another*: ① prefilled from a video · moderate
-- [ ] 5 — Compare with a video on either side, started and looped together · moderate
+- [x] 5 — Compare with a video on either side, started and looped together · moderate
 - [ ] 6 — the documents: J10's view part in `ui/design/spec.md`, the decisions, the operator's pages · moderate
 
 ## 1 — a made video's clip served, MP4 with byte ranges
@@ -74,21 +74,21 @@ The phases of [design](design.md): the clip, the view, the writes, *Make another
 
 ## 5 — Compare with a video on either side, started and looped together
 
-- [ ] 5.1 Change `routes/images.py` and `shapes.py` as [D25](design.md#d25) says, with `test_video_compare_*` in
+- [x] 5.1 Change `routes/images.py` and `shapes.py` as [D25](design.md#d25) says, with `test_video_compare_*` in
   `tests/test_ui_api.py` bound to `a-video-is-served-as-a-side`.
   Verify: `uv run pytest tests/test_ui_api.py -k video_compare` exits `0`.
-- [ ] 5.2 Run `uv run python -m tools.derive_wire`, `uv run python -m tests.record` and
+- [x] 5.2 Run `uv run python -m tools.derive_wire`, `uv run python -m tests.record` and
   `uv run python -m tools.derive_imported_by`.
   Verify: `uv run pytest tests/test_record.py tests/test_ui_shapes.py` exits `0`.
-- [ ] 5.3 Change `cells.ts`, `ComparePick.vue` and `cells.test.ts` as [D25](design.md#d25) says, binding the pick's keys of
+- [x] 5.3 Change `cells.ts`, `ComparePick.vue` and `cells.test.ts` as [D25](design.md#d25) says, binding the pick's keys of
   *Compare sets a video…*.
   Verify: `git grep -c "holds-each-made-video" -- ui/src/cells.test.ts` prints a line, and `npm --prefix ui test` exits `0`.
-- [ ] 5.4 Change `api.ts` and `RenderLarge.vue` as [D25](design.md#d25) says, and `bakes.test.ts`'s Compare assertions.
+- [x] 5.4 Change `api.ts` and `RenderLarge.vue` as [D25](design.md#d25) says, and `bakes.test.ts`'s Compare assertions.
   Verify: `git grep -c "withN" -- ui/src/views/RenderLarge.vue` prints a line.
-- [ ] 5.5 Add [D26](design.md#d26)'s plain functions to `video.ts`, tested in `video.test.ts` under `two-videos-start`,
+- [x] 5.5 Add [D26](design.md#d26)'s plain functions to `video.ts`, tested in `video.test.ts` under `two-videos-start`,
   `space-pauses-both` and `back-opens-the-view`.
   Verify: `git grep -c "space-pauses-both" -- ui/src/video.test.ts` prints a line, and `npm --prefix ui test` exits `0`.
-- [ ] 5.6 Play the pair in `Compare.vue`, `composables/usePair.ts` and `css/compare.css`, and assert `Compare.vue`'s source in
+- [x] 5.6 Play the pair in `Compare.vue`, `composables/usePair.ts` and `css/compare.css`, and assert `Compare.vue`'s source in
   `video.test.ts`, both as [D26](design.md#d26) says.
   Verify: `git grep -c "Compare.vue?raw" -- ui/src/video.test.ts` prints a line, and `npm --prefix ui test` exits `0`.
 

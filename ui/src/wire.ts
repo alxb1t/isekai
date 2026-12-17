@@ -165,6 +165,7 @@ export interface ListedVideo {
 export interface SourceImage {
   version: number
   seed: string
+  videos: number[]
 }
 
 export interface SourceImages {
@@ -197,6 +198,7 @@ export interface CompareSide {
   renders: Renders
   tokens: number
   seed: string
+  video: number | null
 }
 
 export interface Comparison {

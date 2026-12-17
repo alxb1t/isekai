@@ -10,6 +10,7 @@ import {
   backTo,
   chainStep,
   chosen,
+  compareBack,
   composed,
   leaveAsk,
   leaveGuard,
@@ -20,6 +21,7 @@ import {
   retryable,
   shownPrompt,
   stepped,
+  together,
   typed,
   videoCount,
   videoFrom,
@@ -28,6 +30,7 @@ import {
   videoTo,
 } from './video'
 import modal from './components/CellModal.vue?raw'
+import compare from './views/Compare.vue?raw'
 import hub from './views/Hub.vue?raw'
 import screen from './views/MakeVideo.vue?raw'
 import large from './views/RenderLarge.vue?raw'
@@ -283,6 +286,111 @@ spec('ui:make-video:make-another-goes-back-to-the-video', () => {
   expect(screen).toContain('const source = computed(() => backTo(props, from))')
   expect(screen).toContain('run: () => void router.push(source.value)')
   expect(screen).toContain('<RouterLink class="btn btn-secondary" :to="source">')
+})
+
+/* A stand-in for a video's element: `readyState` is set as it loads, and `finish` ends its clip. */
+function standIn(readyState = 4) {
+  let at = 0
+  const one = {
+    readyState,
+    paused: true,
+    ended: false,
+    get currentTime() {
+      return at
+    },
+    set currentTime(to: number) {
+      at = to
+      one.ended = false
+    },
+    play: () => {
+      one.paused = false
+      return Promise.resolve()
+    },
+    pause: () => void (one.paused = true),
+    finish: () => {
+      at = 5
+      one.ended = true
+      one.paused = true
+    },
+  }
+  return one
+}
+
+spec('ui:compare:two-videos-start-and-loop-together', () => {
+  const both = [standIn(), standIn(0)]
+  const paused = () => both.map((one) => one.paused)
+  const pair = together(() => both, false)
+  pair.ready()
+  expect(paused()).toEqual([true, true])
+  both[1].readyState = 4
+  pair.ready()
+  expect(paused()).toEqual([false, false])
+
+  // One that ends waits for the other, then both start again.
+  both[0].finish()
+  pair.ended()
+  expect(paused()).toEqual([true, false])
+  both[1].finish()
+  pair.ended()
+  expect(both.map((one) => one.currentTime)).toEqual([0, 0])
+  expect(paused()).toEqual([false, false])
+
+  // A later `canplay`, as a rewind raises, starts nothing that was paused.
+  pair.toggle()
+  pair.ready()
+  expect(paused()).toEqual([true, true])
+
+  // Under *reduce motion* they stand paused until asked.
+  const still = [standIn(), standIn()]
+  const held = together(() => still, true)
+  held.ready()
+  expect(still.map((one) => one.paused)).toEqual([true, true])
+  held.toggle()
+  expect(still.map((one) => one.paused)).toEqual([false, false])
+
+  // Compare drives its videos by these, and one beside an image loops.
+  expect(compare).toContain("together(() => [...(held.value?.querySelectorAll('video') ?? [])], reduced)")
+  expect(compare).toContain(':loop="videos === 1"')
+  expect(compare).toContain('@canplay="playing.ready()"')
+  expect(compare).toContain('@ended="playing.ended()"')
+})
+
+spec('ui:compare:space-pauses-both', () => {
+  const both = [standIn(), standIn()]
+  const paused = () => both.map((one) => one.paused)
+  const pair = together(() => both, false)
+  pair.ready()
+
+  pair.toggle()
+  expect(paused()).toEqual([true, true])
+  pair.toggle()
+  expect(paused()).toEqual([false, false])
+
+  // One ended stays ended while the other has not, so the two stay together.
+  both[0].finish()
+  pair.toggle()
+  expect(paused()).toEqual([true, true])
+  pair.toggle()
+  expect(paused()).toEqual([true, false])
+  expect(both[0].ended).toBe(true)
+
+  // Both ended: both from the start.
+  both[1].finish()
+  pair.toggle()
+  expect(both.map((one) => one.currentTime)).toEqual([0, 0])
+  expect(paused()).toEqual([false, false])
+
+  // Compare's `space` is one command, left to a focused button or link.
+  expect(compare).toContain("keys: plain('Space')")
+  expect(compare).toContain('!isControl(')
+})
+
+spec('ui:compare:back-opens-the-view-it-started-from', () => {
+  const router = createRouter({ history: createMemoryHistory(), routes })
+  const base = '/c/wedding/renders/a1b2c3d4e5f6/summon-anime-wai/v2/41'
+  expect(router.resolve(compareBack(render, '2')).fullPath).toBe(`${base}/video/2`)
+  expect(router.resolve(compareBack(render)).fullPath).toBe(base)
+  expect(compare).toContain('run: () => void router.push(compareBack(large.value, n))')
 })
 
 spec('ui:videos:the-badge-reads-the-count', () => {

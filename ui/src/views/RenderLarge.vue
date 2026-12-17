@@ -31,7 +31,7 @@ import { useKeys } from '../composables/useKeys'
 import { useCollectionStore } from '../stores/collection'
 import { isControl, plain, shifted } from '../stores/keys'
 import type { Bake, RenderDetail, VideoDetail } from '../types'
-import { chainStep, remadeFrom, removable, retryable, videoFrom, videoOffered, videoTo } from '../video'
+import { chainStep, comparable, remadeFrom, removable, retryable, videoFrom, videoOffered, videoTo } from '../video'
 import { offerTo } from '../viewkey'
 
 /* An image's large view (design spec J5·2): the image on `ground-media`, the
@@ -44,7 +44,7 @@ import { offerTo } from '../viewkey'
    the shown image's cell.
    With `k` it is a bake's view: the bake's image and record, and none of the writes, *Place a tattoo* among them.
    With `n` it is a video's view (design spec J10): a made video's clip in a player, which
-   `space` pauses and plays, else the image the video is made from; its record, marked where its
+   `space` pauses and plays and ⇧C compares, else the image the video is made from; its record, marked where its
    prompt was edited, with the time of its state; while queued, *Take back* and *Make a video*,
    which opens its source's screen; once failed, *Queue again*; and once finished, *Make another*,
    which opens that screen filled from the video, and *Delete*, on ⇧⌫, which asks, then deletes
@@ -160,16 +160,21 @@ const making = computed(() => videoTo(videoFrom(props, video.value), remadeFrom(
 
 const placedOn = (one: Bake) => (one.placed_on === null ? 'the render' : `edit ${one.placed_on}`)
 
-const grid = computed(() => (detail.value ? sourceGrid(detail.value) : null))
+/* The video shown, by number, which compare starts from; none on a render's view. */
+const filmed = computed(() => (props.n === undefined ? undefined : Number(props.n)))
+
+const grid = computed(() => (detail.value ? sourceGrid(detail.value, filmed.value) : null))
 
 /* A tile's thumbnail: the photograph's own bytes, else the render's thumbnail. */
 const tileSrc = (tile: PickTile) =>
   tile === null ? photoUrl(place.value) : thumbAt({ ...place.value, ...tile })
 
+/* A video side is named by query: `n` the one compare started from, `withN` the one picked. */
 function compare(other: PickTile): void {
+  const query = { n: props.n, withN: other?.video }
   void router.push(
     other === null
-      ? { name: 'compare-photo', params: params.value }
+      ? { name: 'compare-photo', params: params.value, query }
       : {
           name: 'compare',
           params: {
@@ -178,6 +183,7 @@ function compare(other: PickTile): void {
             withVersion: `v${other.version}`,
             withSeed: other.seed,
           },
+          query,
         },
   )
 }
@@ -262,7 +268,7 @@ useKeys('screen', [
     keys: [shifted('KeyC')],
     label: 'compare with…',
     run: () => (picking.value = true),
-    when: () => offered(props.k, props.n) && grid.value !== null,
+    when: () => comparable(props.k, props.n, video.value) && grid.value !== null,
   },
   {
     id: 'place',
@@ -361,7 +367,7 @@ onMounted(async () => {
             Draft from this<KeyHint command="draft-from" />
           </button>
         </div>
-        <div v-if="offered(k, n)" class="large__group">
+        <div v-if="comparable(k, n, video)" class="large__group">
           <button
             class="btn btn-secondary"
             type="button"
@@ -457,7 +463,7 @@ onMounted(async () => {
     </aside>
     <ComparePick
       v-if="picking && grid"
-      :from="detail"
+      :from="{ flow: detail.flow, version: detail.version, seed: detail.seed, video: filmed }"
       :grid="grid"
       :src="tileSrc"
       @pick="compare"

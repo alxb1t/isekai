@@ -4,13 +4,15 @@ import { computed, ref } from 'vue'
     that stands both at one height, as wide as `across` and no taller than `down`.
 
     Widths in proportion to the ratios put both at one height; a ratio is the
-    image's own once it loads. e.g. usePair([1, 1], '100%', '(100vh - 200px)') */
+    image's or video's own once its size loads. e.g. usePair([1, 1], '100%', '(100vh - 200px)') */
 export function usePair(initial: number[], across: string, down: string) {
   const ratios = ref(initial)
 
   function loaded(index: number, event: Event): void {
-    const held = event.target as HTMLImageElement
-    if (held.naturalHeight) ratios.value[index] = held.naturalWidth / held.naturalHeight
+    const held = event.target as Partial<HTMLImageElement> & Partial<HTMLVideoElement>
+    const wide = held.naturalWidth ?? held.videoWidth
+    const tall = held.naturalHeight ?? held.videoHeight
+    if (wide && tall) ratios.value[index] = wide / tall
   }
 
   const width = computed(() => {

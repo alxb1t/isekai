@@ -2301,6 +2301,66 @@ def test_video_clip_of_no_made_video_is_refused(
         assert refused.json()["refusal"] == said
 
 
+@pytest.mark.spec("ui:compare:a-video-is-served-as-a-side")
+def test_video_compare_serves_a_video_as_a_side(
+    wired: Wiring,
+    made: Run,
+    tmp_path: Path,
+    schema: Schema,
+    vocabulary: Vocabulary,
+) -> None:
+    _source(made)
+    _rendered_twice(made, schema, vocabulary)
+    _video(made, 1, "made", clip=CLIP)
+    _video(made, 2, "queued")
+    client = _client(wired, made, tmp_path, drafted=False)
+    at = f"/api/c/{COLLECTION}/renders/{made.digest}/{FLOW}/v1/11"
+    same = f"{at}/compare/{FLOW}/v1/11"
+
+    picked = client.get(f"{same}?other_n=1").json()
+    origin = client.get(f"{same}?n=1").json()
+    photo = client.get(f"{at}/compare/photo?n=1").json()
+
+    assert (picked["left"]["video"], picked["right"]["video"]) == (1, None)
+    assert (origin["left"]["video"], origin["right"]["video"]) == (None, 1)
+    assert (photo["left"], photo["right"]["video"]) == (None, 1)
+
+    for asked, said in (
+        (f"{same}?n=1&other_n=1", "compared with itself"),
+        (f"{same}?n=1&other_n=2", "11.video-2.mp4: the video is queued"),
+        (f"{at}/compare/photo?n=2", "11.video-2.mp4: the video is queued"),
+        (f"{same}?n=9", "holds no video '9'"),
+    ):
+        refused = client.get(asked)
+
+        assert refused.status_code == 409, asked
+        assert said in refused.json()["refusal"]
+
+
+@pytest.mark.spec("ui:compare:the-pick-holds-each-made-video")
+def test_video_compare_lists_each_images_playable_videos(
+    wired: Wiring,
+    made: Run,
+    tmp_path: Path,
+    schema: Schema,
+    vocabulary: Vocabulary,
+) -> None:
+    _source(made)
+    _rendered_twice(made, schema, vocabulary)
+    _video(made, 1, "made", clip=CLIP)
+    _video(made, 2, "queued", clip=CLIP)
+    _video(made, 3, "made")
+    client = _client(wired, made, tmp_path, drafted=False)
+    at = f"/api/c/{COLLECTION}/renders/{made.digest}/{FLOW}/v1/11"
+
+    (row,) = client.get(at).json()["source"]
+
+    assert [(one["seed"], one["videos"]) for one in row["images"]] == [
+        ("11", [1]),
+        ("22", []),
+    ]
+
+
 def _bake(
     made: Run, k: int, source: str, *, colour: tuple[int, int, int] | None = None
 ) -> Path:

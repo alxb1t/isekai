@@ -10,13 +10,14 @@ from typing import Any, TypeGuard
 from fastapi import FastAPI, Response
 
 from isekai.foundation.refusal import Refusal
-from isekai.foundation.run import VIDEO_CLIP, is_seed, video_file, video_numbers
+from isekai.foundation.run import VIDEO_CLIP, is_seed, video_file
 from isekai.interface.ui.routes.common import _approved, _needs, _whole
 from isekai.interface.ui.routes.keys import TAKE_BACK_KEYS, VIDEO_KEYS
 from isekai.interface.ui.routes.table import Route, register
 from isekai.interface.ui.surface import Surface
 from isekai.interface.ui.videos import (
     discard,
+    numbered,
     playable,
     queue,
     queue_again,
@@ -153,18 +154,10 @@ class VideoRoutes:
         seed: int,
         n: str,
     ) -> tuple[Path, int]:
-        """Return the render's group and the number `n` spells, refusing one it lacks.
-
-        `n` is text, so no number a request spells is a 422.
-        """
+        """Return the render's group and the number `n` spells, or refuse it."""
         _, image, _ = self.surface.rendered(collection, digest, flow, version, seed)
-        number = {str(k): k for k in video_numbers(image.parent, seed)}.get(n)
-        if number is None:
-            raise Refusal(
-                f"{flow} {version} · {seed} holds no video {n!r}; go back to its "
-                "large view to choose one"
-            )
-        return image.parent, number
+        at = f"{flow} {version} · {seed}"
+        return image.parent, numbered(image.parent, seed, n, at)
 
     def read_video(
         self,

@@ -184,10 +184,11 @@ class ListedVideo(TypedDict):
 
 
 class SourceImage(TypedDict):
-    """One render of a source, as a large view walks it."""
+    """One render of a source, as a large view walks it, and its videos that play."""
 
     version: int
     seed: str
+    videos: list[int]
 
 
 class SourceImages(TypedDict):
@@ -226,10 +227,11 @@ class CompareSide(TypedDict):
     renders: Renders
     tokens: int
     seed: str
+    video: int | None
 
 
 class Comparison(TypedDict):
-    """Two renders side by side, the left `None` when it is the photograph."""
+    """Two sides side by side, the left `None` when it is the photograph."""
 
     left: CompareSide | None
     right: CompareSide

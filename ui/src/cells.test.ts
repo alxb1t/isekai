@@ -11,6 +11,7 @@ import {
   clicks,
   gridColumns,
   hintOf,
+  imageName,
   locked,
   moveCell,
   movePick,
@@ -296,8 +297,8 @@ spec('ui:compare:the-pick-moves-by-row-and-column', () => {
     seed: '7',
     compare: null,
     source: [
-      { flow: 'summon-anime-wai', images: summon },
-      { flow: 'summon-flat-anime-wai', images: [{ version: 1, seed: '5' }] },
+      { flow: 'summon-anime-wai', images: summon.map((one) => ({ ...one, videos: [] })) },
+      { flow: 'summon-flat-anime-wai', images: [{ version: 1, seed: '5', videos: [] }] },
     ],
   } as unknown as RenderDetail
   const grid = sourceGrid(detail)
@@ -313,7 +314,7 @@ spec('ui:compare:the-pick-moves-by-row-and-column', () => {
 })
 
 spec('ui:compare:a-seed-pairs-with-its-newest-older-version', () => {
-  const opened = (version: number, compare: number | null, images: [number, string][]) =>
+  const opened = (version: number, compare: number | null, images: [number, string, number[]?][]) =>
     sourceGrid({
       flow: 'summon-anime-wai',
       version,
@@ -322,7 +323,7 @@ spec('ui:compare:a-seed-pairs-with-its-newest-older-version', () => {
       source: [
         {
           flow: 'summon-anime-wai',
-          images: images.map(([one, seed]) => ({ version: one, seed })),
+          images: images.map(([one, seed, videos = []]) => ({ version: one, seed, videos })),
         },
       ],
     } as unknown as RenderDetail).start
@@ -345,10 +346,55 @@ spec('ui:compare:a-seed-pairs-with-its-newest-older-version', () => {
   // Else, first in its row, the photograph.
   expect(
     opened(1, null, [
-      [1, '7'],
+      [1, '7', [1]],
       [2, '5'],
     ]),
   ).toEqual({ row: 0, column: 0 })
+  // The image before it is an image: its videos are passed over.
+  expect(
+    opened(2, null, [
+      [1, '5', [1, 2]],
+      [2, '7'],
+    ]),
+  ).toEqual({ row: 1, column: 0 })
+})
+
+const filmed = (videos: number[]) =>
+  ({
+    flow: 'summon-anime-wai',
+    version: 1,
+    seed: '7',
+    compare: null,
+    source: [
+      {
+        flow: 'summon-anime-wai',
+        images: [
+          { version: 1, seed: '7', videos },
+          { version: 2, seed: '7', videos: [] },
+        ],
+      },
+    ],
+  }) as unknown as RenderDetail
+
+spec('ui:compare:the-pick-holds-each-made-video', () => {
+  const tiles = sourceGrid(filmed([1, 3])).rows[1].tiles
+
+  expect(tiles.map(tileCaption)).toEqual(['v1', 'v1 · video 1', 'v1 · video 3', 'v2'])
+  expect(imageName(tiles[2])).toBe('summon-anime-wai · v1 · seed 7 · video 3')
+  expect(pickHead({ flow: 'summon-anime-wai', version: 1, seed: '7', video: 1 }, tiles[2])).toEqual([
+    'Compare summon-anime-wai v1 · seed 7 · video 1',
+    'with summon-anime-wai v1 · seed 7 · video 3',
+  ])
+})
+
+spec('ui:compare:a-videos-pick-starts-on-the-video-before-it', () => {
+  const second = sourceGrid(filmed([1, 2]), 2)
+  expect(second.origin).toEqual({ row: 1, column: 2 })
+  expect(second.start).toEqual({ row: 1, column: 1 })
+
+  const first = sourceGrid(filmed([1, 2]), 1)
+  expect(first.origin).toEqual({ row: 1, column: 1 })
+  expect(first.start).toEqual({ row: 1, column: 0 })
 })
 
 spec('ui:compare:the-pick-names-the-focused-tile', () => {
@@ -362,9 +408,9 @@ spec('ui:compare:the-pick-names-the-focused-tile', () => {
       {
         flow: 'summon-anime-wai',
         images: [
-          { version: 2, seed: '7' },
-          { version: 2, seed },
-          { version: 3, seed: '7' },
+          { version: 2, seed: '7', videos: [] },
+          { version: 2, seed, videos: [] },
+          { version: 3, seed: '7', videos: [] },
         ],
       },
     ],
@@ -388,11 +434,11 @@ spec('ui:renders:the-large-view-walks-the-photographs-row', () => {
       {
         flow: 'summon-anime-wai',
         images: [
-          { version: 1, seed: '7' },
-          { version: 2, seed: '7' },
+          { version: 1, seed: '7', videos: [1] },
+          { version: 2, seed: '7', videos: [] },
         ],
       },
-      { flow: 'summon-flat-anime-wai', images: [{ version: 1, seed: '5' }] },
+      { flow: 'summon-flat-anime-wai', images: [{ version: 1, seed: '5', videos: [] }] },
     ],
   } as unknown as RenderDetail
   const first = { flow: 'summon-anime-wai', version: 1, seed: '7' }

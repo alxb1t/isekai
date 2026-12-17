@@ -7,11 +7,14 @@ export function imageKey(one: ImageRef): string {
   return `${one.digest}|${one.flow}|${one.version}|${one.seed}`
 }
 
-/** Return an image's name as a heading shows it, or the photograph's for null.
+/* What a video's name adds to its image's, nothing for an image. */
+const ofVideo = (video: number | null | undefined): string => (video == null ? '' : ` · video ${video}`)
 
-    e.g. {flow: 'summon-anime-wai', version: 2, seed: '7'} -> "summon-anime-wai · v2 · seed 7" */
-export const imageName = (one: { flow: string; version: number; seed: string } | null): string =>
-  one === null ? 'photograph' : `${one.flow} · v${one.version} · seed ${one.seed}`
+/** Return an image's or its video's name as a heading shows it, or the photograph's for null.
+
+    e.g. {flow: 'summon-anime-wai', version: 2, seed: '7', video: 1} -> "summon-anime-wai · v2 · seed 7 · video 1" */
+export const imageName = (one: { flow: string; version: number; seed: string; video?: number | null } | null): string =>
+  one === null ? 'photograph' : `${one.flow} · v${one.version} · seed ${one.seed}${ofVideo(one.video)}`
 
 /* What a click or ↵ on a hub cell does follows its stage, as the design spec's J2
    states: one table, so no template decides it on its own. */
@@ -175,8 +178,8 @@ export function clicks(
   return selection === '' && !target?.closest('.hub__refusal')
 }
 
-/** A tile of the pick: an image of a flow, or null for the photograph. */
-export type PickTile = { flow: string; version: number; seed: string } | null
+/** A tile of the pick: an image of a flow, its video `video` where set, or null for the photograph. */
+export type PickTile = { flow: string; version: number; seed: string; video?: number } | null
 
 /** A tile of the cell modal: an image, and how many videos its seed has. */
 export type CellTile = NonNullable<PickTile> & { videos?: number }
@@ -184,52 +187,53 @@ export type CellTile = NonNullable<PickTile> & { videos?: number }
 /** The pick of a source's images: the photograph's row, then a row per flow holding images. */
 export interface SourceGrid {
   rows: { flow: string | null; tiles: PickTile[] }[]
-  /* The image compare started from, marked. */
+  /* The image or video compare started from, marked. */
   origin: Focus
   /* Where the focus opens. */
   start: Focus
 }
 
-/** Return the pick of `detail`'s source, focused on its seed's newest older
-    version, else the image before it in its row, else the photograph.
+/** Return the pick of `detail`'s source, each image followed by its videos, compare started
+    from the image shown, or from its `video`. From an image the focus opens on its seed's newest
+    older version, else the image before it in its row, else the photograph; from a video, on the
+    tile before it.
 
     e.g. summon [v1·7, v2·7] from v2·7, compare 1 -> start {row 1, column 0} */
-export function sourceGrid(detail: RenderDetail): SourceGrid {
+export function sourceGrid(detail: RenderDetail, video?: number): SourceGrid {
   const rows: SourceGrid['rows'] = [
     { flow: null, tiles: [null] },
     ...detail.source.map(({ flow, images }) => ({
       flow,
-      tiles: images.map((one) => ({ flow, ...one })),
+      tiles: images.flatMap(({ version, seed, videos }): PickTile[] => [
+        { flow, version, seed },
+        ...videos.map((one) => ({ flow, version, seed, video: one })),
+      ]),
     })),
   ]
   const row = rows.findIndex((one) => one.flow === detail.flow)
-  const at = (version: number | null) =>
-    (rows[row]?.tiles ?? []).findIndex(
-      (one) => one !== null && one.version === version && one.seed === detail.seed,
+  const tiles = rows[row]?.tiles ?? []
+  const at = (version: number | null, of?: number) =>
+    tiles.findIndex(
+      (one) => one !== null && one.version === version && one.seed === detail.seed && one.video === of,
     )
-  const origin = { row, column: at(detail.version) }
-  const paired = at(detail.compare)
-  const start =
-    paired >= 0
-      ? { row, column: paired }
-      : origin.column > 0
-        ? { row, column: origin.column - 1 }
-        : { row: 0, column: 0 }
-  return { rows, origin, start }
+  const origin = { row, column: at(detail.version, video) }
+  const paired = video === undefined ? at(detail.compare) : -1
+  let before = origin.column - 1
+  if (video === undefined) while (tiles[before]?.video !== undefined) before -= 1
+  const column = paired >= 0 ? paired : before
+  return { rows, origin, start: column >= 0 ? { row, column } : { row: 0, column: 0 } }
 }
 
-/** Return a pick tile's caption: its version alone, so a long seed never widens the grid. */
+/** Return a pick tile's caption: its version and video, so a long seed never widens the grid. */
 export const tileCaption = (tile: PickTile): string =>
-  tile === null ? 'photograph' : `v${tile.version}`
+  tile === null ? 'photograph' : `v${tile.version}${ofVideo(tile.video)}`
 
-/** Return the pick's head as its two lines, the image compare started from and the focused tile.
+/** Return the pick's head as its two lines, what compare started from and the focused tile.
 
     e.g. summon v3·7, focus on summon v2·7 -> ["Compare summon v3 · seed 7", "with summon v2 · seed 7"] */
-export function pickHead(
-  from: { flow: string; version: number; seed: string },
-  tile: PickTile,
-): [string, string] {
-  const named = (one: NonNullable<PickTile>) => `${one.flow} v${one.version} · seed ${one.seed}`
+export function pickHead(from: NonNullable<PickTile>, tile: PickTile): [string, string] {
+  const named = (one: NonNullable<PickTile>) =>
+    `${one.flow} v${one.version} · seed ${one.seed}${ofVideo(one.video)}`
   return [`Compare ${named(from)}`, `with ${tile === null ? 'photograph' : named(tile)}`]
 }
 
@@ -300,12 +304,14 @@ export const movePick = (
     move,
   )
 
-/** Return the images a large view walks, wherever it was opened: the photograph's
-    row, its flows in the hub's column order, each version oldest first, seeds as numbers.
+/** Return the images a large view walks, wherever it was opened, no video among them: the
+    photograph's row, its flows in the hub's column order, each version oldest first, seeds as numbers.
 
     e.g. summon [v1·7, v2·7], flat [v1·5] -> summon v1·7, summon v2·7, flat v1·5 */
 export function rowOrder(detail: RenderDetail): NonNullable<PickTile>[] {
-  return detail.source.flatMap(({ flow, images }) => images.map((one) => ({ flow, ...one })))
+  return detail.source.flatMap(({ flow, images }) =>
+    images.map(({ version, seed }) => ({ flow, version, seed })),
+  )
 }
 
 /** Return where `at` stands in `order`, or -1. */

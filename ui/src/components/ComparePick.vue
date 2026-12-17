@@ -8,9 +8,9 @@ import { plain } from '../stores/keys'
 
 /* *Compare with…* (design spec J5·2): the source's images as a grid in a modal
    dialog that holds the focus — the photograph's row on top, then a row per
-   flow, oldest first, each tile captioned by its version, the image compare
-   started from marked, the head naming the focused tile's flow, version and seed
-   on two lines. The pick is as wide as its longest row, whatever is focused.
+   flow, oldest first, each image followed by its videos, each tile captioned by
+   its version and video number, what compare started from marked, the head naming
+   the focused tile's flow, version and seed on two lines. The pick is as wide as its longest row, whatever is focused.
    `h j k l` and the arrows move, `↵` or a click compares, `Esc` goes back. */
 const props = defineProps<{
   from: NonNullable<PickTile>
@@ -39,7 +39,7 @@ async function show(at: Focus): Promise<void> {
 
 const walk = (move: Move) => void show(movePick(props.grid, focus.value, move))
 
-/* The image compare started from is marked, never compared with itself. */
+/* What compare started from is marked, never compared with itself. */
 function choose(row: number, column: number): void {
   if (!isOrigin(row, column)) emit('pick', props.grid.rows[row].tiles[column])
 }
@@ -83,7 +83,7 @@ onMounted(() => {
         <div class="pick__tiles">
           <figure
             v-for="(tile, column) in line.tiles"
-            :key="tile ? `${tile.version}/${tile.seed}` : 'photo'"
+            :key="tile ? `${tile.version}/${tile.seed}/${tile.video ?? 0}` : 'photo'"
             class="pick__tile"
           >
             <button

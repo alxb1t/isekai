@@ -1,7 +1,8 @@
 import { expect } from 'vitest'
 import { chainRows, dialogTitle, offered } from './bakes'
 import { spec } from './test/spec'
-import type { Bake, ListedVideo } from './types'
+import type { Bake, ListedVideo, VideoDetail } from './types'
+import { comparable } from './video'
 import large from './views/RenderLarge.vue?raw'
 
 const bake = (k: number, placed_on: number | null, state: Bake['state'] = 'baked'): Bake => ({
@@ -80,10 +81,22 @@ spec('ui:videos:a-videos-view-offers-no-writes', () => {
   expect(offered(undefined, '1')).toBe(false)
   // Each write's button and command asks with the video's number: none asks of the bake's alone.
   expect(large).not.toMatch(/offered\((props\.)?k\)/)
-  for (const marker of ['data-draft-from', 'data-compare', 'data-place', 'data-delete']) {
+  const condition = (marker: string) => {
     const before = large.slice(0, large.indexOf(marker))
-    expect(before.slice(before.lastIndexOf('class="large__group"') - 40), marker).toContain('v-if="offered(k, n)"')
+    return before.slice(before.lastIndexOf('class="large__group"') - 40)
+  }
+  for (const marker of ['data-draft-from', 'data-place', 'data-delete']) {
+    expect(condition(marker), marker).toContain('v-if="offered(k, n)"')
   }
   // Delete's condition also takes a finished video, whose own delete it is there.
-  expect(large.match(/when: \(\) => offered\(props\.k, props\.n\)/g)).toHaveLength(3)
+  expect(large.match(/when: \(\) => offered\(props\.k, props\.n\)/g)).toHaveLength(2)
+
+  // Compare writes nothing, so a made video's view offers it too, and no other video's.
+  const of = (state: VideoDetail['state']) => comparable(undefined, '1', { state } as VideoDetail)
+  expect((['queued', 'made', 'failed', 'missing'] as const).map(of)).toEqual([false, true, false, false])
+  expect(comparable(undefined, '1', null)).toBe(false)
+  expect(comparable(undefined, undefined, null)).toBe(true)
+  expect(comparable('1', undefined, null)).toBe(false)
+  expect(condition('data-compare')).toContain('v-if="comparable(k, n, video)"')
+  expect(large).toContain('when: () => comparable(props.k, props.n, video.value) && grid.value !== null')
 })

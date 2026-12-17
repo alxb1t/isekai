@@ -18,6 +18,8 @@ its new digest.
   neither needs the terminal; a gone clip reads `missing`, and *Delete this render?* names what goes (0209 D20–D23).
 - A made, failed or missing video offers *Make another* (`⇧V`), which opens the make-a-video screen holding its motion
   and any edited prompt, so a nearly right clip is remade by changing one thing; *Back* returns to it (0209 D24).
+- Compare sets a video beside an image or a video: the pick holds each made video, `⇧C` opens it on a made video's view
+  too, and two videos start and loop together, `space` pausing both, so clips are judged side by side (0209 D25, D26).
 
 ## [0.91.0] - 2026-12-17
 

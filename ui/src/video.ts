@@ -1,5 +1,5 @@
 import type { RouteLocationRaw } from 'vue-router'
-import type { ChainRow } from './bakes'
+import { type ChainRow, offered } from './bakes'
 import type { Ask } from './leave'
 import type { Bake, ListedVideo, VideoAsk, VideoDetail, VideoOffer } from './types'
 import type { Offered } from './viewkey'
@@ -7,7 +7,8 @@ import { noun } from './words'
 
 /* The videos' screens as plain functions: what the make-a-video screen holds, what each control
    makes of it, what *Queue* sends and the question leaving it asks; where *Make a video* and
-   *Make another* go, and back; and the chain's views, its rows' words and the walk over them. */
+   *Make another* go, and back; how Compare plays its videos and where it goes back to; and the
+   chain's views, its rows' words and the walk over them. */
 
 /* What the screen holds: the offer, the motion chosen, each edited motion's prompt and the seed. */
 export interface Screen {
@@ -95,12 +96,64 @@ export function leaveGuard(ask: () => Ask | null, show: (ask: Ask | null) => voi
   return { leaving, answer }
 }
 
+/** What Compare asks of a video side's element, which an `HTMLVideoElement` answers. */
+export type Player = Pick<HTMLVideoElement, 'readyState' | 'paused' | 'ended' | 'currentTime' | 'play' | 'pause'>
+
+/* A `readyState` at which a `canplay` has fired. */
+const CAN_PLAY = 3
+
+/** Play `players`' clips together, none looping by itself unless it stands alone.
+
+    `ready` starts them all once, when each can play, unless `still`; `ended` starts them all
+    again once each has ended; `toggle` pauses them all where any plays, else plays each that
+    has not ended, or all from the start where all have. */
+export function together(players: () => readonly Player[], still: boolean) {
+  let asked = still
+  // why: a browser may refuse to play; the clip then stands, and `space` asks again
+  const play = (all: readonly Player[]) => all.forEach((one) => void one.play().catch(() => {}))
+  const restart = (all: readonly Player[]) => {
+    all.forEach((one) => (one.currentTime = 0))
+    play(all)
+  }
+  return {
+    ready(): void {
+      const all = players()
+      if (asked || !all.every((one) => one.readyState >= CAN_PLAY)) return
+      asked = true
+      play(all)
+    },
+    ended(): void {
+      const all = players()
+      if (all.every((one) => one.ended)) restart(all)
+    },
+    toggle(): void {
+      asked = true
+      const all = players()
+      if (all.some((one) => !one.paused)) all.forEach((one) => one.pause())
+      else if (all.every((one) => one.ended)) restart(all)
+      else play(all.filter((one) => !one.ended))
+    },
+  }
+}
+
+/** Return where Compare's *back* goes: the view of the video `n` it was started from, else the
+    render's. */
+export function compareBack(place: Offered, n?: string): RouteLocationRaw {
+  const { collection, digest, flow, version, seed } = place
+  const params = { collection, digest, flow, version, seed }
+  return n === undefined ? { name: 'render', params } : { name: 'video', params: { ...params, n } }
+}
+
 /** Return whether the large view offers *Make a video*, or *Make another*: on a render, a baked
     bake and a video whose record is read. */
 export function videoOffered(k: string | undefined, bake: Bake | null, n?: string, video?: VideoDetail | null): boolean {
   if (n !== undefined) return Boolean(video)
   return k === undefined || bake?.state === 'baked'
 }
+
+/** Return whether the large view offers *Compare with…*: on a render's view and a made video's. */
+export const comparable = (k: string | undefined, n: string | undefined, video: VideoDetail | null): boolean =>
+  offered(k, n) || video?.state === 'made'
 
 /** Return whether a video's view offers *Delete*: on a made, failed or missing one, a queued
     one being *Take back*'s. */
