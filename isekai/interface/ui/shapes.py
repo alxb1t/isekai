@@ -268,9 +268,11 @@ class VideoDetail(TypedDict):
 
     state: Literal["queued", "made", "failed", "missing"]
     motion: str | None
+    recipe: str
     prompt: str
     edited: bool
     seed: str
+    seconds: int
     size: list[int]
     edit: int | None
     at: str

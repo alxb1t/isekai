@@ -340,6 +340,8 @@
       "motion": "str",
       "prompt": "str",
       "reason": "null",
+      "recipe": "str",
+      "seconds": "int",
       "seed": "str",
       "size": [
         "int"

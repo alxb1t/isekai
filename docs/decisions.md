@@ -796,7 +796,7 @@ and price are its quote's, at most its spec's `ceiling` and `max_hourly`** — `
 `video/gpunit.toml`'s under `render --videos`: the limit is the work's estimate from recorded durations, each
 image at no less than `config/render.json`'s `per_image_s`, never below the provisioning hold plus five
 minutes, and gpunit refuses a card dearer than `max_hourly`. A video session's estimate adds the landing of its
-models, `models_s`, to the boot, and takes each video at no less than `per_video_s`. Each render and each sampled
+models, `models_s`, to the boot, and takes each segment of a video at no less than `per_video_s`. Each render and each sampled
 video records the device it ran on.
 
 - **Why:** rendering is the work that needs a GPU, and renting by the second costs less than owning

@@ -33,12 +33,20 @@ const within = (held: Screen): Screen => ({
 })
 
 /** Return the screen as it opens, with the offer's seed and seconds: on its first motion with no
-    edit, or filled from a video, on that video's motion, its prompt held as an edit where the
-    video's was edited or its motion is not offered. */
+    edit, or filled from a video, on that video's motion and seconds, its prompt held as an edit
+    where the video's was edited or its motion is not offered, and then on the first motion of
+    the video's recipe. */
 export function opened(offer: VideoOffer, from?: VideoDetail): Screen {
   const motions = Object.keys(offer.prompts)
   const kept = motions.find((motion) => motion === from?.motion)
-  const held = within({ offer, motion: kept ?? motions[0] ?? '', edits: {}, seed: offer.seed, seconds: offer.seconds })
+  const ofRecipe = motions.find((motion) => from !== undefined && offer.recipes[motion] === from.recipe)
+  const held = within({
+    offer,
+    motion: kept ?? ofRecipe ?? motions[0] ?? '',
+    edits: {},
+    seed: offer.seed,
+    seconds: from?.seconds ?? offer.seconds,
+  })
   if (from === undefined || (kept !== undefined && !from.edited)) return held
   return typed(held, from.prompt)
 }

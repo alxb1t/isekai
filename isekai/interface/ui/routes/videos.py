@@ -25,7 +25,7 @@ from isekai.interface.ui.videos import (
     standing,
     take_back,
 )
-from isekai.pipeline.video import offer, whole_record
+from isekai.pipeline.video import offer, seconds_of, whole_record
 
 VIDEOS = "/api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos"
 
@@ -191,9 +191,11 @@ class VideoRoutes:
         return {
             "state": state,
             "motion": body.get("motion"),
+            "recipe": body["recipe"],
             "prompt": body["prompt"],
             "edited": body["edited"],
             "seed": str(body["seed"]),
+            "seconds": seconds_of(body),
             "size": body["size"],
             "edit": source_edit(body["source"]),
             "at": body["at"],

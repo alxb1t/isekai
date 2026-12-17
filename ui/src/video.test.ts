@@ -64,9 +64,11 @@ const render = { collection: 'wedding', digest: 'a1b2c3d4e5f6', flow: 'summon-an
 const detail = (edit: number | null, state: VideoDetail['state'] = 'queued'): VideoDetail => ({
   state,
   motion: 'breathing',
+  recipe: 'loop-wan',
   prompt: 'She breathes.',
   edited: false,
   seed: '11',
+  seconds: 5,
   size: [416, 608],
   edit,
   at: '2026-12-16T09:12:00Z',
@@ -347,6 +349,16 @@ spec('ui:make-video:make-another-is-filled-from-the-video', () => {
     const gone = opened(offer, { ...made, motion, edited: false })
     expect(asked(gone, null)).toMatchObject({ motion: 'breathing', prompt: 'She waits.', edited: true })
   }
+
+  // The video's length opens the screen, within what its motion may run.
+  const long = { ...made, motion: 'walks away', recipe: 'oneway-wan', seconds: 10 }
+  expect(opened(both, long).seconds).toBe(10)
+  expect(opened(both, { ...long, motion: 'a wink' })).toMatchObject({ motion: 'walks away', seconds: 10 })
+  // A one-way video whose motion is not offered opens on a one-way motion, not the first loop motion.
+  const away = opened(both, { ...long, motion: 'a wink', edited: false })
+  expect(asked(away, null)).toMatchObject({ motion: 'walks away', prompt: 'She waits.', edited: true, seconds: 10 })
+  // A recipe the offer holds no motion of falls back to the first motion.
+  expect(opened(offer, { ...long, motion: null }).motion).toBe('breathing')
 
   // The button and `⇧V` pass a finished video's number, and none from a queued one or an image's view.
   expect(STATES.map((state) => remadeFrom('2', detail(null, state)))).toEqual([undefined, '2', '2', '2'])

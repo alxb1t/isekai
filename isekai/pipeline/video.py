@@ -66,6 +66,7 @@ from isekai.foundation.run import (
     video_at,
     video_file,
     video_numbers,
+    video_segments,
 )
 from isekai.foundation.video import Motions, Recipe, load_motions, load_recipe
 from isekai.shared.finish import FADE, join
@@ -150,7 +151,10 @@ class Video:
 
     def read(self) -> VideoRecord:
         """Return the video's record; one that cannot be read is refused."""
-        return read(self.record, VIDEO_FILE, remedy=discard_remedy(self.clip))
+        remedy = discard_remedy(self.clip)
+        body = read(self.record, VIDEO_FILE, remedy=remedy)
+        seconds_of(body, remedy)
+        return body
 
 
 def videos_of(runs: Path) -> list[Video]:
@@ -179,13 +183,17 @@ def whole_record(group: Path, seed: int, k: int) -> VideoRecord:
     if record.is_file() or clip.is_file():
         remedy = discard_remedy(clip)
     else:
-        remedy = f"delete {video_file(group, seed, k, VIDEO_RAW)}"
+        raw = video_file(group, seed, k, VIDEO_RAW)
+        held = [*([raw] if raw.is_file() else []), *video_segments(group, seed, k)]
+        named = " ".join(shlex.quote(str(path)) for path in held or [raw])
+        remedy = f"delete {named}"
     body = read(record, VIDEO_FILE, remedy=remedy)
     for key, shape in _HELD.items():
         require(record, body, key, shape, remedy)
     require(record, body, "at", str, remedy)
     if body.get("outcome") not in get_args(VideoOutcome):
         raise Refusal(f"{record.name}: records no `outcome` it can have; {remedy}")
+    seconds_of(body, remedy)
     return body
 
 
@@ -217,12 +225,23 @@ def source_of(video: Video, body: VideoRecord) -> Path:
     return source
 
 
-def seconds_of(body: VideoRecord) -> int:
+def seconds_of(body: VideoRecord, remedy: str = "discard the video") -> int:
     """Return the seconds a record's video runs, `SECONDS` for a record holding none.
 
-    e.g. a record with no `seconds` -> 5
+    A value that is no whole number from `LEAST` to `MOST` is refused, with `remedy`.
+    e.g. a record with no `seconds` -> 5; "seconds": 0 -> refused
     """
-    return body.get("seconds", SECONDS)
+    seconds = body.get("seconds", SECONDS)
+    if isinstance(seconds, bool) or not isinstance(seconds, int):
+        held = False
+    else:
+        held = LEAST <= seconds <= MOST
+    if not held:
+        raise Refusal(
+            f"the record holds {seconds!r} seconds, which is no whole number from "
+            f"{LEAST} to {MOST}; {remedy}"
+        )
+    return seconds
 
 
 def segments_of(seconds: int) -> int:
@@ -487,12 +506,13 @@ def request(
 def again(video: Path, *, now: datetime) -> Path:
     """Queue the failed video at `video` again, and return its record's path.
 
-    Its number, prompt and seed stay; its reason and what its run recorded go. A
+    Its number, prompt and seed stay; its reason and what its run recorded go, save
+    the `duration` of a chain's kept segments, which the rest add to. A
     video in any other state, or of a recipe changed since its request, is refused,
     its record unchanged.
     e.g. outputs/001/42.video-1.mp4 -> outputs/001/42.video-1.json, queued
     """
-    video_at(video)
+    ref = video_at(video)
     path = video.absolute().with_suffix(VIDEO_RECORD)
     body = read(path, VIDEO_FILE, remedy=discard_remedy(video))
     discarding = command("discard", shlex.quote(str(video.absolute())))
@@ -510,7 +530,9 @@ def again(video: Path, *, now: datetime) -> Path:
     queued.pop("reason", None)
     queued.pop("graph_sha256", None)
     queued.pop("runtime", None)
-    queued.pop("duration", None)
+    # A chain's kept segments were paid for: their seconds stay for the rest to join.
+    if not video_segments(path.parent, ref.seed, ref.k):
+        queued.pop("duration", None)
     replace(path, VIDEO_FILE, queued)
     return path
 
@@ -707,7 +729,11 @@ def _refuse_seconds(seconds: int, recipe: str) -> None:
 
     e.g. (11, "loop-wan") -> "11 seconds: a video runs 2 to 10 seconds ..."
     """
-    if isinstance(seconds, bool) or not LEAST <= seconds <= MOST:
+    if (
+        isinstance(seconds, bool)
+        or not isinstance(seconds, int)
+        or not LEAST <= seconds <= MOST
+    ):
         raise Refusal(
             f"{seconds} seconds: a video runs {LEAST} to {MOST} seconds; give a whole "
             "number of seconds with `--seconds`"

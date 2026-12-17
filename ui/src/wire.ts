@@ -231,9 +231,11 @@ export interface VideoQueued {
 export interface VideoDetail {
   state: 'queued' | 'made' | 'failed' | 'missing'
   motion: string | null
+  recipe: string
   prompt: string
   edited: boolean
   seed: string
+  seconds: number
   size: number[]
   edit: number | null
   at: string

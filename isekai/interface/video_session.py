@@ -15,7 +15,7 @@ endpoint answers.
 import argparse
 import contextlib
 import shlex
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -41,6 +41,7 @@ from isekai.interface.plan import (
     estimate_videos,
     load_timing,
     recent_videos,
+    weight_of,
 )
 from isekai.interface.progress import Steps
 from isekai.interface.render import (
@@ -62,7 +63,6 @@ from isekai.pipeline.video import (
     last_frame,
     sample,
     seconds_of,
-    segments_of,
     source_of,
     videos_of,
 )
@@ -128,6 +128,7 @@ def _session(
         for runs in roots:
             held.enter_context(video_hold(_collection(runs)))
         found = _found(roots, asked.without)
+        found.refused.extend(_unreadable(found.make, seams.codec))
         for message in found.refused:
             print(f"refused: {message}", file=wired.err)
         if found.refused:
@@ -193,13 +194,14 @@ class Price:
 def priced(videos: Sequence[tuple[Video, VideoRecord]], ceiling_s: int) -> Price:
     """Return the price of a video pod making `videos`, each with its record (D26).
 
-    Each runs root's segments take its recorded median a segment or `per_video_s`;
-    the verb and the app's quote both price here.
+    Each runs root's weight, its videos' seconds in 5 s segments and none under one,
+    takes its recorded median a segment or `per_video_s`; the verb and the app's
+    quote both price here.
     """
     timing = load_timing()
-    held: Counter[Path] = Counter()
+    held: defaultdict[Path, float] = defaultdict(float)
     for video, body in videos:
-        held[video.run.path.parent] += segments_of(seconds_of(body))
+        held[video.run.path.parent] += weight_of(seconds_of(body))
     guess = estimate_videos(
         held, {runs: recent_videos(runs) for runs in held}, timing, ceiling_s
     )
@@ -310,6 +312,30 @@ def _found(roots: Sequence[Path], without: Sequence[Path]) -> Found:
             refused.append(str(gone))
     refused += [stale for one in making if (stale := _stale(*one))]
     return Found(finishing, making, refused)
+
+
+def _unreadable(making: Sequence[tuple[Video, VideoRecord]], codec: Codec) -> list[str]:
+    """Return why each chain to resume has a kept segment no codec can read, free.
+
+    A later segment starts from the last frame of the one before, so a clip that
+    cannot be read is found here, before a pod is rented, and not in its body.
+    e.g. 42.video-1.raw-1.mp4 kept but undecodable -> "...; delete it ..."
+    """
+    refused: list[str] = []
+    for video, body in making:
+        raws = video.raws(body)
+        first = next((n for n, raw in enumerate(raws) if not raw.is_file()), 0)
+        if first == 0:
+            continue
+        kept = raws[first - 1]
+        try:
+            last_frame(kept, codec, body["size"])
+        except Refusal as unread:
+            refused.append(
+                f"{video.clip.name}: {unread}; delete {shlex.quote(str(kept))} and "
+                "the segments after it, and a session makes them again"
+            )
+    return refused
 
 
 def _stale(video: Video, body: VideoRecord) -> str | None:

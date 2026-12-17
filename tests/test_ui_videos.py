@@ -477,14 +477,20 @@ def test_read_video_answers_a_queued_videos_record(served: Served) -> None:
     assert answered.json() == {
         "state": "queued",
         "motion": "breathing",
+        "recipe": "loop-wan",
         "prompt": PROMPT,
         "edited": True,
         "seed": "18446744073709551615",
+        "seconds": 5,
         "size": [320, 480],
         "edit": 1,
         "at": sent["at"],
         "reason": None,
     }
+
+    # A video's own length is read back, for *Make another* to open on.
+    served.client.post(f"{served.at}/videos", json={**BODY, "edit": None, "seconds": 3})
+    assert served.client.get(f"{served.at}/videos/2").json()["seconds"] == 3
 
 
 @pytest.mark.spec_exempt("structural: a video there is no reading is refused by name")

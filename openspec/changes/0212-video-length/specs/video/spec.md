@@ -424,9 +424,9 @@ beside `--videos`, or a `--without` naming no video of the session, is a mistake
 The system SHALL bound a video session by `--limit`, or else 1.5 times a boot, the models' landing, each segment of each
 video at the median seconds of a segment of the collection's last made videos and never below the configured time, and a
 teardown; never below the pod's provisioning hold plus five minutes, and at most `video/gpunit.toml`'s ceiling. A video
-SHALL count ⌈seconds ÷ 5⌉ segments, and a video under 5 s one. It SHALL refuse a `--limit` outside those bounds, and
-SHALL print the limit and the price before it rents, saying when the estimate is above the limit that the session ends
-before every video is made.
+SHALL weigh its seconds ÷ 5 segments, and a video of 5 s or under one, so a recorded duration is taken by that
+weight. It SHALL refuse a `--limit` outside those bounds, and SHALL print the limit and the price before it rents,
+saying when the estimate is above the limit that the session ends before every video is made.
 
 A bound that never runs short is worth a price a little high
 ([D26](../../../docs/decisions.md#d26--renders-run-on-a-rented-gpu)). The price is made at the spec's highest hourly
@@ -442,7 +442,8 @@ price and the volume's rate, so it is a bound and no forecast, and a long video 
 - **Key:** `video:limit:a-long-video-is-quoted-by-its-segments`
 - **Layers:** unit
 - **WHEN** a session is opened over one queued video of 10 s and one of 3 s
-- **THEN** it is quoted as three configured segments, and a recorded duration is taken a segment
+- **THEN** it is quoted as three configured segments, and a recorded duration is taken a segment by its
+  video's weight, a 6 s chain counting 1.2
 
 #### Scenario: a limit outside the bounds is refused
 - **Key:** `video:limit:a-limit-outside-the-bounds-is-refused`

@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -94,6 +94,7 @@ from isekai.pipeline.video import (
     seconds_of,
     segments_of,
     sentence,
+    whole_record,
 )
 from isekai.shared.finish import FADE
 from tests.conftest import tree
@@ -858,16 +859,44 @@ def test_a_record_with_no_seconds_reads_as_five(tmp_path: Path) -> None:
 
 
 @pytest.mark.spec("video:refusals:seconds-outside-two-to-ten")
-@pytest.mark.parametrize("seconds", [LEAST - 1, MOST + 1, 0, -3])
+@pytest.mark.parametrize("seconds", [LEAST - 1, MOST + 1, 0, -3, 2.5])
 def test_a_request_refuses_seconds_outside_two_to_ten(
-    seconds: int, tmp_path: Path
+    seconds: float, tmp_path: Path
 ) -> None:
     group = _group(tmp_path)
 
     with pytest.raises(Refusal, match=f"{seconds} seconds.*2 to 10"):
-        _ask(_image(group, "42.png"), recipe=ONE_WAY, seconds=seconds)
+        _ask(_image(group, "42.png"), recipe=ONE_WAY, seconds=cast(int, seconds))
 
     assert _names(group) == ["42.png"]
+
+
+@pytest.mark.spec_exempt("structural: a damaged record is refused, not crashed on")
+@pytest.mark.parametrize("seconds", [0, -2, 11, 2.5, "5", True])
+def test_a_record_holding_damaged_seconds_is_refused(
+    seconds: object, tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+    queued = _ask(_image(group, "42.png"), recipe=ONE_WAY)
+    damaged = {**read(queued.record, VIDEO_FILE), "seconds": seconds}
+    queued.record.write_text(json.dumps(damaged))
+
+    with pytest.raises(Refusal, match="no whole number from 2 to 10; run `.*discard"):
+        whole_record(group, 42, queued.number)
+    with pytest.raises(Refusal, match="no whole number from 2 to 10"):
+        seconds_of(read(queued.record, VIDEO_FILE))
+
+
+@pytest.mark.spec_exempt("structural: a wrong remedy deletes nothing")
+def test_a_chains_clips_with_no_record_are_named_to_delete(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    _held(group, "42.video-1.raw-1.mp4", "42.video-1.raw-2.mp4")
+
+    with pytest.raises(Refusal) as refused:
+        whole_record(group, 42, 1)
+
+    raws = (shlex.quote(str(group / f"42.video-1.raw-{n}.mp4")) for n in (1, 2))
+    assert f"delete {' '.join(raws)}" in str(refused.value)
 
 
 @pytest.mark.spec("video:refusals:seconds-outside-two-to-ten")
@@ -1286,6 +1315,17 @@ def test_video_again_queues_a_failed_video_and_drops_what_its_run_recorded(
     body = read(record, VIDEO_FILE)
     assert body == {**asked, "at": "2026-12-17T08:30:05Z"}
     assert list(body) == list(asked)
+
+    # A chain's kept segment was paid for: its seconds stay, and the rest add to them.
+    replace(record, VIDEO_FILE, failed)
+    _held(clip.parent, "42.video-1.raw-1.mp4")
+
+    again(clip, now=LATER)
+
+    chained = read(record, VIDEO_FILE)
+    assert chained["duration"] == 12.5
+    assert "graph_sha256" not in chained
+    assert "runtime" not in chained
 
 
 @pytest.mark.spec("video:again:a-failed-video-keeps-its-seconds")

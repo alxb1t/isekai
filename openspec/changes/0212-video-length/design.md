@@ -66,11 +66,11 @@ The session prints `segment n/of` on stderr and, under `--progress json`, a line
 
 ### D7
 
-`priced` takes each video with its record and counts segments per runs root. `recent_videos` returns each made video's duration divided by its segments, so the median is a segment's.
+`priced` takes each video with its record and weighs it per runs root: its seconds ÷ 5, and one for a video of 5 s or less (`weight_of`). `recent_videos` returns each made video's duration divided by its weight, so the median is a 5 s segment's, and a 6 s chain's two 3 s passes are not taken for two whole ones.
 
 ### D8
 
-`seconds` and the bounds travel in the offer. The queue body gains `seconds`, `VIDEO_KEYS` names it, and the CLI's child gets `--seconds=N`. `VideoDetail` gains none: Make another opens at the offer's default (see Risks).
+`seconds` and the bounds travel in the offer. The queue body gains `seconds`, `VIDEO_KEYS` names it, and the CLI's child gets `--seconds=N`. `VideoDetail` gains `recipe` and `seconds`: Make another opens on the video's seconds, and on the first motion of its recipe when its own motion is no longer offered.
 
 ### D9
 

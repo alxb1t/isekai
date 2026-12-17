@@ -56,6 +56,7 @@ from isekai.interface.plan import (
     estimate_videos,
     load_timing,
     recent_videos,
+    weight_of,
 )
 from isekai.interface.progress import Steps, progress_line
 from isekai.interface.render import PORT, Record, Records
@@ -996,6 +997,13 @@ class Ending(FakeCodec):
         return frames.tobytes()
 
 
+class Unreadable(FakeCodec):
+    """A `FakeCodec` that can read no clip."""
+
+    def read(self, clip: Path, width: int, height: int) -> bytes:
+        raise UnfinishableClip(f"ffmpeg could not read {clip.name}: bad data")
+
+
 class RefusesSecond(Endpoint):
     """An `Endpoint` that refuses the second graph it is given, and no other."""
 
@@ -1270,6 +1278,44 @@ def test_a_long_video_is_quoted_by_its_segments(tmp_path: Path) -> None:
     _made(_video(group, k=7, prompt="d"), "made", 100.0, 3000)
     _made(_video(group, k=8, prompt="e"), "made", 100.0, 3001)
     assert priced([(queued, queued.read())], 7200).estimate.seconds == 1680.0
+
+
+@pytest.mark.spec("video:limit:a-long-video-is-quoted-by-its-segments")
+def test_a_video_is_quoted_by_its_seconds_in_segments(tmp_path: Path) -> None:
+    runs = tmp_path / "b" / "runs"
+    group = _group(runs)
+    six = _video(group, k=1, recipe="oneway-wan", seconds=6, prompt="a")
+    three = _video(group, k=2, recipe="oneway-wan", seconds=3, prompt="b")
+
+    # A 6 s video weighs 1.2 segments and a 3 s one a whole segment, none less.
+    assert weight_of(6) == 1.2
+    assert weight_of(3) == 1.0
+    quote = priced([(six, six.read()), (three, three.read())], 7200)
+    # 1.5 x (boot 480 + models 360 + 2.2 segments x 360 + teardown 120)
+    assert quote.estimate == Estimate(1752.0, 2628, False)
+
+    # A 6 s chain made in 600 s took 500 s a segment, not the 300 s of its two passes.
+    _made(six, "made", 600.0, 1000)
+    assert recent_videos(runs) == [500.0]
+
+
+@pytest.mark.spec("video:chain:a-stopped-chain-resumes")
+def test_a_kept_segment_no_codec_reads_is_refused_before_a_pod_is_rented(
+    tmp_path: Path,
+) -> None:
+    runs, video = _chain(tmp_path)
+    kept = video.group / "42.video-1.raw-1.mp4"
+    kept.write_bytes(CLIP)
+    session = Session([runs], codec=Unreadable())
+
+    assert session.run() == 1
+
+    assert not session.rented
+    (why,) = _refused(session.err.getvalue())
+    assert "ffmpeg could not read 42.video-1.raw-1.mp4" in why
+    assert f"delete {kept}" in why
+    assert video.read()["outcome"] == "queued"
+    assert kept.read_bytes() == CLIP
 
 
 # --- render --videos: the free pass ---------------------------------------------

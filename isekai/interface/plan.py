@@ -30,7 +30,7 @@ from isekai.foundation.run import (
 from isekai.interface.wiring import Wiring
 from isekai.pipeline.edit import duration_of, pending, records
 from isekai.pipeline.generate import duration, shortfall
-from isekai.pipeline.video import seconds_of, segments_of, videos_of
+from isekai.pipeline.video import SEGMENT, seconds_of, videos_of
 
 # A session's figures, and the least time an image is quoted at (D26).
 RENDER_CONFIG = REPOSITORY / "config" / "render.json"
@@ -129,7 +129,7 @@ def recent_edits(runs: Path, ids: Sequence[str]) -> list[float]:
 
 
 def estimate[K, E](
-    images: Mapping[K, int],
+    images: Mapping[K, float],
     recorded: Mapping[K, Sequence[float]],
     timing: Timing,
     ceiling_s: int,
@@ -160,7 +160,7 @@ def estimate[K, E](
 
 
 def estimate_videos(
-    videos: Mapping[Path, int],
+    videos: Mapping[Path, float],
     recorded: Mapping[Path, Sequence[float]],
     timing: Timing,
     ceiling_s: int,
@@ -168,8 +168,8 @@ def estimate_videos(
     """Return a video session's estimate and its limit, both in seconds.
 
     As `estimate`, keyed by runs root: the boot takes the models' landing too, and
-    each root's segments, a video of one pass counting one, its recorded median or
-    `per_video_s`, whichever is higher.
+    each root's weight, a video's seconds in segments of 5 s and none under one,
+    at its recorded median or `per_video_s`, whichever is higher.
     e.g. 2 videos, none recorded, boot 480, models 360, per video 360, teardown 120,
          factor 1.5 -> Estimate(1680.0, 2520, False)
     """
@@ -181,13 +181,22 @@ def estimate_videos(
     return estimate(videos, recorded, landed, ceiling_s)
 
 
+def weight_of(seconds: int) -> float:
+    """Return what a video of `seconds` weighs in a quote: its seconds in `SEGMENT`s.
+
+    A video of a segment or less weighs one, as its boot and finish cost the same.
+    e.g. 3 -> 1.0; 6 -> 1.2; 10 -> 2.0
+    """
+    return max(1.0, seconds / SEGMENT)
+
+
 def recent_videos(runs: Path) -> list[float]:
-    """Return the seconds a segment took in the newest made videos under `runs`.
+    """Return the seconds a weight of one took in the newest made videos under `runs`.
 
     Newest first by when each record was written, so only those `RECENT` takes are
     read. A damaged one is passed over: the session refuses it by its own row. A
-    video's duration is divided by its segments.
-    e.g. a 10 s video made in 900 s -> 450.0
+    video's duration is divided by its weight, its seconds in 5 s segments.
+    e.g. a 10 s video made in 900 s -> 450.0; a 6 s one made in 600 s -> 500.0
     """
     found = [video.record for video in videos_of(runs) if video.record.is_file()]
     found.sort(key=lambda path: path.stat().st_mtime, reverse=True)
@@ -195,10 +204,11 @@ def recent_videos(runs: Path) -> list[float]:
     for path in found:
         try:
             body = read(path, VIDEO_FILE)
+            weight = weight_of(seconds_of(body))
         except Refusal:
             continue
         if body["outcome"] == "made" and "duration" in body:
-            taken.append(body["duration"] / segments_of(seconds_of(body)))
+            taken.append(body["duration"] / weight)
             if len(taken) == RECENT:
                 break
     return taken
