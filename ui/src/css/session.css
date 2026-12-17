@@ -183,7 +183,7 @@ button.session__tile {
   align-items: flex-start;
 }
 
-/* — the render drawer: the session as wide as its widest grid, at the right — */
+/* — the session drawer: the session as wide as its widest grid, at the right — */
 
 .drawer {
   width: max-content;
@@ -217,6 +217,87 @@ button.session__tile {
 .drawer .session__refusal,
 .drawer .session__alert {
   contain: inline-size;
+}
+
+/* The switch between a render and a video session, while both run (0210 design D24). */
+.drawer__switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 32px 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.drawer__session {
+  padding: 2px 6px;
+  font: inherit;
+  color: var(--ink-2);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.drawer__session--shown {
+  color: var(--ink);
+  border-color: var(--accent-dim);
+}
+
+/* — the video session: a row of tiles per collection, each captioned — */
+
+.session__videos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.session__video {
+  width: var(--tile-width);
+  margin: 0;
+  padding: 3px;
+  border-radius: 4px;
+  outline: none;
+}
+
+.session__video .session__tile {
+  display: block;
+}
+
+.session__tile--waiting img,
+.session__tile--queued-again img {
+  opacity: 0.4;
+}
+
+.session__tile--running {
+  border: 1px solid var(--accent);
+}
+
+.session__tile--failed {
+  border: 1px solid var(--line);
+}
+
+.session__said {
+  color: var(--ink-3);
+}
+
+.session__video[data-state='failed'] .session__said {
+  color: var(--accent-ink);
+}
+
+/* A made video's player, over the drawer. */
+.session__theater {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(100vw - 64px);
+  height: calc(100vh - 96px);
+}
+
+.session__theater video {
+  max-width: 100%;
+  max-height: 100%;
 }
 
 .drawer__empty {

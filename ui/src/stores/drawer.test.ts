@@ -37,6 +37,51 @@ const slot = (id: string, state: JobSlot['state']): JobSlot => ({
   session: { id, started: '', ended: null, limit: 1200, of: 1, steps: {}, images: [] },
 })
 
+spec('ui:video-drawer:the-drawer-opens-on-the-last-shown', () => {
+  const drawer = useDrawerStore()
+  const live = useLiveStore()
+  live.hold({ ...slot('s1', 'running'), session: { ...slot('s1', 'running').session!, started: '2026-12-17T14:00:00Z' } })
+  const video: JobSlot = {
+    ...slot('v1', 'running'),
+    kind: 'video',
+    session: { ...slot('v1', 'running').session!, started: '2026-12-17T14:05:00Z', videos: [] },
+  }
+  live.hold(video)
+
+  // Before it showed any, the drawer opens on the session started last.
+  drawer.toggle()
+  expect([drawer.open, drawer.kind]).toEqual([true, 'video'])
+  drawer.close()
+
+  // Once it showed the render, it opens there again.
+  drawer.openOn(['b'], 's1')
+  drawer.close()
+  drawer.toggle()
+  expect([drawer.open, drawer.kind]).toEqual([true, 'render'])
+  drawer.toggle()
+  expect(drawer.open).toBe(false)
+
+  // A confirmed video session opens on its kind, and ⌃; keeps it.
+  drawer.openVideo()
+  drawer.close()
+  drawer.toggle()
+  expect(drawer.kind).toBe('video')
+})
+
+spec('ui:video-drawer:the-drawer-opens-on-the-last-shown', () => {
+  // With the render started last, the first open shows it.
+  const drawer = useDrawerStore()
+  const live = useLiveStore()
+  live.hold({
+    ...slot('v1', 'running'),
+    kind: 'video',
+    session: { ...slot('v1', 'running').session!, started: '2026-12-17T14:00:00Z', videos: [] },
+  })
+  live.hold({ ...slot('s1', 'running'), session: { ...slot('s1', 'running').session!, started: '2026-12-17T14:05:00Z' } })
+  drawer.toggle()
+  expect(drawer.kind).toBe('render')
+})
+
 spec('ui:sessions:the-selected-record-keeps-the-newest-response', async () => {
   const drawer = useDrawerStore()
   const older = drawer.show(['b'], 's')

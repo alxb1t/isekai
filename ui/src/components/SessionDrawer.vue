@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { progress } from '../bars'
 import { photoUrl, sourceAt, sourceThumbAt, thumbAt } from '../api'
+import DrawerSwitch from './DrawerSwitch.vue'
 import ImageViewer from './ImageViewer.vue'
 import KeyHint from './KeyHint.vue'
 import { useEdges } from '../composables/useEdges'
@@ -214,6 +215,7 @@ useKeys('overlay', [
     run: drawer.close,
     inField: true,
   },
+  ...drawer.switches,
 ])
 
 useHeldFocus(dialog, drawer.close)
@@ -242,6 +244,7 @@ onMounted(() => {
 
 <template>
   <dialog ref="dialog" class="drawer" aria-label="Render session" data-drawer @cancel.prevent>
+    <DrawerSwitch />
     <section v-if="record || slot" class="session" :data-session="target?.id">
       <span class="section-label">
         Render session · {{ collections.join(' · ') }} · {{ of }} {{ noun(of, 'image') }}

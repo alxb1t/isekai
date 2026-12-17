@@ -3,15 +3,31 @@ import { computed, ref, watch } from 'vue'
 import { hub as readHub, session as readSession } from '../api'
 import { type Shown, same } from '../sessions'
 import type { SessionRecord } from '../types'
+import { type Command, shifted } from './keys'
 import { collectionsOf, useLiveStore } from './live'
 
-/* The render drawer's state, the app's rather than the open collection's: the
-   running render, else the last one this app saw end, until a reload or the
-   next render starts. */
+/** The kinds of session the drawer shows. */
+export type DrawerKind = 'render' | 'video'
+
+/* The session drawer's state, the app's rather than the open collection's: the
+   kind of session it shows (D24), and of a render the running one, else the last
+   one this app saw end, until a reload or the next render starts. */
 export const useDrawerStore = defineStore('drawer', () => {
   const live = useLiveStore()
   const { jobs, activeRender, activeSessions } = storeToRefs(live)
   const open = ref(false)
+  /* The kind the drawer showed last; null until it showed any. */
+  const kind = ref<DrawerKind | null>(null)
+  /* The kind whose session started last, of the render and the video session the app knows. */
+  const startedLast = computed<DrawerKind>(() => {
+    const video = jobs.value.video?.session?.started
+    const render = activeRender.value?.started ?? jobs.value.render?.session?.started
+    return video && (!render || Date.parse(video) > Date.parse(render)) ? 'video' : 'render'
+  })
+  /* A render and a video session both run, so the drawer offers the switch. */
+  const both = computed(
+    () => activeRender.value !== null && jobs.value.video?.state === 'running',
+  )
   const shown = ref<Shown | null>(null)
   /* Each collection's record of the shown session, by name, read again as its render moves. */
   const records = ref<Record<string, SessionRecord> | null>(null)
@@ -69,11 +85,42 @@ export const useDrawerStore = defineStore('drawer', () => {
     return refresh()
   }
 
-  /** Open the drawer on session `id` of `collections`. */
+  /** Open the drawer on render session `id` of `collections`. */
   function openOn(collections: string[], id: string): void {
     quietly(show(collections, id))
+    kind.value = 'render'
     open.value = true
   }
+
+  /** Open the drawer on the video slot's session, as a confirmed one does. */
+  function openVideo(): void {
+    kind.value = 'video'
+    open.value = true
+  }
+
+  /** Open the drawer on the kind it showed last, else the one started last; or close it. */
+  function toggle(): void {
+    if (!open.value) kind.value = kind.value ?? startedLast.value
+    open.value = !open.value
+  }
+
+  /* The drawer's switch between the two sessions while both run, declared by each drawer. */
+  const switches: Command[] = [
+    {
+      id: 'show-render',
+      keys: [shifted('KeyG')],
+      label: 'the render session',
+      run: () => (kind.value = 'render'),
+      when: () => both.value,
+    },
+    {
+      id: 'show-video',
+      keys: [shifted('KeyV')],
+      label: 'the video session',
+      run: () => (kind.value = 'video'),
+      when: () => both.value,
+    },
+  ]
 
   /* A new render replaces the shown one; an ended one stays. */
   watch(activeRender, (held) => {
@@ -102,6 +149,9 @@ export const useDrawerStore = defineStore('drawer', () => {
 
   return {
     open,
+    kind,
+    both,
+    switches,
     shown,
     records,
     record,
@@ -109,7 +159,8 @@ export const useDrawerStore = defineStore('drawer', () => {
     show,
     refresh,
     openOn,
-    toggle: () => (open.value = !open.value),
+    openVideo,
+    toggle,
     close: () => (open.value = false),
   }
 })

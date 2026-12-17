@@ -17,6 +17,9 @@ its new digest.
   stopping server treat it as a render (0210 D19, D21, D22).
 - `⇧V` on the hub opens the video dialog: the queued videos by collection, each taken out by `×` or `⌫`, quoted by
   the verb's own checks and price; `⌘↵` starts the session in the video slot (0210 D20, D22).
+- The session drawer draws a video session too: its steps, a tile per video, made, running, failed with the CLI's words
+  or queued again after a stop, and a made one's player on `↵`. `⌃;` opens on the session shown last, and `⇧G` and `⇧V`
+  switch while both run (0210 D24).
 
 ## [0.92.0] - 2026-12-17
 

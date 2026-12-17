@@ -6,6 +6,7 @@ import { useKeys } from '../composables/useKeys'
 import type { Move } from '../grid'
 import { modded, plain } from '../stores/keys'
 import { useCollectionStore } from '../stores/collection'
+import { useDrawerStore } from '../stores/drawer'
 import { clock, useLiveStore } from '../stores/live'
 import { tileMoved, tileRow } from '../thumbs'
 import {
@@ -32,6 +33,7 @@ import KeyHint from './KeyHint.vue'
 const emit = defineEmits<{ close: [] }>()
 const live = useLiveStore()
 const store = useCollectionStore()
+const drawer = useDrawerStore()
 /* Every row the first quote listed; a row unticked keeps its place. */
 const rows = ref<VideoRow[]>([])
 const ticked = ref<Set<string>>(new Set())
@@ -149,6 +151,7 @@ async function confirm(): Promise<void> {
     )
     live.hold(job)
     store.closeVideoDialog()
+    drawer.openVideo()
   } catch (reason) {
     refusal.value = (reason as Error).message
   } finally {

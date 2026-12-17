@@ -6,6 +6,7 @@ import KeyHint from './components/KeyHint.vue'
 import KeyList from './components/KeyList.vue'
 import SessionDrawer from './components/SessionDrawer.vue'
 import ThemeDialog from './components/ThemeDialog.vue'
+import VideoDrawer from './components/VideoDrawer.vue'
 import { useKeys } from './composables/useKeys'
 import { queue } from './composables/useQueue'
 import { lasted } from './sessions'
@@ -77,7 +78,7 @@ const rendered = computed(() => {
   const elapsed = lasted(held.started, null, true, now.value) ?? 0
   return { collections: held.collections, id: held.id, clock: clock(elapsed) }
 })
-/* The render drawer's key: real Ctrl on every platform, from a field too (D25). */
+/* The session drawer's key: real Ctrl on every platform, from a field too (D25). */
 const DRAWER: Key = { code: 'Semicolon', ctrl: true }
 const drawer = useDrawerStore()
 
@@ -87,7 +88,7 @@ useKeys('everywhere', [
   { id: 'hub', keys: [shifted('KeyH')], label: 'hub', run: () => open('hub'), when: onCollection },
   { id: 'review', keys: [shifted('KeyR')], label: 'review', run: () => open('review-head'), when: onCollection },
   { id: 'theme', keys: [shifted('KeyT')], label: 'theme', run: () => (theming.value = true) },
-  { id: 'drawer', keys: [DRAWER], label: 'the render drawer', run: drawer.toggle, inField: true },
+  { id: 'drawer', keys: [DRAWER], label: 'the session drawer', run: drawer.toggle, inField: true },
   keyList(() => (listing.value = true)),
 ])
 
@@ -123,7 +124,7 @@ onUnmounted(() => window.removeEventListener('keydown', keys.press))
         v-if="rendered"
         class="appbar__render mono"
         type="button"
-        :title="`the render drawer ${keys.hint('drawer') ?? ''}`"
+        :title="`the session drawer ${keys.hint('drawer') ?? ''}`"
         data-rendering
         @click="drawer.openOn(rendered.collections, rendered.id)"
       >
@@ -165,7 +166,8 @@ onUnmounted(() => window.removeEventListener('keydown', keys.press))
     </main>
     <KeyList v-if="listing" @close="listing = false" />
     <ThemeDialog v-if="theming" @close="theming = false" />
-    <SessionDrawer v-if="drawer.open" :toggle="DRAWER" />
+    <VideoDrawer v-if="drawer.open && drawer.kind === 'video'" :toggle="DRAWER" />
+    <SessionDrawer v-else-if="drawer.open" :toggle="DRAWER" />
     <footer class="jobstrip">
       <span
         class="jobstrip__dot"

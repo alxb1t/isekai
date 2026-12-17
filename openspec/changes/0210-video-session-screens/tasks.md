@@ -7,7 +7,7 @@ The progress lines first, then the job, the dialog, the drawer, the shell, billi
 - [x] 1 — `render --videos --progress json`: a `models` step and each made video's number · moderate
 - [x] 2 — the video job slot: the CLI's child, the video volume from `video/`, Stop · hard
 - [x] 3 — the video quote and ③ the video dialog: rows, tiles with captions, take-out, the estimate, the price, the volume line · hard
-- [ ] 4 — ④ the video session in the drawer, the switch when both run, Stop, done and failed · hard
+- [x] 4 — ④ the video session in the drawer, the switch when both run, Stop, done and failed · hard
 - [ ] 5 — the shell: two clocks, the JobStrip's video item, the Hub bar's video group · moderate
 - [ ] 6 — billing: the video pod and the video volume read from `video/.gpunit/`, the alert, the quiet item, the band, each holding the video slot · moderate
 - [ ] 7 — the documents: J10's session part in `ui/design/spec.md`, rule 1.6's three slots, D36 in the app, the operator's pages · moderate
@@ -101,19 +101,19 @@ The progress lines first, then the job, the dialog, the drawer, the shell, billi
 
 ## 4 — ④ the video session in the drawer
 
-- [ ] 4.1 `ui/src/stores/drawer.ts`: the kind shown, `render` or `video`; `⌃;` opens on the kind shown last, else started
+- [x] 4.1 `ui/src/stores/drawer.ts`: the kind shown, `render` or `video`; `⌃;` opens on the kind shown last, else started
   last ([D24](design.md#d24)); a started video session opens on its kind.
   Verify: `git grep -q "video" -- ui/src/stores/drawer.ts` exits `0`.
-- [ ] 4.2 New `ui/src/components/VideoDrawer.vue` as *A video session opens in the drawer* says, a stopped one's rest
+- [x] 4.2 New `ui/src/components/VideoDrawer.vue` as *A video session opens in the drawer* says, a stopped one's rest
   `queued again`; its logic in `videoSession.ts`, the player `VideoPlayer.vue`; styles in `css/session.css`.
   Verify: `grep -q "queued again" ui/src/components/VideoDrawer.vue ui/src/videoSession.ts` exits `0`.
-- [ ] 4.3 New `ui/src/components/DrawerSwitch.vue`, in the head of `VideoDrawer.vue` and `SessionDrawer.vue` when both
+- [x] 4.3 New `ui/src/components/DrawerSwitch.vue`, in the head of `VideoDrawer.vue` and `SessionDrawer.vue` when both
   run, on `⇧G` and `⇧V`.
   Verify: `git grep -q "DrawerSwitch" -- ui/src/components/SessionDrawer.vue` exits `0`.
-- [ ] 4.4 `ui/src/App.vue` shows `VideoDrawer` or `SessionDrawer` by the kind held, its label `the session drawer`;
+- [x] 4.4 `ui/src/App.vue` shows `VideoDrawer` or `SessionDrawer` by the kind held, its label `the session drawer`;
   `VideoDialog.vue` opens it on confirm.
   Verify: `git grep -q "VideoDrawer" -- ui/src/App.vue` exits `0`.
-- [ ] 4.5 New `ui/src/components/VideoDrawer.test.ts` for the `ui:video-drawer:` scenarios but
+- [x] 4.5 New `ui/src/components/VideoDrawer.test.ts` for the `ui:video-drawer:` scenarios but
   `the-drawer-opens-on-the-last-shown`, which goes in `ui/src/stores/drawer.test.ts`.
   Verify: `uv run python -m tools.test_ui ui/src/components/VideoDrawer.test.ts` exits `0`.
 

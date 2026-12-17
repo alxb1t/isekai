@@ -1,12 +1,16 @@
-import { bakeThumbAt, thumbAt } from './api'
+import { bakeThumbAt, clipAt, thumbAt } from './api'
 import { stem } from './cells'
+import { type Focus, type Move } from './grid'
+import { type Command, type Key, plain } from './stores/keys'
 import type { VideoOut } from './videoSessionApi'
+import type { Billing, JobSession } from './wire'
 import type { SessionVideo, VideoQuote, VideoRow } from './wireVideo'
 import { noun } from './words'
 
 /* The video dialog (design spec J10·10): a row per collection with videos queued, its
    videos by flow as tiles of their still, each captioned by its source and motion, less
-   those taken out of this session; they stay queued for a later one. */
+   those taken out of this session; they stay queued for a later one. The video drawer
+   draws the session the dialog started, from the video slot. */
 
 /** Why the button is off once every video of every row is taken out. */
 export const NOTHING_LEFT = 'No video left to make.'
@@ -104,4 +108,168 @@ export function confirmation(
     videos: videoTotal(quote),
     without: [...out.values()].filter((one) => collections.includes(one.collection)),
   }
+}
+
+/** A video as the drawer reads it: the slot's state, a waiting one read as running or queued again. */
+export type DrawnState = 'waiting' | 'running' | 'made' | 'failed' | 'queued again'
+
+/** One video in the drawer: its tile, and its state. */
+export interface SessionTile extends VideoTile {
+  state: DrawnState
+}
+
+/** One collection's tiles in the drawer, in the order the session makes them. */
+export interface SessionGrid {
+  collection: string
+  tiles: SessionTile[]
+}
+
+/* The pod is ready and the models are landed: the session is making its videos. */
+const making = (session: JobSession, running: boolean): boolean =>
+  running && session.steps.pod === 'ready' && session.steps.models === 'done'
+
+/** Return `session`'s videos as a grid per collection.
+
+    The first waiting video is running while the session makes its videos; once the job
+    ended, each still waiting is queued again (0210 design D19). */
+export function sessionGrids(session: JobSession, running: boolean): SessionGrid[] {
+  const videos = session.videos ?? []
+  const next = making(session, running) ? videos.findIndex((one) => one.state === 'waiting') : -1
+  const rows = new Map<string, SessionTile[]>()
+  videos.forEach((one, at) => {
+    const state: DrawnState =
+      one.state !== 'waiting'
+        ? one.state
+        : at === next
+          ? 'running'
+          : running
+            ? 'waiting'
+            : 'queued again'
+    rows.set(one.collection, [...(rows.get(one.collection) ?? []), { ...tile(one), state }])
+  })
+  return [...rows].map(([collection, tiles]) => ({ collection, tiles }))
+}
+
+/** Return how many of `session`'s videos are made, and how many the child reported, made or not. */
+export function videoCounts(session: JobSession): { made: number; reported: number } {
+  const videos = session.videos ?? []
+  return {
+    made: videos.filter((one) => one.state === 'made').length,
+    reported: videos.filter((one) => one.state !== 'waiting').length,
+  }
+}
+
+/** One step of the drawer's list: its name, its state, and what it says in place of the state. */
+export interface SessionStep {
+  name: string
+  state: string
+  note?: string
+}
+
+/** Return the drawer's six steps of `session`, always, each with its state. */
+export function videoSteps(session: JobSession, running: boolean): SessionStep[] {
+  const { steps, of } = session
+  const { reported } = videoCounts(session)
+  const videos = of > 0 && reported === of ? 'done' : making(session, running) ? 'running' : ''
+  return [
+    { name: 'volume up', state: steps['volume up'] ?? '' },
+    { name: 'pod boot', state: steps.pod ?? '' },
+    { name: 'models', state: steps.models ?? '' },
+    { name: 'videos', state: videos, note: `video ${reported} of ${of}` },
+    { name: 'teardown', state: steps.teardown ?? '' },
+    { name: 'volume down', state: steps['volume down'] ?? '' },
+  ]
+}
+
+/** Return each failed video's words, the CLI's, named by its tile. */
+export function failures(grids: SessionGrid[]): { key: string; text: string }[] {
+  return grids.flatMap((one) =>
+    one.tiles
+      .filter((held) => held.state === 'failed')
+      .map((held) => ({
+        key: held.key,
+        text: `${held.name} · ${held.motion}: ${held.video.message ?? 'failed'}`,
+      })),
+  )
+}
+
+/** Return what an ended session says: how it ended, when, and how many of how many were made.
+    e.g. ("stopped", "…T14:02:00Z", 1, 2) -> "stopped 14:02 · 1 of 2 made" */
+export function ending(state: string, ended: string | null, made: number, of: number): string {
+  const at = ended
+    ? ` ${new Date(ended).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
+    : ''
+  return `${state}${at} · ${made} of ${of} made`
+}
+
+/** Return whether the drawer may say nothing is billing: the teardown and the volume's close
+    confirmed, and gpunit recording no pod and no volume. */
+export function nothingBilling(steps: Record<string, string>, billing: Billing | null): boolean {
+  return (
+    steps.teardown === 'done' &&
+    steps['volume down'] === 'done' &&
+    billing !== null &&
+    !billing.pod &&
+    billing.volume === null
+  )
+}
+
+/** Return the tile at `at` of `grids` when it is a made video, else null. */
+export function madeAt(grids: SessionGrid[], at: Focus): SessionTile | null {
+  const found = grids[at.row]?.tiles[at.column]
+  return found?.state === 'made' ? found : null
+}
+
+/** Return a made video's clip. */
+export const clipOf = (one: SessionVideo): string => clipAt(one, String(one.video))
+
+/** What the video drawer's keys act on. */
+export interface DrawerActs {
+  move: (to: Move) => void
+  /* Whether `↵` opens a player now: a made tile is focused, and no control is. */
+  playable: () => boolean
+  play: () => void
+  playing: () => boolean
+  pause: () => void
+  stopPlaying: () => void
+  close: () => void
+}
+
+const MOVES = [
+  ['left', plain('KeyH', 'ArrowLeft'), 'column-', 'previous video'],
+  ['right', plain('KeyL', 'ArrowRight'), 'column+', 'next video'],
+  ['down', plain('KeyJ', 'ArrowDown'), 'row+', 'next collection'],
+  ['up', plain('KeyK', 'ArrowUp'), 'row-', 'previous collection'],
+] as const
+
+/** Return the video drawer's commands: `h` `l` over tiles, `j` `k` over collections, `↵` a
+    made video's player, `space` its pause, and `Esc` closing the player before the drawer,
+    which `toggle` closes too. */
+export function videoDrawerKeys(acts: DrawerActs, toggle: Key): Command[] {
+  const idle = () => !acts.playing()
+  return [
+    ...MOVES.map(([id, keys, to, label]) => ({
+      id,
+      keys: [...keys],
+      label,
+      run: () => acts.move(to),
+      when: idle,
+    })),
+    {
+      id: 'open',
+      keys: plain('Enter'),
+      label: 'play the video',
+      run: acts.play,
+      when: () => idle() && acts.playable(),
+    },
+    { id: 'pause', keys: plain('Space'), label: 'play or pause', run: acts.pause, when: acts.playing },
+    {
+      id: 'close-player',
+      keys: plain('Escape'),
+      label: 'close the player',
+      run: acts.stopPlaying,
+      when: acts.playing,
+    },
+    { id: 'close', keys: [...plain('Escape'), toggle], label: 'close', run: acts.close, inField: true },
+  ]
 }
