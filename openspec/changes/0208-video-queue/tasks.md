@@ -5,7 +5,7 @@ The phases of [design](design.md): the backend's offer, the CLI's child, the scr
 ## Progress
 
 - [x] 1 — the motions, the sentence about the still, and the offer ① reads: motions, prompt, size line, a new seed · moderate
-- [ ] 2 — the request through `isekai video` as the CLI's child, its refusals, and *Take back* through `isekai discard` · moderate
+- [x] 2 — the request through `isekai video` as the CLI's child, its refusals, and *Take back* through `isekai discard` · moderate
 - [ ] 3 — ① make a video: its routes, the motion list, the prompt's edit and its way back, the seed, *Queue*, the Leave dialog, its keys · hard
 - [ ] 4 — ② the chain's video rows, `j k` on the chain, the queued video's view with *Take back* · moderate
 - [ ] 5 — ⑥ the Hub's badge and the cell modal's count; `isekai show` lists videos; `0206·S3` proved and closed · moderate
@@ -31,13 +31,13 @@ The phases of [design](design.md): the backend's offer, the CLI's child, the scr
 
 ## 2 — the request through `isekai video` as the CLI's child, its refusals, and *Take back* through `isekai discard`
 
-- [ ] 2.1 Add `isekai/interface/ui/videos.py` with `queue` ([D20](design.md#d20)). Tests `test_queue_*` in the new
+- [x] 2.1 Add `isekai/interface/ui/videos.py` with `queue` ([D20](design.md#d20)). Tests `test_queue_*` in the new
   `tests/test_ui_videos.py` run the real child and bind `ui:video:queue-runs-the-verb` and
   `ui:video:a-refusal-is-the-verbs`. Verify: `uv run pytest tests/test_ui_videos.py -k queue` exits `0`.
-- [ ] 2.2 Add `take_back` to `isekai/interface/ui/videos.py`, with the refusals of [D22](design.md#d22). Tests
+- [x] 2.2 Add `take_back` to `isekai/interface/ui/videos.py`, with the refusals of [D22](design.md#d22). Tests
   `test_take_back_*` bind the `ui:video:take-back-*` keys.
   Verify: `uv run pytest tests/test_ui_videos.py -k take_back` exits `0`.
-- [ ] 2.3 List the module in `isekai/README.md` and `isekai/interface/README.md`, then run
+- [x] 2.3 List the module in `isekai/README.md` and `isekai/interface/README.md`, then run
   `uv run python -m tools.derive_imported_by`.
   Verify: `git grep -q "ui/videos.py" -- isekai/interface/README.md` exits `0`.
 
