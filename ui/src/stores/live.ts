@@ -11,6 +11,7 @@ import type {
   RunningRender,
   RunningSession,
 } from '../types'
+import { videoCounts } from '../videoSession'
 
 /* `band` is the window volume past its end or unanswered; the wire types its state `str`. */
 /* Whether a pod may be billing or the window is past its end. */
@@ -23,6 +24,14 @@ export function clock(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds))
   const minutes = String(Math.floor(whole / 60)).padStart(2, '0')
   return `${minutes}:${String(whole % 60).padStart(2, '0')}`
+}
+
+/* An ended job's receipt: its state, or how many videos a session that was not
+   stopped left unmade. e.g. "last: video · 1 failed" */
+export function receipt(slot: JobSlot): string {
+  const videos = slot.state === 'stopped' ? [] : (slot.session?.videos ?? [])
+  const failed = videos.filter((one) => one.state === 'failed').length
+  return `last: ${slot.kind} · ${failed ? `${failed} failed` : slot.state}`
 }
 
 /* Every collection a job renders, its own first. */
@@ -88,6 +97,16 @@ export const useLiveStore = defineStore('live', () => {
     return grouped(activeSessions.value)[0] ?? null
   })
   const renderRunning = computed(() => activeRender.value !== null)
+  /* The time since `started`, a second at a time. */
+  const since = (started: string) => clock((now.value - Date.parse(started)) / 1000)
+  /* Each running session's clock for the app bar, null where none runs. */
+  const clocks = computed(() => {
+    const video = jobs.value.video
+    return {
+      render: activeRender.value ? since(activeRender.value.started) : null,
+      video: video?.state === 'running' && video.session ? since(video.session.started) : null,
+    }
+  })
   /* Whether what `renderRunning` says is current: the slot's, or a read that answered. */
   const renderConfirmed = computed(() => slotRender.value !== null || sessionsRefusal.value === null)
   const target: Target = { collection: null, staging: null }
@@ -200,8 +219,20 @@ export const useLiveStore = defineStore('live', () => {
   function renderTotals(held: JobSlot | null): string {
     const session = held?.session
     if (held?.kind !== 'render' || held.state !== 'running' || !session) return ''
-    const elapsed = (now.value - Date.parse(session.started)) / 1000
-    return `image ${session.images.length} of ${session.of} · ${clock(elapsed)} of ≤${clock(session.limit)}`
+    return `image ${session.images.length} of ${session.of} · ${since(session.started)} of ≤${clock(session.limit)}`
+  }
+
+  /* A running video session's videos reported against those asked, `models` while they
+     land, and its clock against its limit.
+     e.g. "video 0 of 2 · models · 05:40 of ≤28:30" */
+  function videoTotals(held: JobSlot | null): string {
+    const session = held?.session
+    if (held?.kind !== 'video' || held.state !== 'running' || !session) return ''
+    return [
+      `video ${videoCounts(session).reported} of ${session.of}`,
+      ...(session.steps.models === 'starting' ? ['models'] : []),
+      `${since(session.started)} of ≤${clock(session.limit)}`,
+    ].join(' · ')
   }
 
   return {
@@ -215,6 +246,7 @@ export const useLiveStore = defineStore('live', () => {
     activeSessions,
     sessionsRefusal,
     renderConfirmed,
+    clocks,
     follow,
     listen,
     hold,
@@ -222,6 +254,7 @@ export const useLiveStore = defineStore('live', () => {
     checkBilling,
     prepareTotals,
     renderTotals,
+    videoTotals,
   }
 })
 

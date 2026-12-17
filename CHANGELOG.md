@@ -20,6 +20,8 @@ its new digest.
 - The session drawer draws a video session too: its steps, a tile per video, made, running, failed with the CLI's words
   or queued again after a stop, and a made one's player on `↵`. `⌃;` opens on the session shown last, and `⇧G` and `⇧V`
   switch while both run (0210 D24).
+- Every screen shows a clock for each running session, the job strip reads the video job, and the hub's bar holds the
+  queued videos with *Make videos*, or the running session's totals, so a billing session is seen anywhere (0210 D19).
 
 ## [0.92.0] - 2026-12-17
 

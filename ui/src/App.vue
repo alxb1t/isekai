@@ -9,11 +9,10 @@ import ThemeDialog from './components/ThemeDialog.vue'
 import VideoDrawer from './components/VideoDrawer.vue'
 import { useKeys } from './composables/useKeys'
 import { queue } from './composables/useQueue'
-import { lasted } from './sessions'
 import { useCollectionStore } from './stores/collection'
 import { useDrawerStore } from './stores/drawer'
 import { type Key, keyList, shifted, useKeyStore } from './stores/keys'
-import { alerting, clock, useLiveStore } from './stores/live'
+import { alerting, receipt, useLiveStore } from './stores/live'
 import type { JobSlot } from './types'
 import { HUB_SCREENS, viewKey } from './viewkey'
 
@@ -23,12 +22,14 @@ import { HUB_SCREENS, viewKey } from './viewkey'
 const route = useRoute()
 const router = useRouter()
 const live = useLiveStore()
-const { jobs, billing, now, activeRender, renderConfirmed, sessionsRefusal } = storeToRefs(live)
-const { prepareTotals, renderTotals } = live
+const { jobs, billing, activeRender, renderConfirmed, sessionsRefusal, clocks } = storeToRefs(live)
+const { prepareTotals, renderTotals, videoTotals } = live
 
 const alert = computed(() => alerting(billing.value))
-/* Each kind's job, running or ended, Prepare's first. */
-const held = computed(() => [jobs.value.prepare, jobs.value.render].filter((slot) => slot !== null))
+/* Each kind's job, running or ended: Prepare's, the render's, the video's. */
+const held = computed(() =>
+  [jobs.value.prepare, jobs.value.render, jobs.value.video].filter((slot) => slot != null),
+)
 const running = computed(() => held.value.some((slot) => slot.state === 'running'))
 /* `HH:MM` of a UTC time gpunit recorded, on this machine's clock. */
 const hour = (at: string | null) =>
@@ -40,7 +41,7 @@ const items = computed(() =>
   running.value ? held.value.filter((slot) => slot.state === 'running') : held.value,
 )
 const totals = (slot: JobSlot) =>
-  running.value ? renderTotals(slot) || prepareTotals(slot) : `last: ${slot.kind} · ${slot.state}`
+  running.value ? renderTotals(slot) || videoTotals(slot) || prepareTotals(slot) : receipt(slot)
 
 const collection = computed(() => (typeof route.params.collection === 'string' ? route.params.collection : null))
 /* The page's one stream names the collection the screen shows, and the collection store holds it. */
@@ -71,13 +72,6 @@ function open(name: string): void {
   void router.push({ name, params: collection.value ? { collection: collection.value } : {} })
 }
 
-/* The running render's session, wherever the screen is, and its clock. */
-const rendered = computed(() => {
-  const held = activeRender.value
-  if (!held) return null
-  const elapsed = lasted(held.started, null, true, now.value) ?? 0
-  return { collections: held.collections, id: held.id, clock: clock(elapsed) }
-})
 /* The session drawer's key: real Ctrl on every platform, from a field too (D25). */
 const DRAWER: Key = { code: 'Semicolon', ctrl: true }
 const drawer = useDrawerStore()
@@ -119,16 +113,26 @@ onUnmounted(() => window.removeEventListener('keydown', keys.press))
           ><KeyHint command="review" /></RouterLink
         >
       </template>
-      <!-- A running render bills by the minute, so every screen shows it. -->
+      <!-- A running session bills by the minute, so every screen shows each one. -->
       <button
-        v-if="rendered"
+        v-if="activeRender"
         class="appbar__render mono"
         type="button"
         :title="`the session drawer ${keys.hint('drawer') ?? ''}`"
         data-rendering
-        @click="drawer.openOn(rendered.collections, rendered.id)"
+        @click="drawer.openOn(activeRender.collections, activeRender.id)"
       >
-        ● render {{ rendered.clock }}
+        ● render {{ clocks.render }}
+      </button>
+      <button
+        v-if="clocks.video"
+        class="appbar__render mono"
+        type="button"
+        :title="`the session drawer ${keys.hint('drawer') ?? ''}`"
+        data-filming
+        @click="drawer.openVideo()"
+      >
+        ● video {{ clocks.video }}
       </button>
       <!-- A failed read of the disk's running renders leaves its last answer unconfirmed. -->
       <span

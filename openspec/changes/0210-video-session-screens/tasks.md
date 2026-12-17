@@ -8,7 +8,7 @@ The progress lines first, then the job, the dialog, the drawer, the shell, billi
 - [x] 2 — the video job slot: the CLI's child, the video volume from `video/`, Stop · hard
 - [x] 3 — the video quote and ③ the video dialog: rows, tiles with captions, take-out, the estimate, the price, the volume line · hard
 - [x] 4 — ④ the video session in the drawer, the switch when both run, Stop, done and failed · hard
-- [ ] 5 — the shell: two clocks, the JobStrip's video item, the Hub bar's video group · moderate
+- [x] 5 — the shell: two clocks, the JobStrip's video item, the Hub bar's video group · moderate
 - [ ] 6 — billing: the video pod and the video volume read from `video/.gpunit/`, the alert, the quiet item, the band, each holding the video slot · moderate
 - [ ] 7 — the documents: J10's session part in `ui/design/spec.md`, rule 1.6's three slots, D36 in the app, the operator's pages · moderate
 
@@ -119,16 +119,16 @@ The progress lines first, then the job, the dialog, the drawer, the shell, billi
 
 ## 5 — the shell: two clocks, the JobStrip's video item, the Hub bar's video group
 
-- [ ] 5.1 `ui/src/stores/live.ts`: the running sessions' clocks, and the video job's strip totals
+- [x] 5.1 `ui/src/stores/live.ts`: the running sessions' clocks, and the video job's strip totals
   (`video n of m · models · elapsed of ≤limit`) and idle receipt, `1 failed` included.
   Verify: `git grep -q "models" -- ui/src/stores/live.ts` exits `0`.
-- [ ] 5.2 `ui/src/App.vue`: a clock per running session, the video one `data-filming`, and a strip item for the video
+- [x] 5.2 `ui/src/App.vue`: a clock per running session, the video one `data-filming`, and a strip item for the video
   job, an absent slot skipped.
   Verify: `git grep -q "data-filming" -- ui/src/App.vue` exits `0`.
-- [ ] 5.3 New `ui/src/components/VideoGroup.vue` in a slot of `RenderBar.vue`, its progress line and one *Session* button;
+- [x] 5.3 New `ui/src/components/VideoGroup.vue` in a slot of `RenderBar.vue`, its progress line and one *Session* button;
   `Hub.vue` shows the bar for videos alone, its logic in `useHubVideo.ts`; the accent as *The shell shows both sessions* says.
   Verify: `git grep -q "VideoGroup" -- ui/src/views/Hub.vue` exits `0`.
-- [ ] 5.4 New `ui/src/components/VideoGroup.test.ts` (`the-bar-holds-a-video-group`); `stores/live.test.ts` covers
+- [x] 5.4 New `ui/src/components/VideoGroup.test.ts` (`the-bar-holds-a-video-group`); `stores/live.test.ts` covers
   `each-running-session-has-a-clock` and `the-strip-reads-the-video-job`.
   Verify: `uv run python -m tools.test_ui ui/src/components/VideoGroup.test.ts` exits `0`.
 
