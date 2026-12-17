@@ -325,9 +325,9 @@ A delete leaves no likeness behind
 
 The system SHALL make a queued video by uploading its source with its metadata stripped, running its record's recipe's
 graph with only the still, the size, the length, the prompt, the seed and the output's name set, and waiting at most
-1 800 s for each pass. It SHALL write the pod's clip as the video's raw file before anything reads it, record the graph's
-digest, the runtime and the seconds, write the finished video, record it made and then delete the raw files. A fault of
-the Mac's disk while the clip or a failure is written SHALL end the session, refused, naming the retry.
+1 800 s for each pass. It SHALL write the pod's clip as the video's raw file before anything reads it, record the
+graph's digest, the runtime and the seconds, write the finished video, record it made and then delete the raw files. A
+fault of the Mac's disk while the clip or a failure is written SHALL end the session, refused, naming the retry.
 
 A clip is paid for when it lands. Kept first, it survives any fault on the Mac, and the record says what shaped it.
 
@@ -342,7 +342,8 @@ A clip is paid for when it lands. Kept first, it survives any fault on the Mac, 
 - **Key:** `video:making:a-one-way-video-runs-its-own-graph`
 - **Layers:** unit
 - **WHEN** a queued `oneway-wan` video is sampled
-- **THEN** `oneway-wan`'s graph runs with only the still, the size, the length, the prompt, the seed and the output's name set
+- **THEN** `oneway-wan`'s graph runs with only the still, the size, the length, the prompt, the seed and the output's
+  name set
 
 #### Scenario: the raw clip is written first
 - **Key:** `video:making:the-raw-clip-is-written-first`
