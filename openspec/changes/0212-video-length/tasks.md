@@ -9,7 +9,7 @@ The phases run from the record's seconds to the documents: the graph's length, t
 - [x] 3 — the chain: segments in turn, each kept as `raw-<n>`, the last frame uploaded, resume, the join and its finish · hard
 - [x] 4 — progress by segment, the quote by segments · moderate
 - [x] 5 — ① the seconds field and its clamp, the shape line; the drawer's `running n/m` · moderate
-- [ ] 6 — the documents: D78, J10 in `ui/design/spec.md`, the operator's pages · moderate
+- [x] 6 — the documents: D78, J10 in `ui/design/spec.md`, the operator's pages · moderate
 
 ## 1 — `seconds` in the record, `--seconds` and its refusals, `--again` keeps it, the offer carries it
 
@@ -80,13 +80,13 @@ The phases run from the record's seconds to the documents: the graph's length, t
 
 ## 6 — the documents: D78, J10 in `ui/design/spec.md`, the operator's pages
 
-- [ ] 6.1 Amend D78 in `docs/decisions.md`: a chain keeps each segment as `<seed>.video-<k>.raw-<n>.mp4` before anything reads it, a video has a length in seconds, and the "Made by" line names 0212.
+- [x] 6.1 Amend D78 in `docs/decisions.md`: a chain keeps each segment as `<seed>.video-<k>.raw-<n>.mp4` before anything reads it, a video has a length in seconds, and the "Made by" line names 0212.
   Verify: `git grep -n -F '.raw-<n>.mp4' -- docs/decisions.md` prints the amended line.
-- [ ] 6.2 J10 in `ui/design/spec.md`: the make-a-video diagram shows the seconds field, the clip's line reads fps and seconds, and the session's tile reads `running 2/2`.
+- [x] 6.2 J10 in `ui/design/spec.md`: the make-a-video diagram shows the seconds field, the clip's line reads fps and seconds, and the session's tile reads `running 2/2`.
   Verify: `git grep -n -F 'running 2/2' -- ui/design/spec.md` prints the tile's line.
-- [ ] 6.3 `README.md`, `docs/data-flow.md` and `docs/pins.md` say a video runs 2 to 10 s as chained segments, show the segment files `raw-<n>` and the join in the finish diagram, and name both re-pinned recipes.
+- [x] 6.3 `README.md`, `docs/data-flow.md` and `docs/pins.md` say a video runs 2 to 10 s as chained segments, show the segment files `raw-<n>` and the join in the finish diagram, and name both re-pinned recipes.
   Verify: `git grep -n -F 'raw-<n>' -- docs/data-flow.md` prints the file list's line.
-- [ ] 6.4 The rows for `video.py` in `isekai/pipeline/README.md`, `finish.py` in `isekai/shared/README.md`, the layout in `isekai/foundation/README.md`, `plan.py` and the progress module in `isekai/interface/README.md`, and the video job in `isekai/interface/ui/README.md` name the segment clips, `last_frame`, `join`, `segment` and the quote by segments.
+- [x] 6.4 The rows for `video.py` in `isekai/pipeline/README.md`, `finish.py` in `isekai/shared/README.md`, the layout in `isekai/foundation/README.md`, `plan.py` and the progress module in `isekai/interface/README.md`, and the video job in `isekai/interface/ui/README.md` name the segment clips, `last_frame`, `join`, `segment` and the quote by segments.
   Verify: `git grep -n -w 'join' -- isekai/shared/README.md` prints the row.
-- [ ] 6.5 The frozen image files hold: `Dockerfile`, `config/image.json`, `config/models.json`, `isekai/boundary/pod_start.py` and `isekai/boundary/provision.py` match `main`.
+- [x] 6.5 The frozen image files hold: `Dockerfile`, `config/image.json`, `config/models.json`, `isekai/boundary/pod_start.py` and `isekai/boundary/provision.py` match `main`.
   Verify: `git diff --exit-code main -- Dockerfile config/image.json config/models.json isekai/boundary/pod_start.py isekai/boundary/provision.py` exits `0`.

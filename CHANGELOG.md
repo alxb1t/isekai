@@ -25,6 +25,8 @@ its new digest.
 - The make-a-video screen has a seconds field, stepped by `-` and `=` within the offer's bounds and held to a loop's
   most for a loop motion; the queue sends it and the shape line reads fps × seconds. The offer holds no frame count, and
   a chain's drawer tile reads `running n/m` (0212 D6, D8).
+- The documents say it: D78 names a video's length and each segment's `raw-<n>` clip, J10 shows the seconds field and
+  `running 2/2`, and the READMEs and `docs/` name the chain, the join and both recipes' roles (0212 D1, D4, D5, D8).
 
 ## [0.94.0] - 2026-12-17
 

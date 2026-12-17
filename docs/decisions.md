@@ -132,9 +132,12 @@ one's clip from that file, whole or by byte range, for its player.**
 finish fades its end into its start, and `oneway-wan`'s fades nothing.**
 
 **`isekai render --videos` makes it, in a session of its own
-([D36](#d36--a-render-session-is-isekai-render)). The pod's clip is kept as `<seed>.video-<k>.raw.mp4` before anything
-reads it, finished on this machine, and deleted once the video is written. A video the endpoint fails is recorded
-`failed`, and waits.**
+([D36](#d36--a-render-session-is-isekai-render)). A video has a length in whole seconds, 2 to 10, and a loop's 2 to 5;
+a record without one reads as 5. A clip of 5 s or less is one pass, kept as `<seed>.video-<k>.raw.mp4`; a longer one is
+a chain of equal segments, each kept as `<seed>.video-<k>.raw-<n>.mp4` before anything reads it, the next started from
+the last frame of the one before. The clip is finished on this machine, a chain joined first, and every raw is deleted
+once the video is written. A video the endpoint fails is recorded `failed`, and waits; a session resumes a chain at the
+first segment not kept.**
 
 - **Why:** a paid clip needs a request that costs nothing and cannot be wasted, so a request that would repeat one is
   refused and a failed one waits for a person to queue it again ([D21](#d21--retries-follow-what-can-fail)). A video
@@ -142,8 +145,9 @@ reads it, finished on this machine, and deleted once the video is written. A vid
   ([D50](#d50--the-last-render-takes-its-approval-and-a-flow-holds-only-its-own-files)). A clip is paid for when it
   lands: kept first, it survives a fault on this machine, and the next session finishes it free. A motion only words
   the prompt, and a record keeps the whole prompt, so retuning one leaves a queued video current. A motion is written
-  for one shape of clip, a loop or a one-way move, so choosing it leaves nothing else to get wrong.
-- **Made by:** `0206`, `0207`, `0208`, `0209`, `0211`.
+  for one shape of clip, a loop or a one-way move, so choosing it leaves nothing else to get wrong. The model is trained
+  on 5 s, so a longer clip is a chain, and each segment is paid for when it lands, so each is kept on its own.
+- **Made by:** `0206`, `0207`, `0208`, `0209`, `0211`, `0212`.
 
 ## Models
 

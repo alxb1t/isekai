@@ -247,11 +247,13 @@ uv run --directory video --env-file ../.env gpunit volume down      # when the l
 ```
 
 The session prints its limit and price before it rents. Each finished video lands beside its render as
-`<seed>.video-<k>.mp4`: short and silent, a loop or a one-way clip. `--without <video>` leaves one out, and
-`--limit SECONDS` sets the bound yourself. It may run beside an image session: its pod, volume and local port, 8189, are its own.
+`<seed>.video-<k>.mp4`: silent, a loop or a one-way clip, 2 to 10 s as `--seconds` says (a loop 2 to 5, five by default).
+Past 5 s it is made as chained segments, each started from the last frame of the one before. `--without <video>` leaves
+one out, and `--limit SECONDS` sets the bound yourself. It may run beside an image session: its pod, volume and local
+port, 8189, are its own.
 
-The pod's clip is kept on disk before anything can fail it, and a session that finds one finishes it free, before it
-rents. `python -m isekai video --again <video>` queues a failed video again, and `python -m isekai discard <video>`
+The pod's clip, each segment of a chain too, is kept on disk before anything can fail it, and a session that finds one
+finishes it free, before it rents, and resumes a chain at the first segment not kept. `python -m isekai video --again <video>` queues a failed video again, and `python -m isekai discard <video>`
 deletes one; a discarded render or edit takes its videos with it, and while a video session holds the collection a
 delete that takes a video is refused. If a teardown fails, `uv run --directory video --env-file ../.env gpunit down`
 deletes what the session left. `python -m isekai show` lists each video under its render's seed. The files and the
