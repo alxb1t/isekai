@@ -140,6 +140,7 @@ onMounted(async () => {
           preload="auto"
           @loadedmetadata="loaded(at(label), $event)"
           @canplay="playing.ready()"
+          @error="playing.ready()"
           @ended="playing.ended()"
         />
         <img v-else :src="image(side)" :alt="imageName(side)" @load="loaded(at(label), $event)" />

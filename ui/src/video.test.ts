@@ -349,6 +349,15 @@ spec('ui:compare:two-videos-start-and-loop-together', () => {
   held.toggle()
   expect(still.map((one) => one.paused)).toEqual([false, false])
 
+  // A clip that fails after the other can play leaves it to start by itself.
+  const late = [standIn(), standIn(0)]
+  const lone = together(() => late, false)
+  lone.ready()
+  late[1].error = {} as MediaError
+  lone.ready()
+  expect(late.map((one) => one.paused)).toEqual([false, true])
+  expect(compare).toContain('@error="playing.ready()"')
+
   // Compare drives its videos by these, and one beside an image loops.
   expect(compare).toContain("together(() => [...(held.value?.querySelectorAll('video') ?? [])], reduced)")
   expect(compare).toContain(':loop="videos === 1"')
