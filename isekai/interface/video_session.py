@@ -15,6 +15,7 @@ endpoint answers.
 import argparse
 import contextlib
 import shlex
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -275,7 +276,7 @@ def _rented(
                 runs.parent / VIDEO_SESSIONS,
                 asked.session,
                 limit,
-                _by_flow(videos),
+                Counter(video.flow for video in videos),
                 planned=_planned(videos),
                 others=[name for name in names if name != runs.parent.name],
                 order=names,
@@ -308,24 +309,13 @@ def _rented(
         )
 
 
-def _by_flow(videos: Sequence[Video]) -> dict[str, int]:
-    """Return how many of `videos` each flow makes."""
-    found: dict[str, int] = {}
-    for video in videos:
-        found[video.flow] = found.get(video.flow, 0) + 1
-    return found
-
-
 def _planned(videos: Sequence[Video]) -> list[SessionPlan]:
     """Return what `videos` plan for each run and flow, by the run's digest.
 
     e.g. two videos of run 0d4b…'s flow f
          -> [{"digest": "0d4b…", "flow": "f", "images": 2}]
     """
-    found: dict[tuple[str, str], int] = {}
-    for video in videos:
-        key = (video.run.digest, video.flow)
-        found[key] = found.get(key, 0) + 1
+    found = Counter((video.run.digest, video.flow) for video in videos)
     return [
         {"digest": digest, "flow": flow, "images": n}
         for (digest, flow), n in found.items()
