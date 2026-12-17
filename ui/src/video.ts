@@ -6,8 +6,8 @@ import type { Offered } from './viewkey'
 import { noun } from './words'
 
 /* The videos' screens as plain functions: what the make-a-video screen holds, what each control
-   makes of it, what *Queue* sends and the question leaving it asks; where *Make a video* goes;
-   and the chain's views, its rows' words and the walk over them. */
+   makes of it, what *Queue* sends and the question leaving it asks; where *Make a video* and
+   *Make another* go, and back; and the chain's views, its rows' words and the walk over them. */
 
 /* What the screen holds: the offer, the motion chosen, each edited motion's prompt and the seed. */
 export interface Screen {
@@ -17,9 +17,15 @@ export interface Screen {
   seed: string
 }
 
-/** Return the screen as it opens: the offer's first motion and its seed, with no edit. */
-export function opened(offer: VideoOffer): Screen {
-  return { offer, motion: Object.keys(offer.prompts)[0] ?? '', edits: {}, seed: offer.seed }
+/** Return the screen as it opens, with the offer's seed: on its first motion with no edit, or
+    filled from a video, on that video's motion, its prompt held as an edit where the video's was
+    edited or its motion is not offered. */
+export function opened(offer: VideoOffer, from?: VideoDetail): Screen {
+  const motions = Object.keys(offer.prompts)
+  const kept = motions.find((motion) => motion === from?.motion)
+  const held: Screen = { offer, motion: kept ?? motions[0] ?? '', edits: {}, seed: offer.seed }
+  if (from === undefined || (kept !== undefined && !from.edited)) return held
+  return typed(held, from.prompt)
 }
 
 /** Return the prompt the box shows: the motion's edit, else its composed one. */
@@ -89,9 +95,10 @@ export function leaveGuard(ask: () => Ask | null, show: (ask: Ask | null) => voi
   return { leaving, answer }
 }
 
-/** Return whether the large view offers *Make a video*: on a render, a baked bake and a queued video. */
+/** Return whether the large view offers *Make a video*, or *Make another*: on a render, a baked
+    bake and a video whose record is read. */
 export function videoOffered(k: string | undefined, bake: Bake | null, n?: string, video?: VideoDetail | null): boolean {
-  if (n !== undefined) return video?.state === 'queued'
+  if (n !== undefined) return Boolean(video)
   return k === undefined || bake?.state === 'baked'
 }
 
@@ -101,6 +108,11 @@ export const removable = (video: VideoDetail | null): boolean => video !== null 
 
 /** Return whether a video's view offers *Queue again*: on a failed one. */
 export const retryable = (video: VideoDetail | null): boolean => video?.state === 'failed'
+
+/** Return the number *Make another* fills the screen from: a finished video's own, else none.
+    e.g. "2" of a made video -> "2", "2" of a queued one -> undefined */
+export const remadeFrom = (n: string | undefined, video: VideoDetail | null): string | undefined =>
+  removable(video) ? n : undefined
 
 /** Return the image *Make a video* takes: the view's own, or the one a video is made from.
     e.g. the view of a video of edit 2 -> the render's place with `k` "2" */
@@ -151,9 +163,21 @@ export function videoLabel(video: ListedVideo): string {
   return [`video ${video.k}`, video.motion, video.state, last].filter((part) => part !== null).join(' · ')
 }
 
-/** Return the make-a-video screen of a render, or of its bake `k`. */
-export function videoTo(place: Offered & { k?: string }): RouteLocationRaw {
+/** Return the make-a-video screen of a render, or of its bake `k`, filled from video `from`. */
+export function videoTo(place: Offered & { k?: string }, from?: string): RouteLocationRaw {
   const { collection, digest, flow, version, seed, k } = place
   const params = { collection, digest, flow, version, seed }
-  return k === undefined ? { name: 'make-video', params } : { name: 'make-video-bake', params: { ...params, k } }
+  const query = from === undefined ? {} : { from }
+  return k === undefined
+    ? { name: 'make-video', params, query }
+    : { name: 'make-video-bake', params: { ...params, k }, query }
+}
+
+/** Return where *Back* goes from the make-a-video screen: the view of the video `from` it was
+    filled from, else of the image it is of. */
+export function backTo(place: Offered & { k?: string }, from?: string): RouteLocationRaw {
+  const { collection, digest, flow, version, seed, k } = place
+  const params = { collection, digest, flow, version, seed }
+  if (from !== undefined) return { name: 'video', params: { ...params, n: from } }
+  return k === undefined ? { name: 'render', params } : { name: 'bake', params: { ...params, k } }
 }

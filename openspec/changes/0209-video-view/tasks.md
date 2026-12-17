@@ -7,7 +7,7 @@ The phases of [design](design.md): the clip, the view, the writes, *Make another
 - [x] 1 — a made video's clip served, MP4 with byte ranges · moderate
 - [x] 2 — ⑤ a video's view: playback, the chip, `space`, reduced motion, the record · moderate
 - [x] 3 — *Delete this video?*, *Delete this render?* naming bakes and videos, the failed view and *Queue again*, the missing state · moderate
-- [ ] 4 — *Make another*: ① prefilled from a video · moderate
+- [x] 4 — *Make another*: ① prefilled from a video · moderate
 - [ ] 5 — Compare with a video on either side, started and looped together · moderate
 - [ ] 6 — the documents: J10's view part in `ui/design/spec.md`, the decisions, the operator's pages · moderate
 
@@ -64,12 +64,12 @@ The phases of [design](design.md): the clip, the view, the writes, *Make another
 
 ## 4 — *Make another*: ① prefilled from a video
 
-- [ ] 4.1 Change `video.ts` as [D24](design.md#d24) says; in `video.test.ts` bind the screen's keys, and turn the made
+- [x] 4.1 Change `video.ts` as [D24](design.md#d24) says; in `video.test.ts` bind the screen's keys, and turn the made
   video's `false` in `offered-on-an-image-with-a-file` to `true`.
   Verify: `git grep -c "make-another-is-filled-from" -- ui/src/video.test.ts` prints a line, and `npm --prefix ui test` exits `0`.
-- [ ] 4.2 Change `RenderLarge.vue` as [D24](design.md#d24) says, and the source strings `video.test.ts` reads from it.
+- [x] 4.2 Change `RenderLarge.vue` as [D24](design.md#d24) says, and the source strings `video.test.ts` reads from it.
   Verify: `git grep -c "Make another" -- ui/src/views/RenderLarge.vue` prints a line.
-- [ ] 4.3 Change `MakeVideo.vue` as [D24](design.md#d24) says; bind `make-another-goes-back-to-the-video` in `video.test.ts`.
+- [x] 4.3 Change `MakeVideo.vue` as [D24](design.md#d24) says; bind `make-another-goes-back-to-the-video` in `video.test.ts`.
   Verify: `git grep -c "query.from" -- ui/src/views/MakeVideo.vue` prints a line.
 
 ## 5 — Compare with a video on either side, started and looped together

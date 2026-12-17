@@ -31,7 +31,7 @@ import { useKeys } from '../composables/useKeys'
 import { useCollectionStore } from '../stores/collection'
 import { isControl, plain, shifted } from '../stores/keys'
 import type { Bake, RenderDetail, VideoDetail } from '../types'
-import { chainStep, removable, retryable, videoFrom, videoOffered, videoTo } from '../video'
+import { chainStep, remadeFrom, removable, retryable, videoFrom, videoOffered, videoTo } from '../video'
 import { offerTo } from '../viewkey'
 
 /* An image's large view (design spec J5·2): the image on `ground-media`, the
@@ -46,9 +46,9 @@ import { offerTo } from '../viewkey'
    With `n` it is a video's view (design spec J10): a made video's clip in a player, which
    `space` pauses and plays, else the image the video is made from; its record, marked where its
    prompt was edited, with the time of its state; while queued, *Take back* and *Make a video*,
-   which opens its source's screen; once failed, *Queue again*; and once finished, *Delete*, on
-   ⇧⌫, which asks, then deletes the video and opens its source's view; none of the render's
-   writes. */
+   which opens its source's screen; once failed, *Queue again*; and once finished, *Make another*,
+   which opens that screen filled from the video, and *Delete*, on ⇧⌫, which asks, then deletes
+   the video and opens its source's view; none of the render's writes. */
 const props = defineProps<{
   collection: string
   digest: string
@@ -154,6 +154,9 @@ const again = () =>
     video.value = await videoDetail(place.value, n)
     detail.value = await renderDetail(place.value)
   })
+
+/* Where *Make a video* goes, or, on a finished video, *Make another*. */
+const making = computed(() => videoTo(videoFrom(props, video.value), remadeFrom(props.n, video.value)))
 
 const placedOn = (one: Bake) => (one.placed_on === null ? 'the render' : `edit ${one.placed_on}`)
 
@@ -271,8 +274,10 @@ useKeys('screen', [
   {
     id: 'make-video',
     keys: [shifted('KeyV')],
-    label: 'make a video',
-    run: () => void router.push(videoTo(videoFrom(props, video.value))),
+    get label() {
+      return remadeFrom(props.n, video.value) === undefined ? 'make a video' : 'make another'
+    },
+    run: () => void router.push(making.value),
     when: () => detail.value !== null && videoOffered(props.k, bake.value, props.n, video.value),
   },
   {
@@ -372,8 +377,9 @@ onMounted(async () => {
           /></RouterLink>
         </div>
         <div v-if="videoOffered(k, bake, n, video)" class="large__group">
-          <RouterLink class="btn btn-secondary" :to="videoTo(videoFrom(props, video))" data-make-video
-            >Make a video<KeyHint command="make-video"
+          <RouterLink class="btn btn-secondary" :to="making" data-make-video
+            >{{ remadeFrom(n, video) === undefined ? 'Make a video' : 'Make another'
+            }}<KeyHint command="make-video"
           /></RouterLink>
         </div>
         <div v-if="offered(k, n)" class="large__group">

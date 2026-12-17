@@ -16,6 +16,8 @@ its new digest.
   it and *reduce motion* opening it paused; the record adds its time and marks an edited prompt (0209 D18, D19).
 - A made, failed or missing video is deleted from its view after asking, and a failed one is queued again there, so
   neither needs the terminal; a gone clip reads `missing`, and *Delete this render?* names what goes (0209 D20–D23).
+- A made, failed or missing video offers *Make another* (`⇧V`), which opens the make-a-video screen holding its motion
+  and any edited prompt, so a nearly right clip is remade by changing one thing; *Back* returns to it (0209 D24).
 
 ## [0.91.0] - 2026-12-17
 
