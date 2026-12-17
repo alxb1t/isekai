@@ -9,7 +9,7 @@ The phases of [design](design.md): the clip, the view, the writes, *Make another
 - [x] 3 — *Delete this video?*, *Delete this render?* naming bakes and videos, the failed view and *Queue again*, the missing state · moderate
 - [x] 4 — *Make another*: ① prefilled from a video · moderate
 - [x] 5 — Compare with a video on either side, started and looped together · moderate
-- [ ] 6 — the documents: J10's view part in `ui/design/spec.md`, the decisions, the operator's pages · moderate
+- [x] 6 — the documents: J10's view part in `ui/design/spec.md`, the decisions, the operator's pages · moderate
 
 ## 1 — a made video's clip served, MP4 with byte ranges
 
@@ -94,18 +94,18 @@ The phases of [design](design.md): the clip, the view, the writes, *Make another
 
 ## 6 — the documents: J10's view part in `ui/design/spec.md`, the decisions, the operator's pages
 
-- [ ] 6.1 In `ui/design/spec.md`'s J10, drop that the app plays no clip, and add the frames J10·7 on with their rules: the
+- [x] 6.1 In `ui/design/spec.md`'s J10, drop that the app plays no clip, and add the frames J10·7 on with their rules: the
   player, the failed and missing views, the delete, *Make another*, Compare.
   Verify: `git grep -c "J10·7" -- ui/design/spec.md` prints a line.
-- [ ] 6.2 In `ui/design/spec.md`, bring §4's routes (`n=`, `withN=`, `from=`), §6's states, §7's keys and §10's versions
+- [x] 6.2 In `ui/design/spec.md`, bring §4's routes (`n=`, `withN=`, `from=`), §6's states, §7's keys and §10's versions
   up to J10.
   Verify: `git grep -c "withN=" -- ui/design/spec.md` prints a line.
-- [ ] 6.3 In `docs/decisions.md`'s UI-runs-stages and video-lifetime decisions, add `video --again`, the `discard` of a
+- [x] 6.3 In `docs/decisions.md`'s UI-runs-stages and video-lifetime decisions, add `video --again`, the `discard` of a
   finished video and, to the second, the served clip; add `0209` to each *Made by*.
   Verify: `git grep -c "video --again" -- docs/decisions.md` prints a line.
-- [ ] 6.4 Say what the app now does with a video in `README.md` and `docs/data-flow.md`, naming *Queue again*, and in
+- [x] 6.4 Say what the app now does with a video in `README.md` and `docs/data-flow.md`, naming *Queue again*, and in
   `docs/modules.md`, naming `playable`.
   Verify: `git grep -c "playable" -- docs/modules.md` prints a line.
-- [ ] 6.5 Name the clip, `discard` and `again` routes in `isekai/interface/ui/README.md` and in the `ui/videos.py` row of
+- [x] 6.5 Name the clip, `discard` and `again` routes in `isekai/interface/ui/README.md` and in the `ui/videos.py` row of
   `isekai/interface/README.md`.
   Verify: `git grep -c "clip" -- isekai/interface/ui/README.md` prints a line.

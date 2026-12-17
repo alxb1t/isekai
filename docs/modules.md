@@ -86,8 +86,10 @@ request and `--again` are `pipeline/video.py`, a stage that imports `boundary/co
 `run.py`, and its delete is `foundation/discard.py`'s `delete_video`, which `run_discard` of `interface/verbs/drafts.py`
 calls ([D78](decisions.md#d78--a-video-is-requested-free-and-lives-and-dies-with-its-render)). In the app,
 `VideoRoutes` of `interface/ui/routes/videos.py` takes an image's offer from `pipeline/video.py`'s `offer` in the
-server's process, and `interface/ui/videos.py` lists a render's videos from their records and runs `video` and
-`discard` as children ([D4](decisions.md#d4--the-ui-runs-stages-only-as-the-clis-children)).
+server's process, and `interface/ui/videos.py` lists a render's videos from their records and runs `video`,
+`video --again` and `discard` as children ([D4](decisions.md#d4--the-ui-runs-stages-only-as-the-clis-children)). Its
+`playable` judges whether a video has a clip to play, for the clip route of `VideoRoutes` and the video sides of
+`interface/ui/routes/images.py`'s compare.
 
 **The video session's pieces.** The session is `interface/video_session.py`, which `cli.py` runs for `render --videos`.
 It shares `render.py`'s runs-root checks, pod block and watchdog through `in_runs`, `in_pod` and `watched`

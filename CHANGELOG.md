@@ -20,6 +20,8 @@ its new digest.
   and any edited prompt, so a nearly right clip is remade by changing one thing; *Back* returns to it (0209 D24).
 - Compare sets a video beside an image or a video: the pick holds each made video, `⇧C` opens it on a made video's view
   too, and two videos start and loop together, `space` pausing both, so clips are judged side by side (0209 D25, D26).
+- The design spec, the decisions and the operator's pages say what the app does with a finished video, so none of them
+  still says the app plays no clip (0209 D4).
 
 ## [0.91.0] - 2026-12-17
 
