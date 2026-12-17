@@ -100,11 +100,11 @@ listing counts an edit.
 
 **A video is requested from a finished image**
 ([D78](decisions.md#d78--a-video-is-requested-free-and-lives-and-dies-with-its-render)). The request is free and local.
-The clip is a video session's work, and this build has no video session, so a requested video waits:
+The clip is a video session's work, `isekai render --videos`, which spends money:
 
 ```
   render.png or <seed>.edit-<k>.png ─ isekai video --prompt ─▶ outputs/NNN/<seed>.video-<k>.json   queued, free
-  a video session, not in this build ─▶ <seed>.video-<k>.raw.mp4 ─▶ <seed>.video-<k>.mp4
+  isekai render --videos ─▶ <seed>.video-<k>.raw.mp4 ─▶ <seed>.video-<k>.mp4                        the paid step
   a failed video ─ isekai video --again ─▶ queued
   <seed>.video-<k>.mp4 ─ isekai discard ─▶ that video's files go
 ```
@@ -124,6 +124,29 @@ its digest, the source image and its digest, the size, the prompt and the seed, 
 **`isekai video --again <video>`** queues a failed video again, under its own number, prompt and seed, unless its recipe
 has changed since the request. `show` reads a
 video's files, and no render listing counts a video.
+
+**`isekai render --videos <runs>…`** makes the queued videos of those runs roots, on a pod of its own, `video/gpunit.toml`'s,
+and renders nothing an approval lacks ([D36](decisions.md#d36--a-render-session-is-isekai-render)). `--without <video>`
+keeps one out, and `--limit` bounds the session.
+
+```
+  port 8189 free ─▶ ffmpeg ─▶ --limit ─▶ hold each root ─▶ find ─▶ check ─▶ finish each raw clip   free
+      └─ something queued ─▶ quote ─▶ record ─▶ pod ─▶ land models ─▶ each video ─▶ teardown       paid
+
+  each video:  still ─▶ pod ─▶ raw.mp4 on disk ─▶ colour match · loop blend ─▶ mp4 ─▶ made
+```
+
+Before it rents it reads every video's record, and refuses the whole session for one it cannot read, a source gone or
+changed, or a queued video's changed recipe. A raw clip on disk is finished first, and one that cannot be finished stops
+the session before it rents, naming `--without`. The video's models are sent over the session's SSH to the image's own
+fetcher once the endpoint answers. A video is sampled from its still, the source scaled to the record's size, and the
+graph smooths it on the pod; the Mac's `ffmpeg` reads the clip, the finish takes it to the still's colours and fades its
+end into its start, and `ffmpeg` writes the video. A graph the endpoint refuses records that video `failed`; a finish
+that fails leaves it queued beside its raw clip. Each collection's session record is
+`<collection>/video-sessions/<id>.json`, in a render session's form and apart from `sessions/`, so the app's drawer does
+not show it, and its billing view shows no video pod or volume. While the session holds a runs root, a delete that
+takes a video and an approval's cancel are refused there
+([D74](decisions.md#d74--a-terminal-delete-or-cancel-refuses-beside-a-live-render)).
 
 Beside them, `show` reads a run's artifacts, versions, producers and failure records,
 names what below `photo/` or a flow it does not read, and decides nothing — it writes no file and reaches no model. `compare` reads a collection's runs the
@@ -282,7 +305,7 @@ projector digests `config/reader.json` pins, and a model built from other files 
 
 Everything before `generate` is free and local. Prompt assembly happens for the
 whole batch *before* an endpoint is acquired, so a malformed sheet costs nothing
-rather than a boot. Only the render reaches the rented GPU.
+rather than a boot. `render` reaches the rented GPU, for the images, and under `--videos` for the videos.
 
 An approval carries `renders`, a count and seeds set in Review's ④, and
 `render <runs>…` with no request renders what each approval lacks of its count,

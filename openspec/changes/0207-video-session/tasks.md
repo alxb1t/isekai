@@ -8,7 +8,7 @@ From the codec to the documents; [design](design.md) says how each part is built
 - [x] 2 — `video/gpunit.toml`, a session on it, and the models landed over SSH · hard
 - [x] 3 — one video made: the still scaled, the graph run, the clip kept raw, then finished or failed · hard
 - [x] 4 — `render --videos`: the free pass, the quote, the limit, the records, the steps, `--without`, the guards on a delete · hard
-- [ ] 5 — the documents: D26, D27 and D36 amended, the threat model, the operator's pages · moderate
+- [x] 5 — the documents: D26, D27 and D36 amended, the threat model, the operator's pages · moderate
 
 ## 1 — `ffmpeg` checked, read and written; the colour match and the loop's blend
 
@@ -65,15 +65,15 @@ From the codec to the documents; [design](design.md) says how each part is built
 
 ## 5 — the documents: D26, D27 and D36 amended, the threat model, the operator's pages
 
-- [ ] 5.1 Amend [D23](../../../docs/decisions.md#d23--system-dependencies-refuse-rather-than-being-assumed), D26, D27, D36, D74 and D78 in `docs/decisions.md` for `render --videos`, per
+- [x] 5.1 Amend [D23](../../../docs/decisions.md#d23--system-dependencies-refuse-rather-than-being-assumed), D26, D27, D36, D74 and D78 in `docs/decisions.md` for `render --videos`, per
   [the documents](design.md#the-documents). Verify: `git grep -n "render --videos" -- docs/decisions.md` prints a line.
-- [ ] 5.2 Add `render --videos`, its pod, the SSH fetch and `ffmpeg` to `THREAT_MODEL.md`.
+- [x] 5.2 Add `render --videos`, its pod, the SSH fetch and `ffmpeg` to `THREAT_MODEL.md`.
   Verify: `git grep -n "render --videos" -- THREAT_MODEL.md` prints a line.
-- [ ] 5.3 Add the video pod's guardrails to `AGENTS.md`, naming `gpunit-isekai-video`.
+- [x] 5.3 Add the video pod's guardrails to `AGENTS.md`, naming `gpunit-isekai-video`.
   Verify: `git grep -n "gpunit-isekai-video" -- AGENTS.md` prints a line.
-- [ ] 5.4 Say how to make videos in `README.md`: `brew install ffmpeg`, the volume from `video/`, the session, `volume down`.
+- [x] 5.4 Say how to make videos in `README.md`: `brew install ffmpeg`, the volume from `video/`, the session, `volume down`.
   Verify: `git grep -n "install ffmpeg" -- README.md` prints a line.
-- [ ] 5.5 Name `video/gpunit.toml`'s digest in `docs/pins.md`, and `render --videos` in `docs/data-flow.md`.
+- [x] 5.5 Name `video/gpunit.toml`'s digest in `docs/pins.md`, and `render --videos` in `docs/data-flow.md`.
   Verify: `git grep -n "video/gpunit.toml" -- docs/pins.md` prints a line; `git grep -n "render --videos" -- docs/data-flow.md` prints a line.
-- [ ] 5.6 Name `video_session.py` in `docs/modules.md`, and in `docs/principles.md` as the record rewrite it is.
+- [x] 5.6 Name `video_session.py` in `docs/modules.md`, and in `docs/principles.md` as the record rewrite it is.
   Verify: `git grep -n "video_session.py" -- docs/modules.md` prints a line; `git grep -n "video_session.py" -- docs/principles.md` prints a line.

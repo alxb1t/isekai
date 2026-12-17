@@ -15,6 +15,7 @@ its new digest.
 - A video session makes each queued video on its pod: the pod's clip is kept as the raw file first, then finished on the Mac and recorded made; one the endpoint fails is recorded failed with its reason. No verb starts it yet (0207 D10, D11, D18).
 - `isekai render --videos <runs>…` makes the queued videos alone, quoting its limit and price from them; a clip left on disk is finished free first, and a stale record, a busy port or a wrong `--without` refuses before anything is rented (0207 D1, D12, D19, D20, D22).
 - A video session holds its runs roots, so a delete that takes a video and an approval's cancel refuse beside it, in the terminal and the app; its records go to `<collection>/video-sessions/` (0207 D13, D23).
+- The decisions, the threat model and the operator's pages say how `render --videos` rents, what bounds it and how its pod and volume are closed, so a queued video has a documented way to be made (0207 D1, D12).
 
 ## [0.89.0] - 2026-12-16
 
