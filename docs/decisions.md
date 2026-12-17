@@ -128,6 +128,9 @@ leaves out. The app queues one by running `video`, queues a failed one again by 
 back or deletes a finished one by `discard` ([D4](#d4--the-ui-runs-stages-only-as-the-clis-children)). It serves a made
 one's clip from that file, whole or by byte range, for its player.**
 
+**The motion picks the recipe, `loop-wan` by default, and `--recipe` names one for a prompt of one's own. A loop's
+finish fades its end into its start, and `oneway-wan`'s fades nothing.**
+
 **`isekai render --videos` makes it, in a session of its own
 ([D36](#d36--a-render-session-is-isekai-render)). The pod's clip is kept as `<seed>.video-<k>.raw.mp4` before anything
 reads it, finished on this machine, and deleted once the video is written. A video the endpoint fails is recorded
@@ -138,8 +141,9 @@ reads it, finished on this machine, and deleted once the video is written. A vid
   holds a likeness, as a render does, so a delete that left it behind would leave that likeness
   ([D50](#d50--the-last-render-takes-its-approval-and-a-flow-holds-only-its-own-files)). A clip is paid for when it
   lands: kept first, it survives a fault on this machine, and the next session finishes it free. A motion only words
-  the prompt, and a record keeps the whole prompt, so retuning one leaves a queued video current.
-- **Made by:** `0206`, `0207`, `0208`, `0209`.
+  the prompt, and a record keeps the whole prompt, so retuning one leaves a queued video current. A motion is written
+  for one shape of clip, a loop or a one-way move, so choosing it leaves nothing else to get wrong.
+- **Made by:** `0206`, `0207`, `0208`, `0209`, `0211`.
 
 ## Models
 

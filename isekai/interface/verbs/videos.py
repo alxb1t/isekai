@@ -24,6 +24,7 @@ def run_video(args: argparse.Namespace, wired: Wiring) -> int:
             ("an image", args.image),
             ("--prompt", args.prompt),
             ("--motion", args.motion),
+            ("--recipe", args.recipe),
             ("--edited", args.edited or None),
             ("--seed", args.seed),
         )
@@ -53,6 +54,7 @@ def run_video(args: argparse.Namespace, wired: Wiring) -> int:
                 seed=args.seed,
                 rng=wired.rng,
                 now=datetime.now(UTC),
+                recipe=args.recipe,
             ).record
         else:
             done, record = "queued again", again(target, now=datetime.now(UTC))
@@ -73,7 +75,16 @@ def video_arguments(parser: argparse.ArgumentParser) -> None:
         "image <seed>.edit-<k>.png",
     )
     parser.add_argument("--prompt", help="the whole prompt of the video")
-    parser.add_argument("--motion", help="the motion's name, kept as a label")
+    parser.add_argument(
+        "--motion",
+        help="the motion's name, kept as a label; it picks the recipe that holds it "
+        "(default: loop-wan)",
+    )
+    parser.add_argument(
+        "--recipe",
+        help="the recipe under videos/ to request the video under, for a prompt of "
+        "your own; refused beside a --motion another recipe holds",
+    )
     parser.add_argument(
         "--edited",
         action="store_true",

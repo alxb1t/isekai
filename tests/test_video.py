@@ -9,11 +9,14 @@ import shlex
 import shutil
 import tempfile
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
+from PIL import Image as Picture
 
 from isekai.boundary.provision import (
     Manifest,
@@ -69,21 +72,26 @@ from isekai.interface.cli import build_parser, dispatch
 from isekai.interface.wiring import wiring_from
 from isekai.pipeline.video import (
     FRAMES,
+    RECIPES,
     Offer,
     Queued,
+    Video,
     again,
     compose,
+    finish,
     offer,
     publish,
     request,
     sentence,
 )
+from isekai.shared.finish import FADE
 from tests.conftest import tree
 from tests.images import png_bytes
 from tools import derive_video_models
 from tools import manifest as shared
 
 RECIPE = "loop-wan"
+ONE_WAY = "oneway-wan"
 
 
 def _recipe_scratch(
@@ -103,16 +111,17 @@ def _recipe_scratch(
 
 
 @pytest.mark.spec("video:recipe:a-tracked-recipe-loads")
-def test_video_recipe_reads_the_values_the_manifest_states() -> None:
-    recipe = registry.load_recipe(RECIPE)
+@pytest.mark.parametrize("name", registry.tracked_recipes())
+def test_video_recipe_reads_the_values_the_manifest_states(name: str) -> None:
+    recipe = registry.load_recipe(name)
     document = json.loads((recipe.path / registry.MANIFEST_NAME).read_text())
     graph = recipe.graph()
 
-    assert recipe.id == document["video"] == RECIPE
+    assert recipe.id == document["video"] == name
     assert dict(recipe.size) == document["size"]
     assert dict(recipe.nodes) == document["nodes"]
     assert all(recipe.node(role) in graph for role in registry.REQUIRED_NODES)
-    assert recipe.digest == registry.recipe_digest(RECIPE)
+    assert recipe.digest == registry.recipe_digest(name)
 
 
 @pytest.mark.spec("video:recipe:a-tracked-recipe-loads")
@@ -222,6 +231,27 @@ def test_video_recipe_refuses_a_role_it_declares_no_node_for() -> None:
         registry.load_recipe(RECIPE).node("upscale")
 
 
+@pytest.mark.spec("video:oneway:the-graph-starts-at-the-still-alone")
+def test_video_oneway_graph_starts_at_the_still_alone() -> None:
+    recipe = registry.load_recipe(ONE_WAY)
+    graph = recipe.graph()
+    start = graph[recipe.node("loop")]
+
+    assert start["class_type"] == "WanImageToVideo"
+    assert start["inputs"]["start_image"] == [recipe.node("half"), 0]
+    assert "end_image" not in start["inputs"]
+    assert start["inputs"]["length"] == 81
+    for sampler in ("sample_high", "sample_low"):
+        inputs = graph[recipe.node(sampler)]["inputs"]
+        assert inputs["positive"] == [recipe.node("loop"), 0]
+        assert inputs["negative"] == [recipe.node("loop"), 1]
+    assert graph["sample_high"]["inputs"]["latent_image"] == [recipe.node("loop"), 2]
+    assert graph["double"]["inputs"]["images"] == ["decode", 0]
+    assert graph["kept"]["inputs"]["image"] == ["double", 0]
+    assert graph["kept"]["inputs"]["length"] == 160
+    assert graph["video"]["inputs"] == {"images": ["kept", 0], "fps": 32.0}
+
+
 # --- the motions ---------------------------------------------------------------
 
 
@@ -237,6 +267,37 @@ def test_video_motions_load_in_the_files_order() -> None:
         "a blink and a smile",
         "camera only",
     ]
+
+
+@pytest.mark.spec("video:motions:the-one-way-motions-load-in-order")
+def test_video_oneway_motions_load_in_the_files_order() -> None:
+    motions = registry.load_motions(ONE_WAY)
+
+    assert motions.prefix == "Anime illustration, smooth natural motion."
+    assert [motion.name for motion in motions.motions] == [
+        "walks away",
+        "turns around",
+        "raises both hands",
+        "hands on the head",
+        "waves",
+        "walks toward the camera",
+    ]
+
+
+@pytest.mark.spec("video:motions:a-name-belongs-to-one-recipe")
+def test_video_motions_each_name_belongs_to_one_recipe() -> None:
+    recipes = [registry.load_recipe(name) for name in registry.tracked_recipes()]
+    names = [
+        motion.name
+        for recipe in recipes
+        for motion in registry.load_motions(recipe.id).motions
+    ]
+    sizes = {tuple(sorted(recipe.size.items())) for recipe in recipes}
+    lengths = {recipe.graph()["kept"]["inputs"]["length"] for recipe in recipes}
+
+    assert len(set(names)) == len(names)
+    assert len(sizes) == 1
+    assert len(lengths) == 1
 
 
 def _motions_scratch(tmp_path: Path, change: Callable[[dict[str, Any]], None]) -> Path:
@@ -294,8 +355,14 @@ def test_video_motions_refuse_a_recipe_without_them(tmp_path: Path) -> None:
 
 
 def _graph_files() -> list[str]:
-    """Return every model file the recipe's graph names."""
-    return graph_model_files(registry.load_recipe(RECIPE).graph())
+    """Return every model file a tracked recipe's graph names, each once."""
+    return sorted(
+        {
+            file
+            for name in registry.tracked_recipes()
+            for file in graph_model_files(registry.load_recipe(name).graph())
+        }
+    )
 
 
 def _unnamed(manifest: Manifest, named: list[str]) -> list[str]:
@@ -628,6 +695,7 @@ def _ask(
     motion: str | None = None,
     edited: bool = False,
     seed: int | None = 5,
+    recipe: str | None = None,
 ) -> Queued:
     """Request a video of `image` at `NOW`, any drawn seed from a fixed generator."""
     return request(
@@ -638,6 +706,7 @@ def _ask(
         seed=seed,
         rng=random.Random(7),
         now=NOW,
+        recipe=recipe,
     )
 
 
@@ -788,6 +857,65 @@ def test_video_request_takes_one_that_differs_in_image_prompt_or_seed(
     assert _ask(_image(group, name), prompt, seed=seed).number == 2
 
 
+@pytest.mark.spec("video:choice:a-one-way-motion-takes-the-one-way-recipe")
+@pytest.mark.spec("video:choice:a-loop-motion-takes-the-loop-recipe")
+@pytest.mark.spec("video:choice:no-motion-takes-the-loop-recipe")
+@pytest.mark.parametrize(
+    ("motion", "taken"),
+    [("waves", ONE_WAY), ("breathing", RECIPE), (None, RECIPE), ("turn", RECIPE)],
+)
+def test_video_request_takes_the_recipe_its_motion_names(
+    motion: str | None, taken: str, tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+
+    body = read(_ask(_image(group, "42.png"), motion=motion).record, VIDEO_FILE)
+
+    assert (body["recipe"], body["recipe_digest"]) == (
+        taken,
+        registry.load_recipe(taken).digest,
+    )
+
+
+@pytest.mark.spec("video:choice:no-motion-takes-the-loop-recipe")
+@pytest.mark.parametrize("named", [None, RECIPE, ONE_WAY])
+def test_video_request_with_no_motion_reads_no_motions_file(
+    named: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = Path.read_text
+
+    def broken(path: Path, encoding: str | None = None) -> str:
+        text = real(path, encoding)
+        return f"{text}," if path.name == registry.MOTIONS_NAME else text
+
+    group = _group(tmp_path)
+    monkeypatch.setattr(Path, "read_text", broken)
+
+    body = read(_ask(_image(group, "42.png"), recipe=named).record, VIDEO_FILE)
+
+    assert body["recipe"] == (named or RECIPE)
+
+
+@pytest.mark.spec("video:refusals:a-recipe-that-is-not-the-motions")
+@pytest.mark.parametrize(
+    ("named", "motion", "holder"),
+    [(RECIPE, "waves", ONE_WAY), (ONE_WAY, "breathing", RECIPE)],
+)
+def test_video_request_refuses_a_recipe_that_is_not_the_motions(
+    named: str, motion: str, holder: str, tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+    image = _image(group, "42.png")
+
+    with pytest.raises(Refusal, match=f"is {holder}'s, not {named}'s") as refused:
+        _ask(image, motion=motion, recipe=named)
+
+    assert "drop --recipe, or give another --motion" in str(refused.value)
+    assert _names(group) == ["42.png"]
+    body = read(_ask(image, motion=motion, recipe=holder).record, VIDEO_FILE)
+    assert body["recipe"] == holder
+
+
 # --- the composed prompt ---------------------------------------------------------
 
 
@@ -928,15 +1056,22 @@ def test_video_offer_holds_what_a_request_takes_and_writes_nothing(
 
     offered = offer(image, fields, random.Random(7))
 
+    loop = compose(fields, registry.load_motions(RECIPE))
+    one_way = compose(fields, registry.load_motions(ONE_WAY))
     assert offered == Offer(
-        prompts=compose(fields, registry.load_motions(RECIPE)),
+        prompts={**loop, **one_way},
+        recipes={**dict.fromkeys(loop, RECIPE), **dict.fromkeys(one_way, ONE_WAY)},
         size=[416, 608],
         fps=32,
         frames=160,
         seed=random.Random(7).getrandbits(SEED_BITS),
     )
+    assert list(offered.prompts) == [*loop, *one_way]
     assert _names(group) == ["42.png"]
-    assert FRAMES == registry.load_recipe(RECIPE).graph()["kept"]["inputs"]["length"]
+    assert sorted(RECIPES) == registry.tracked_recipes()
+    for name in RECIPES:
+        kept = registry.load_recipe(name).graph()["kept"]["inputs"]["length"]
+        assert kept == FRAMES
 
 
 # --- again -----------------------------------------------------------------------
@@ -1039,6 +1174,58 @@ def test_video_again_refuses_a_path_of_no_video(tmp_path: Path) -> None:
         again(_image(group, "42.png"), now=LATER)
 
 
+# --- the finish ------------------------------------------------------------------
+
+
+@dataclass
+class PatchedClip:
+    """A `Codec` whose clip's first frame alone holds a patch, keeping what it gets."""
+
+    written: bytes = b""
+
+    def check(self) -> None:
+        pass
+
+    def read(self, clip: Path, width: int, height: int) -> bytes:
+        frames = np.full((FADE + 4, height, width, 3), 100, np.uint8)
+        frames[0, :16, :16] = 255
+        return frames.tobytes()
+
+    def write(
+        self, path: Path, frames: bytes, width: int, height: int, fps: int
+    ) -> None:
+        self.written = frames
+
+
+@pytest.mark.spec("video:finish:the-recipe-decides")
+def test_video_finish_follows_the_records_recipe(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    source = group / "42.png"
+    Picture.new("RGB", (64, 96), (200, 120, 60)).save(source)
+    run = group.parent.parent.parent
+    finished: dict[str, np.ndarray] = {}
+
+    for number, recipe in enumerate((RECIPE, ONE_WAY), start=1):
+        body: VideoRecord = {
+            **_record(),
+            "recipe": recipe,
+            "source_sha256": digest_of(source.read_bytes()),
+            "size": [32, 48],
+        }
+        video = Video(Run(run.name, run), FLOW, group, 42, number)
+        create(video.record, VIDEO_FILE, body)
+        video.raw.write_bytes(b"the pod's clip")
+        codec = PatchedClip()
+        finish(video, body, codec, now=LATER)
+        finished[recipe] = np.frombuffer(codec.written, np.uint8).reshape(-1, 48, 32, 3)
+
+    loop, one_way = finished[RECIPE], finished[ONE_WAY]
+    # The patch fades into the loop's last frame, and into no frame of the other.
+    assert loop[-1, 0, 0, 0] > loop[1, 0, 0, 0]
+    assert (one_way[1:] == one_way[1]).all()
+    assert (loop[0] == one_way[0]).all()
+
+
 # --- the verb --------------------------------------------------------------------
 
 
@@ -1079,6 +1266,18 @@ def test_video_verb_prints_the_record_it_wrote(tmp_path: Path) -> None:
     )
 
 
+@pytest.mark.spec("video:choice:a-named-recipe-is-taken")
+def test_video_verb_takes_a_named_recipe(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    image = str(_image(group, "42.png"))
+
+    code, _, err = _verb(tmp_path, image, "--prompt", PROMPT, "--recipe", ONE_WAY)
+
+    assert (code, err) == (0, "")
+    body = read(group / "42.video-1.json", VIDEO_FILE)
+    assert (body["recipe"], body["motion"]) == (ONE_WAY, None)
+
+
 @pytest.mark.spec("video:again:a-failed-video-is-queued-again")
 def test_video_verb_prints_the_record_it_queued_again(tmp_path: Path) -> None:
     clip, _ = _queued(tmp_path, "failed")
@@ -1109,6 +1308,7 @@ def test_video_verb_reads_a_missing_prompt_as_empty(tmp_path: Path) -> None:
         (("42.png",), "an image"),
         (("--prompt", ""), "--prompt"),
         (("--motion", "turn"), "--motion"),
+        (("--recipe", ONE_WAY), "--recipe"),
         (("--edited",), "--edited"),
         (("--seed", "0"), "--seed"),
     ],

@@ -220,9 +220,13 @@ and `python -m isekai render` runs it. The guide is [`docs/edit-tattoo.md`](docs
 
 ### A video of a render
 
-`python -m isekai video <image> --prompt <text>` requests a looping video of a finished render or a baked edit, free and
-local. The app queues the same video: *Make a video* (`⇧V`) on a render or a baked bake composes each motion's prompt
-from the approved sheet, lets you edit it, and *Queue* runs that verb. The render's large view lists its videos, and each
+`python -m isekai video <image> --prompt <text>` requests a video of a finished render or a baked edit, free and
+local. A video is a loop, which comes back to its first pose, or a one-way clip, which ends in a new one. `--motion`
+picks which by its name, and a request with none is a loop; `--recipe oneway-wan` asks for a one-way prompt of your
+own.
+
+The app queues the same video: *Make a video* (`⇧V`) on a render or a baked bake shows the motions in a *loop* and a
+*one-way* group, composes each one's prompt from the approved sheet, lets you edit it, and *Queue* runs that verb. The render's large view lists its videos, and each
 opens its own view: a queued one has *Take back*, a made one plays there, and a failed one has *Queue again*. A finished
 one can be deleted (`⇧⌫`) or made again from what made it (*Make another*), and **Compare** sets a made one beside an
 image or another video. A video session then makes every queued one on a GPU of its own, from the app or the terminal,
@@ -243,8 +247,8 @@ uv run --directory video --env-file ../.env gpunit volume down      # when the l
 ```
 
 The session prints its limit and price before it rents. Each finished video lands beside its render as
-`<seed>.video-<k>.mp4`: short, silent and looping. `--without <video>` leaves one out, and `--limit SECONDS` sets the
-bound yourself. It may run beside an image session: its pod, volume and local port, 8189, are its own.
+`<seed>.video-<k>.mp4`: short and silent, a loop or a one-way clip. `--without <video>` leaves one out, and
+`--limit SECONDS` sets the bound yourself. It may run beside an image session: its pod, volume and local port, 8189, are its own.
 
 The pod's clip is kept on disk before anything can fail it, and a session that finds one finishes it free, before it
 rents. `python -m isekai video --again <video>` queues a failed video again, and `python -m isekai discard <video>`
@@ -491,6 +495,7 @@ isekai/
 ├── flows/summon-vivid-anime-wai/ # flat's files with summon's trailer and a negative against muted colour
 ├── edits/tattoo-wai/          # one edit: flat, `edit.json` and `graph.json`, pinned by its digest
 ├── videos/loop-wan/           # one video recipe: `video.json` and `graph.json`, pinned; `motions.json`, not pinned
+├── videos/oneway-wan/         # the one-way recipe, in loop-wan's form: a clip that ends where its motion does
 ├── ui/                        # the app: Vue 3 + Vite + vue-router; design/spec.md; dist/ and node_modules/ ignored
 │   ├── src/                   # the app; styles.css is the vendored stylesheet, Inter beside it; css/ holds the page's rules, a file a screen
 │   └── design/                # spec.md, the design the app is built to

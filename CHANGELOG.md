@@ -10,6 +10,23 @@ its new digest.
 
 ## [Unreleased]
 
+## [0.94.0] - 2026-12-17
+
+Gate: local 1m34s · CI not read under mf-ship · 0.93.0: local 1m43s · CI not read under mf-ship
+
+- A new video recipe, `oneway-wan`, starts at the still and ends where its motion does, with motions of its own, so a
+  clip may end in a new pose. Its digest is `73310ce7938574712b7b4bdc8de68a3db59d4d296555e4afd8db880e1bda7875`
+  (0211 D6, D7, D8).
+- The motion picks a video's recipe, so a one-way motion is requested under `oneway-wan` and anything else under
+  `loop-wan`. `--recipe` names one for a prompt of one's own, refused beside another recipe's motion. The offer names
+  each motion's recipe (0211 D14, D19, D20, D21).
+- A one-way clip takes the still's colours and is not faded, while a loop's end still fades into its start: the recipe on
+  the video's record decides (0211 D7, D22).
+- The make-a-video screen shows its motions in a *loop* group and a *one-way* group, so a person sees which kind of
+  clip they queue; `j` and `k` walk from one group into the other (0211 D1, D23).
+- The decisions, the design spec and the operator's pages say that the motion picks a video's recipe and that a one-way
+  clip is not faded, so they match the code (0211 D1, D7, D14).
+
 ## [0.93.0] - 2026-12-17
 
 Gate: local 1m43s · CI not read under mf-ship · 0.92.0: local 1m34s · CI not read under mf-ship

@@ -244,9 +244,10 @@ class Deleted(TypedDict):
 
 
 class VideoOffer(TypedDict):
-    """Each motion's composed prompt, the clip's shape and a fresh seed."""
+    """Each motion's composed prompt and recipe, the clip's shape and a fresh seed."""
 
     prompts: dict[str, str]
+    recipes: dict[str, str]
     size: list[int]
     fps: int
     frames: int

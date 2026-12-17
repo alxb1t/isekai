@@ -1,0 +1,12 @@
+{
+  "motions_version": 1,
+  "prefix": "Anime illustration, smooth natural motion.",
+  "motions": [
+    {"name": "walks away", "text": "{She} {turns|turn} and {walks|walk} away from the camera with natural steps. The camera does not move."},
+    {"name": "turns around", "text": "{She} slowly {turns|turn} around in place until {her} back faces the camera. The camera does not move."},
+    {"name": "raises both hands", "text": "{She} {raises|raise} both hands above {her} head and {holds|hold} them there. The camera does not move."},
+    {"name": "hands on the head", "text": "{She} {lifts|lift} both hands and {rests|rest} them on top of {her} head. The camera does not move."},
+    {"name": "waves", "text": "{She} {raises|raise} one hand and {waves|wave} at the camera, smiling. The camera does not move."},
+    {"name": "walks toward the camera", "text": "{She} {walks|walk} toward the camera with natural steps. The camera does not move."}
+  ]
+}

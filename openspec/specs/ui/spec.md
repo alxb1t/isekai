@@ -3639,11 +3639,11 @@ outline arrives would send the outline it held before, and the server refuses a 
 ### Requirement: A video of an image is made on a screen of its own
 
 The system SHALL offer *Make a video* and `⇧V` on the large view of a render, of a baked bake and of a queued video,
-opening a screen of its own address that shows the still, the recipe's motions, the chosen motion's composed prompt, a
-seed, the video's size, frame rate, frame count and length, and *Queue* on `Mod+↵`. A prompt the operator edits SHALL
-be kept for its motion while the screen stays and SHALL be restorable to the composed one, and leaving with an edit
-held SHALL ask first. *Queue* SHALL send what the screen shows and then open the queued video's view, and a refusal
-SHALL stand on the screen with nothing lost.
+opening a screen of its own address that shows the still, the recipes' motions in a *loop* and a *one-way* group, the
+chosen motion's composed prompt, a seed, the video's size, frame rate, frame count and length, and *Queue* on `Mod+↵`.
+A prompt the operator edits SHALL be kept for its motion while the screen stays and SHALL be restorable to the composed
+one, and leaving with an edit held SHALL ask first. *Queue* SHALL send what the screen shows and then open the queued
+video's view, and a refusal SHALL stand on the screen with nothing lost.
 
 Queueing is free, so the screen is where a person looks and words a clip, and a later session spends the money. An
 edited prompt is work, so neither a change of motion nor a stray key loses it.
@@ -3653,6 +3653,13 @@ edited prompt is work, so neither a change of motion nor a stray key loses it.
 - **Layers:** unit
 - **WHEN** the large view is opened on a render, a baked bake, a queued bake and a queued video
 - **THEN** each but the queued bake offers *Make a video*
+
+#### Scenario: the motions are grouped
+- **Key:** `ui:make-video:the-motions-are-grouped`
+- **Layers:** unit
+- **WHEN** the screen's offer holds loop motions and one-way motions
+- **THEN** the loop's stand under *loop* and the others under *one-way*
+- **AND** `j` and `k` walk from one group into the other
 
 #### Scenario: each motion keeps its own edit
 - **Key:** `ui:make-video:each-motion-keeps-its-edit`
@@ -3681,10 +3688,10 @@ edited prompt is work, so neither a change of motion nor a stray key loses it.
 
 ### Requirement: The app queues and takes back a video through the CLI's child
 
-The system SHALL serve an image's offer, which is each motion's composed prompt, the size, the frame rate, the frame
-count and a fresh seed, writing nothing. It SHALL queue a video by running `isekai video` and take one back by running
-`isekai discard`, each as a child of the server, answering the verb's refusal in its own words. It SHALL take back
-only a queued video with no paid clip waiting, and only while its number holds the image, prompt and seed the view
+The system SHALL serve an image's offer, which is each motion's composed prompt and recipe, the size, the frame rate,
+the frame count and a fresh seed, writing nothing. It SHALL queue a video by running `isekai video` and take one back by
+running `isekai discard`, each as a child of the server, answering the verb's refusal in its own words. It SHALL take
+back only a queued video with no paid clip waiting, and only while its number holds the image, prompt and seed the view
 showed: a freed number goes to the next video.
 
 The CLI is the one path
@@ -3696,7 +3703,7 @@ question; a paid clip is money, so it goes only after one.
 - **Key:** `ui:video:the-offer-is-served`
 - **Layers:** unit
 - **WHEN** the offer is asked for a render and for a baked edit
-- **THEN** each answers its motions' prompts, size, frame rate, frame count and a seed
+- **THEN** each answers its motions' prompts and recipes, size, frame rate, frame count and a seed
 - **AND** no file is written
 
 #### Scenario: Queue runs the verb

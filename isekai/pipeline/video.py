@@ -1,7 +1,8 @@
 """A video: its request beside the render it is made from, and its making in a session.
 
 A request takes a render or an edit's image and a whole prompt, and writes one queued
-record, free and local. **Everything that can refuse is checked before anything is
+record, free and local, under the recipe it names, else the one holding its motion,
+else `RECIPE`. **Everything that can refuse is checked before anything is
 written**, since each refusal would otherwise waste a paid clip. A failed video is
 queued again only when a person asks (D21).
 
@@ -12,8 +13,8 @@ A session samples a queued video on the endpoint, keeps the pod's clip as the ra
 before anything reads it, then finishes it here and deletes the raw file (D78).
 
 An offer is what a person sees before a request: each motion's prompt, composed from
-the still's approved sheet with no model call, the clip's shape and a seed. It
-writes nothing.
+the still's approved sheet with no model call, and its recipe, the clip's shape and a
+seed. It writes nothing.
 
 Stdlib only at module scope: numpy and Pillow are imported inside the functions.
 """
@@ -68,16 +69,20 @@ from isekai.shared.finish import FADE
 from isekai.shared.finish import finish as finished_frames
 from isekai.shared.image import dimensions_or_refuse, strip_metadata, upright_image
 
-# The recipe every request is made under.
+# The recipe a request takes when neither `recipe` nor its motion names another.
 RECIPE = "loop-wan"
+ONE_WAY = "oneway-wan"
+# The recipes a request can take, in the offer's order.
+RECIPES = (RECIPE, ONE_WAY)
 
 # The seconds a video's graph may run before the endpoint is taken to have failed it.
 VIDEO_DEADLINE = 1800.0
 # The frames a second a finished video plays at.
 FPS = 32
-# The frames a finished video holds, the length the recipe's graph keeps.
+# The frames a finished video holds, the length each recipe's graph keeps.
 FRAMES = 160
-# The fewest frames a clip is finished from: the loop's fade needs one past its own.
+# The fewest frames a clip is finished from, one past what a loop's fade takes. A
+# one-way clip is held to it too: a shorter one is broken either way.
 FEWEST = FADE + 1
 
 # A subject of more than one: its noun, what each count tag of it names, and the
@@ -260,8 +265,9 @@ def finish(video: Video, body: VideoRecord, codec: Codec, *, now: datetime) -> P
     """Finish `video`'s raw clip into its video, record it made, and delete the raw.
 
     The frames take the colours of the source scaled to the clip's size by lanczos,
-    and the loop is closed. A clip of fewer than `FEWEST` frames is refused, and a
-    refusal leaves the raw file and the record as they were.
+    and the clip is closed into a loop unless the record's recipe is `ONE_WAY`. A clip
+    of fewer than `FEWEST` frames is refused, and a refusal leaves the raw file and the
+    record as they were.
     e.g. 42.video-1.raw.mp4 -> 42.video-1.mp4, the record `made`
     """
     import numpy as np
@@ -279,9 +285,8 @@ def finish(video: Video, body: VideoRecord, codec: Codec, *, now: datetime) -> P
         (width, height), Image.Resampling.LANCZOS
     )
     still = np.asarray(scaled, dtype=np.uint8)
-    codec.write(
-        video.clip, finished_frames(frames, still).tobytes(), width, height, FPS
-    )
+    done = finished_frames(frames, still, loop=body["recipe"] != ONE_WAY)
+    codec.write(video.clip, done.tobytes(), width, height, FPS)
     made: VideoRecord = {**body, "outcome": "made", "at": _stamp(now)}
     replace(video.record, VIDEO_FILE, made)
     video.raw.unlink()
@@ -344,25 +349,28 @@ def request(
     seed: int | None,
     rng: random.Random,
     now: datetime,
+    recipe: str | None = None,
 ) -> Queued:
     """Write the queued record of a video of `image`, a render or an edit's image.
 
-    The sampling seed is `seed`, else drawn from `rng` as a render's is. A blank
-    prompt, an edit with no image, a size no video takes and a video already holding
-    this image, prompt and seed are refused, and nothing is written.
+    The recipe is `recipe`, else the one holding `motion`, else `RECIPE`. The sampling
+    seed is `seed`, else drawn from `rng` as a render's is. A blank prompt, a motion
+    another recipe than `recipe` holds, an edit with no image, a size no video takes
+    and a video already holding this image, prompt and seed are refused, and nothing
+    is written.
     e.g. outputs/001/42.edit-1.png -> outputs/001/42.video-1.json
     """
     if not prompt.strip():
         raise Refusal("the prompt is empty; give the video's prompt with `--prompt`")
+    chosen = load_recipe(_recipe_for(motion, recipe))
     render_seed = _seed_of(image)
     image = image.absolute()
-    recipe = load_recipe(RECIPE)
-    size = _size(image, recipe)
+    size = _size(image, chosen)
     sampling_seed = rng.getrandbits(SEED_BITS) if seed is None else seed
     record: VideoRecord = {
         "schema": VIDEO_FILE.schema,
-        "recipe": recipe.id,
-        "recipe_digest": recipe.digest,
+        "recipe": chosen.id,
+        "recipe_digest": chosen.digest,
         "source": image.name,
         "source_sha256": digest_of(image.read_bytes()),
         "size": size,
@@ -410,9 +418,10 @@ def again(video: Path, *, now: datetime) -> Path:
 
 @dataclass(frozen=True)
 class Offer:
-    """What a request of an image can take: each motion's prompt, the clip, a seed."""
+    """What a request can take: each motion's prompt and recipe, the clip, a seed."""
 
     prompts: dict[str, str]
+    recipes: dict[str, str]
     size: list[int]
     fps: int
     frames: int
@@ -424,12 +433,20 @@ def offer(
 ) -> Offer:
     """Return the offer for a video of `image`, whose approved sheet holds `fields`.
 
-    The prompts are by motion name, in the recipe's order, and the seed is drawn
-    from `rng` as a request draws one. An image of a size no video takes is refused,
-    and nothing is written.
+    The prompts are by motion name, each recipe's of `RECIPES` in turn, and `recipes`
+    names each motion's recipe. The seed is drawn from `rng` as a request draws one.
+    An image of a size no video takes is refused, and nothing is written.
+    e.g. "breathing" -> its prompt, recipes["breathing"] == "loop-wan"
     """
+    prompts: dict[str, str] = {}
+    recipes: dict[str, str] = {}
+    for name in RECIPES:
+        composed = compose(fields, load_motions(name))
+        prompts.update(composed)
+        recipes.update(dict.fromkeys(composed, name))
     return Offer(
-        prompts=compose(fields, load_motions(RECIPE)),
+        prompts=prompts,
+        recipes=recipes,
         size=_size(image, load_recipe(RECIPE)),
         fps=FPS,
         frames=FRAMES,
@@ -552,6 +569,32 @@ def _stamp(moment: datetime) -> str:
     e.g. 10:12 at +01:00 on 2026-12-16 -> "2026-12-16T09:12:00Z"
     """
     return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _recipe_for(motion: str | None, named: str | None) -> str:
+    """Return the recipe a request takes, refusing one that is not its motion's.
+
+    A recipe no `videos/` directory holds is refused as it loads.
+    e.g. ("waves", None) -> "oneway-wan"; ("turn", None) -> "loop-wan"
+    """
+    if motion is None:
+        return named or RECIPE
+    holder = next(
+        (
+            name
+            for name in RECIPES
+            if any(held.name == motion for held in load_motions(name).motions)
+        ),
+        None,
+    )
+    if named is None:
+        return holder or RECIPE
+    if holder is not None and holder != named:
+        raise Refusal(
+            f"the motion {motion!r} is {holder}'s, not {named}'s; drop --recipe, or "
+            "give another --motion"
+        )
+    return named
 
 
 def _seed_of(image: Path) -> int:

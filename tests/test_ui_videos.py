@@ -290,20 +290,37 @@ def test_offer_is_served_for_a_render_and_its_bake_and_writes_nothing(
     render_offer = served.client.get(f"{served.at}/videos/offer").json()
     bake_offer = served.client.get(f"{served.at}/videos/offer?edit=1").json()
 
-    assert list(render_offer["prompts"]) == [
+    loop = [
         "breathing",
         "hair in a breeze",
         "a slight head tilt",
         "a blink and a smile",
         "camera only",
     ]
+    one_way = [
+        "walks away",
+        "turns around",
+        "raises both hands",
+        "hands on the head",
+        "waves",
+        "walks toward the camera",
+    ]
+    assert list(render_offer["prompts"]) == [*loop, *one_way]
+    assert render_offer["recipes"] == {
+        **dict.fromkeys(loop, "loop-wan"),
+        **dict.fromkeys(one_way, "oneway-wan"),
+    }
     assert render_offer["prompts"]["camera only"].startswith(
         "Anime illustration, Live2D style, very limited motion. "
+    )
+    assert render_offer["prompts"]["waves"].startswith(
+        "Anime illustration, smooth natural motion. "
     )
     assert (render_offer["size"], bake_offer["size"]) == ([416, 608], [320, 480])
     assert (render_offer["fps"], render_offer["frames"]) == (32, 160)
     assert str(int(render_offer["seed"])) == render_offer["seed"]
     assert bake_offer["prompts"] == render_offer["prompts"]
+    assert bake_offer["recipes"] == render_offer["recipes"]
     assert snapshot(served.run.path) == before
 
 

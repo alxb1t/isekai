@@ -110,12 +110,17 @@ The clip is a video session's work, `isekai render --videos`, which spends money
 ```
 
 **`isekai video <image> --prompt <text>`** takes a render or a baked edit's image and the whole prompt. `--motion`
-keeps a motion's name as a label, `--edited` records that a person edited the prompt, and `--seed` repeats a sampling
-seed, else one is drawn. Before anything is written it refuses a blank prompt, an edit with no image, an image with a
-side the size rule of `videos/loop-wan/video.json` cannot take, a video that already holds the same image, prompt
-and seed, and an image deleted meanwhile.
+keeps a motion's name, `--edited` records that a person edited the prompt, and `--seed` repeats a sampling seed, else
+one is drawn. Before anything is written it refuses a blank prompt, an edit with no image, an image with a side the
+size rule of the recipe's `video.json` cannot take, a video that already holds the same image, prompt and seed, and an
+image deleted meanwhile.
 
-**The app queues the same video.** *Make a video* composes each motion's prompt from `videos/loop-wan/motions.json` and
+**The motion picks the recipe.** A name in `videos/loop-wan/motions.json` takes `loop-wan`, a loop, and one in
+`videos/oneway-wan/motions.json` takes `oneway-wan`, a clip that ends in a new pose. With no motion, or a name neither
+holds, the request takes `loop-wan`, and `--recipe` names the recipe for a prompt of one's own. A `--recipe` that is
+not the one holding `--motion`'s name is refused, naming both.
+
+**The app queues the same video.** *Make a video* composes each motion's prompt from both recipes' `motions.json` and
 a sentence about the still, written from its render's approved sheet with no model call; *Queue* then runs
 `isekai video`, and *Take back* runs `isekai discard`, each a child of the server
 ([D4](decisions.md#d4--the-ui-runs-stages-only-as-the-clis-children)). *Take back* takes a queued video with no paid
@@ -145,15 +150,15 @@ keeps one out, and `--limit` bounds the session.
   port 8189 free ─▶ ffmpeg ─▶ --limit ─▶ hold each root ─▶ find ─▶ check ─▶ finish each raw clip   free
       └─ something queued ─▶ quote ─▶ record ─▶ pod ─▶ land models ─▶ each video ─▶ teardown       paid
 
-  each video:  still ─▶ pod ─▶ raw.mp4 on disk ─▶ colour match · loop blend ─▶ mp4 ─▶ made
+  each video:  still ─▶ pod ─▶ raw.mp4 on disk ─▶ colour match · loop blend, a loop's ─▶ mp4 ─▶ made
 ```
 
 Before it rents it reads every video's record, and refuses the whole session for one it cannot read, a source gone or
 changed, or a queued video's changed recipe. A raw clip on disk is finished first, and one that cannot be finished stops
 the session before it rents, naming `--without`. The video's models are sent over the session's SSH to the image's own
 fetcher once the endpoint answers. A video is sampled from its still, the source scaled to the record's size, and the
-graph smooths it on the pod; the Mac's `ffmpeg` reads the clip, the finish takes it to the still's colours and fades its
-end into its start, and `ffmpeg` writes the video. A graph the endpoint refuses records that video `failed`; a finish
+graph smooths it on the pod; the Mac's `ffmpeg` reads the clip, the finish takes it to the still's colours and fades a
+loop's end into its start, a `oneway-wan` clip's not at all, and `ffmpeg` writes the video. A graph the endpoint refuses records that video `failed`; a finish
 that fails leaves it queued beside its raw clip. Each collection's session record is
 `<collection>/video-sessions/<id>.json`, in a render session's form and apart from `sessions/`. While the session holds
 a runs root, a delete that takes a video and an approval's cancel are refused there

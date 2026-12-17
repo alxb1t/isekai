@@ -402,7 +402,7 @@ WIDTH, HEIGHT = 32, 48
 STILL = (200, 120, 60)
 CLIP = b"the pod's clip"
 NOW = datetime(2026, 12, 17, 9, 30, tzinfo=UTC)
-# The roles a request patches, by their nodes in `loop-wan`'s graph.
+# The roles a request patches.
 PATCHED = {"still", "half", "loop", "positive", "sample_high", "sample_low", "save"}
 
 
@@ -415,16 +415,22 @@ def _group(runs: Path, run_id: str = "0123_ada", flow: str = FLOW) -> Path:
     return group
 
 
-def _video(group: Path, seed: int = 42, k: int = 1, prompt: str = "she turns") -> Video:
+def _video(
+    group: Path,
+    seed: int = 42,
+    k: int = 1,
+    prompt: str = "she turns",
+    recipe: str = "loop-wan",
+) -> Video:
     """Queue video `k` of `seed` in `group`, made from a still of one colour."""
     source = group / f"{seed}.png"
     if not source.is_file():
         Picture.new("RGB", (2 * WIDTH, 2 * HEIGHT), STILL).save(source)
-    recipe = load_recipe("loop-wan")
+    taken = load_recipe(recipe)
     body: VideoRecord = {
         "schema": VIDEO_FILE.schema,
-        "recipe": recipe.id,
-        "recipe_digest": recipe.digest,
+        "recipe": taken.id,
+        "recipe_digest": taken.digest,
         "source": source.name,
         "source_sha256": digest_of(source.read_bytes()),
         "size": [WIDTH, HEIGHT],
@@ -561,10 +567,12 @@ class Endpoint(FakeComfyClient):
 
 
 @pytest.mark.spec("video:making:the-raw-clip-is-written-first")
+@pytest.mark.spec("video:making:a-one-way-video-runs-its-own-graph")
+@pytest.mark.parametrize("name", ["loop-wan", "oneway-wan"])
 def test_raw_clip_is_on_disk_before_its_record_moves(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    video = _video(_group(tmp_path / "runs"))
+    video = _video(_group(tmp_path / "runs"), recipe=name)
     body = video.read()
     client = Endpoint()
     ticks = iter([100.0, 331.4])
@@ -579,16 +587,23 @@ def test_raw_clip_is_on_disk_before_its_record_moves(
     graph = client.submitted_workflow
     assert graph is not None
     assert sampled.graph_sha256 == graph_digest(graph)
-    committed = load_recipe("loop-wan").graph()
-    assert {node for node in graph if graph[node] != committed[node]} == PATCHED
-    assert graph["still"]["inputs"]["image"] == "stored-42.video-1.png"
-    for node in ("half", "loop"):
-        sides = graph[node]["inputs"]["width"], graph[node]["inputs"]["height"]
-        assert sides == (WIDTH, HEIGHT)
-    assert graph["positive"]["inputs"]["text"] == "she turns"
-    assert graph["sample_high"]["inputs"]["noise_seed"] == 5
-    assert graph["sample_low"]["inputs"]["noise_seed"] == 5
-    assert graph["save"]["inputs"]["filename_prefix"] == "42.video-1"
+    recipe = load_recipe(name)
+    committed = recipe.graph()
+    assert graph.keys() == committed.keys()
+    assert {node for node in graph if graph[node] != committed[node]} == {
+        recipe.node(role) for role in PATCHED
+    }
+
+    def patched(role: str) -> dict[str, Any]:
+        return graph[recipe.node(role)]["inputs"]
+
+    assert patched("still")["image"] == "stored-42.video-1.png"
+    for role in ("half", "loop"):
+        assert (patched(role)["width"], patched(role)["height"]) == (WIDTH, HEIGHT)
+    assert patched("positive")["text"] == "she turns"
+    assert patched("sample_high")["noise_seed"] == 5
+    assert patched("sample_low")["noise_seed"] == 5
+    assert patched("save")["filename_prefix"] == "42.video-1"
 
     moved: list[str] = []
     move = os.replace
