@@ -25,6 +25,7 @@ from isekai.foundation.run import (
     video_at,
     video_file,
     video_numbers,
+    video_segments,
 )
 from isekai.pipeline.video import whole_record
 
@@ -144,8 +145,8 @@ def queue(image: Path, *, motion: str, prompt: str, edited: bool, seed: int) -> 
 def take_back(clip: Path, *, prompt: str, seed: int, edit: int | None) -> None:
     """Delete the queued video at `clip` by `isekai discard`, if it is the one shown.
 
-    A made or failed video, one whose paid clip waits and one whose record cannot
-    be read are refused, naming what to run. A refusal leaves every file.
+    A made or failed video, one holding any paid clip, a segment's too, and one whose
+    record cannot be read are refused, naming what to run. A refusal leaves every file.
     e.g. outputs/001/42.video-1.mp4, queued -> 42.video-1.json is gone
     """
     clip, ref, body = _shown(clip, prompt=prompt, seed=seed, edit=edit)
@@ -155,12 +156,17 @@ def take_back(clip: Path, *, prompt: str, seed: int, edit: int | None) -> None:
             f"{clip.name}: the video is {body['outcome']}, and Take back takes a "
             f"queued one; run `{discarding}` to delete it"
         )
+    runs = shlex.quote(str(ref.run.path.parent))
+    rendering = command("render", "--videos", runs)
     if video_file(clip.parent, ref.seed, ref.k, VIDEO_RAW).is_file():
-        runs = shlex.quote(str(ref.run.path.parent))
-        rendering = command("render", "--videos", runs)
         raise Refusal(
             f"{clip.name}: its paid clip waits to be finished; run `{rendering}`, "
             "which finishes it free"
+        )
+    if video_segments(clip.parent, ref.seed, ref.k):
+        raise Refusal(
+            f"{clip.name}: it holds a paid segment of its chain; run `{rendering}`, "
+            "which makes the rest and finishes it"
         )
     _child("discard", str(clip))
 

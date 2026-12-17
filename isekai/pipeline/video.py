@@ -9,8 +9,9 @@ queued again only when a person asks (D21).
 A record takes the next number of its render's seed, and a number a concurrent request
 took is chosen again, the repeat and the image checked anew each time.
 
-A session samples a queued video on the endpoint, keeps the pod's clip as the raw file
-before anything reads it, then finishes it here and deletes the raw file (D78).
+A session samples a queued video on the endpoint, a segment at a time, keeps each pod's
+clip as a raw file before anything reads it, then joins and finishes them here and
+deletes the raw files (D78).
 
 An offer is what a person sees before a request: each motion's prompt, composed from
 the still's approved sheet with no model call, and its recipe, the clip's shape and a
@@ -19,6 +20,7 @@ seed. It writes nothing.
 Stdlib only at module scope: numpy and Pillow are imported inside the functions.
 """
 
+import io
 import random
 import re
 import shlex
@@ -27,7 +29,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import get_args
+from typing import TYPE_CHECKING, get_args
 
 from isekai.boundary.comfy import ComfyTransport, submit_and_wait
 from isekai.boundary.ffmpeg import Codec, UnfinishableClip
@@ -60,14 +62,18 @@ from isekai.foundation.run import (
     render_groups,
     rendered_at,
     runs_in,
+    segment_file,
     video_at,
     video_file,
     video_numbers,
 )
 from isekai.foundation.video import Motions, Recipe, load_motions, load_recipe
-from isekai.shared.finish import FADE
+from isekai.shared.finish import FADE, join
 from isekai.shared.finish import finish as finished_frames
 from isekai.shared.image import dimensions_or_refuse, strip_metadata, upright_image
+
+if TYPE_CHECKING:
+    import numpy as np
 
 # The recipe a request takes when neither `recipe` nor its motion names another.
 RECIPE = "loop-wan"
@@ -125,6 +131,19 @@ class Video:
     def raw(self) -> Path:
         """Return the path of the pod's clip, kept until the video is finished."""
         return video_file(self.group, self.seed, self.k, VIDEO_RAW)
+
+    def raws(self, body: VideoRecord) -> list[Path]:
+        """Return the pod's clips `body`'s seconds call for, one per segment (D4).
+
+        e.g. 5 s -> [42.video-1.raw.mp4]; 10 s -> [….raw-1.mp4, ….raw-2.mp4]
+        """
+        segments = segments_of(seconds_of(body))
+        if segments == 1:
+            return [self.raw]
+        return [
+            segment_file(self.group, self.seed, self.k, n)
+            for n in range(1, segments + 1)
+        ]
 
     @property
     def record(self) -> Path:
@@ -261,67 +280,102 @@ def _patched(
     return graph
 
 
+def last_frame(clip: Path, codec: Codec, size: Sequence[int]) -> bytes:
+    """Return the last frame of `clip`, read through `codec`, as PNG bytes in memory.
+
+    e.g. 42.video-1.raw-1.mp4 at 416x608 -> its 160th frame, a 416x608 PNG
+    """
+    from PIL import Image
+
+    width, height = size
+    held = io.BytesIO()
+    Image.fromarray(_frames(clip, codec, width, height)[-1]).save(held, format="PNG")
+    return held.getvalue()
+
+
+def _frames(clip: Path, codec: Codec, width: int, height: int) -> "np.ndarray":
+    """Return `clip`'s frames read through `codec`, `(count, height, width, 3)`."""
+    import numpy as np
+
+    data = codec.read(clip, width, height)
+    return np.frombuffer(data, np.uint8).reshape(-1, height, width, 3)
+
+
 def sample(
     client: ComfyTransport,
     video: Video,
     body: VideoRecord,
     *,
+    segment: int = 1,
+    start: bytes | None = None,
     poll: float = 1.0,
     deadline: float = VIDEO_DEADLINE,
     clock: Callable[[], float] = time.monotonic,
 ) -> Sampled:
-    """Run `video`'s graph on `client` and return the clip it gave, writing nothing.
+    """Run `video`'s graph for `segment` on `client`; return its clip, writing nothing.
 
-    The source is uploaded with its metadata stripped, and the recipe's graph patched
-    with it, the size, the length, the prompt, the seed and the output's name alone.
+    The start is uploaded as the still, else the source with its metadata stripped,
+    and the recipe's graph patched with it, the size, the length, the prompt, the seed
+    and the output's name alone (D4).
     e.g. 42.video-1, queued -> the clip's bytes, the graph's digest and 231.4 s
     """
-    source = source_of(video, body)
     stem = video.clip.stem
-    stored = client.upload_image(f"{stem}{source.suffix}", strip_metadata(source))
-    graph = _patched(load_recipe(body["recipe"]), body, stored, stem, 1)
+    if start is None:
+        source = source_of(video, body)
+        stored = client.upload_image(f"{stem}{source.suffix}", strip_metadata(source))
+    else:
+        stored = client.upload_image(f"{stem}.start-{segment}.png", start)
+    graph = _patched(load_recipe(body["recipe"]), body, stored, stem, segment)
     started = clock()
     clip = submit_and_wait(client, graph, poll, deadline)
     return Sampled(clip, graph_digest(graph), round(clock() - started, 1))
 
 
 def keep(
-    video: Video, body: VideoRecord, sampled: Sampled, runtime: Runtime
+    video: Video,
+    body: VideoRecord,
+    sampled: Sampled,
+    runtime: Runtime,
+    *,
+    segment: int = 1,
 ) -> VideoRecord:
-    """Write the pod's clip as `video`'s raw file, then record what shaped it.
+    """Write the pod's clip as `segment`'s raw file, then record what shaped it.
 
     The raw file is written whole or not at all, so no session finds half a clip; the
-    video stays queued until it is finished. Return the record as written.
+    video stays queued until it is finished. A later segment adds its seconds to the
+    record's `duration`. Return the record as written.
     """
-    write_atomically(video.raw, sampled.clip, make_parent=False)
+    write_atomically(video.raws(body)[segment - 1], sampled.clip, make_parent=False)
+    before = body.get("duration", 0.0) if segment > 1 else 0.0
     kept: VideoRecord = {
         **body,
         "graph_sha256": sampled.graph_sha256,
         "runtime": runtime,
-        "duration": sampled.duration,
+        "duration": round(before + sampled.duration, 1),
     }
     replace(video.record, VIDEO_FILE, kept)
     return kept
 
 
 def finish(video: Video, body: VideoRecord, codec: Codec, *, now: datetime) -> Path:
-    """Finish `video`'s raw clip into its video, record it made, and delete the raw.
+    """Finish `video`'s raw clips into its video, record it made, and delete the raws.
 
-    The frames take the colours of the source scaled to the clip's size by lanczos,
-    and the clip is closed into a loop unless the record's recipe is `ONE_WAY`. A clip
-    of fewer than `FEWEST` frames is refused, and a refusal leaves the raw file and the
-    record as they were.
+    A chain's clips are joined first (D5). The frames take the colours of the source
+    scaled to the clip's size by lanczos, and the clip is closed into a loop unless the
+    record's recipe is `ONE_WAY`. A clip of fewer than `FEWEST` frames is refused, and
+    a refusal leaves the raw files and the record as they were.
     e.g. 42.video-1.raw.mp4 -> 42.video-1.mp4, the record `made`
     """
     import numpy as np
     from PIL import Image
 
     width, height = body["size"]
-    data = codec.read(video.raw, width, height)
-    frames = np.frombuffer(data, np.uint8).reshape(-1, height, width, 3)
+    raws = video.raws(body)
+    frames = join([_frames(raw, codec, width, height) for raw in raws])
     if len(frames) < FEWEST:
+        names = ", ".join(raw.name for raw in raws)
         raise UnfinishableClip(
-            f"{video.raw.name} holds {len(frames)} frames, and a video is finished "
+            f"{names} holds {len(frames)} frames, and a video is finished "
             f"from at least {FEWEST}; delete it, and a session renders the video again"
         )
     scaled = upright_image(source_of(video, body)).resize(
@@ -332,7 +386,8 @@ def finish(video: Video, body: VideoRecord, codec: Codec, *, now: datetime) -> P
     codec.write(video.clip, done.tobytes(), width, height, FPS)
     made: VideoRecord = {**body, "outcome": "made", "at": _stamp(now)}
     replace(video.record, VIDEO_FILE, made)
-    video.raw.unlink()
+    for raw in raws:
+        raw.unlink()
     return video.clip
 
 

@@ -59,6 +59,7 @@ from isekai.pipeline.video import (
     fail,
     finish,
     keep,
+    last_frame,
     sample,
     source_of,
     videos_of,
@@ -135,7 +136,7 @@ def _session(
                 finish(video, body, seams.codec, now=datetime.now(UTC))
             except (Refusal, OSError) as fault:
                 keeping = again(roots, [*asked.without, video.clip], videos=True)
-                raw = shlex.quote(str(video.raw))
+                raw = " ".join(shlex.quote(str(one)) for one in video.raws(body))
                 why = (
                     f"{video.clip} was not finished ({fault}), so nothing was "
                     f"rented; `{keeping}` keeps it out of the session, or deleting "
@@ -271,9 +272,9 @@ class Found:
 def _found(roots: Sequence[Path], without: Sequence[Path]) -> Found:
     """Return every video of `roots` to finish or make, less `without`, checked.
 
-    One to finish has its raw file on disk, whatever its outcome; one to make is
-    queued with none. Every record is read; a `--without` naming neither, a source
-    gone or changed and a queued video's changed recipe are refused.
+    One to finish has every raw file it calls for on disk, whatever its outcome; one
+    to make is queued and short of one. Every record is read; a `--without` naming
+    neither, a source gone or changed and a queued video's changed recipe are refused.
     """
     refused: list[str] = []
     finishing: list[tuple[Video, VideoRecord]] = []
@@ -285,7 +286,7 @@ def _found(roots: Sequence[Path], without: Sequence[Path]) -> Found:
             except Refusal as unread:
                 refused.append(str(unread))
                 continue
-            if video.raw.is_file():
+            if all(raw.is_file() for raw in video.raws(body)):
                 finishing.append((video, body))
             elif body["outcome"] == "queued":
                 making.append((video, body))
@@ -486,7 +487,8 @@ def make_videos(
 ) -> PodBody:
     """Return the body that makes `videos` in turn, each finished as it lands.
 
-    A video the endpoint fails is recorded `failed`, one a transient failure stops
+    A chain's segments run in turn, each kept before it is read. A video the endpoint
+    fails, in any segment, is recorded `failed`, one a transient failure stops
     stays queued, and either has the endpoint asked again; one whose finish fails
     keeps its raw file and stays queued. Each has a line saying why, goes on to the
     next video, and the body says something failed. An endpoint that no longer
@@ -536,25 +538,14 @@ def make_videos(
         ran_on = answered(client)
         failed = False
         for video in videos:
-            record = video.read()
-            try:
-                sampled = sample(client, video, record)
-            except Refusal as refused:
-                not_sampled(video, record, refused)
+            kept, refused = _segments(
+                client, video, video.read(), ran_on, codec=codec, unwritten=unwritten
+            )
+            if refused is not None:
+                not_sampled(video, kept, refused)
                 failed = True
                 ran_on = answered(client)
                 continue
-            try:
-                kept = keep(video, record, sampled, ran_on)
-            except OSError as fault:
-                lost = (
-                    f"its clip is kept as {video.raw.name}"
-                    if video.raw.is_file()
-                    else "its paid clip is lost"
-                )
-                raise unwritten(
-                    f"{video.clip} could not be kept, and {lost}", fault
-                ) from None
             try:
                 finish(video, kept, codec, now=now())
             except UnfinishableClip as fault:
@@ -562,10 +553,11 @@ def make_videos(
                 failed = True
                 continue
             except (Refusal, OSError) as fault:
+                names = ", ".join(raw.name for raw in video.raws(kept))
                 unmade(
                     video,
                     f"{video.clip} was not finished ({fault}); its clip is "
-                    f"kept as {video.raw.name}, and `{retry}` finishes it free",
+                    f"kept as {names}, and `{retry}` finishes it free",
                 )
                 failed = True
                 continue
@@ -574,3 +566,45 @@ def make_videos(
         return failed
 
     return body
+
+
+def _segments(
+    client: ComfyTransport,
+    video: Video,
+    record: VideoRecord,
+    ran_on: Runtime,
+    *,
+    codec: Codec,
+    unwritten: Callable[[str, OSError], Refusal],
+) -> tuple[VideoRecord, Refusal | None]:
+    """Return the record as its segments left it, and the refusal that stopped one.
+
+    Each segment from the first not kept is sampled from the last frame of the one
+    before, read once it is kept, or from the still for the first, and kept (D4). A
+    disk that takes no clip or record ends the session, by `unwritten`.
+    e.g. a 10 s video holding raw-1 -> (its record once raw-2 is kept, None)
+    """
+    raws = video.raws(record)
+    first = next(
+        (n for n, raw in enumerate(raws, start=1) if not raw.is_file()),
+        len(raws) + 1,
+    )
+    for n in range(first, len(raws) + 1):
+        raw = raws[n - 1]
+        try:
+            start = last_frame(raws[n - 2], codec, record["size"]) if n > 1 else None
+            sampled = sample(client, video, record, segment=n, start=start)
+        except Refusal as refused:
+            return record, refused
+        try:
+            record = keep(video, record, sampled, ran_on, segment=n)
+        except OSError as fault:
+            lost = (
+                f"its clip is kept as {raw.name}"
+                if raw.is_file()
+                else "its paid clip is lost"
+            )
+            raise unwritten(
+                f"{video.clip} could not be kept, and {lost}", fault
+            ) from None
+    return record, None

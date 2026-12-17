@@ -1,14 +1,16 @@
 """Finish a video's frames on this machine: the still's colours, then a loop's close.
 
-`finish(frames, still, loop=...)` takes each frame's channels to the still's levels,
-first by a curve fitted on the pixels that did not move, then by the wide differences
-left. For a loop it then fades the last `FADE` frames into the first.
+`join(clips)` makes a chain's segments one clip, dropping each later one's first
+frame. `finish(frames, still, loop=...)` takes each frame's channels to the still's
+levels, first by a curve fitted on the pixels that did not move, then by the wide
+differences left. For a loop it then fades the last `FADE` frames into the first.
 
 Frames are `uint8` arrays, `(count, height, width, 3)`; the still is one frame at
 their size, each side a multiple of `SHRINK`. Stdlib only at module scope: numpy and
 Pillow are imported inside the functions, so `python -m isekai` loads no wheel.
 """
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -119,6 +121,18 @@ def match(frames: "np.ndarray", still: "np.ndarray") -> "np.ndarray":
             level[..., channel] = table[frame[..., channel]]
         matched[index] = np.clip(np.rint(settle(level, whole)), 0, 255)
     return matched
+
+
+def join(clips: Sequence["np.ndarray"]) -> "np.ndarray":
+    """Return `clips` as one, each after the first without its first frame (D5).
+
+    A later segment starts at the frame the one before ended on.
+    e.g. clips of 160 and 161 frames -> 320 frames
+    """
+    import numpy as np
+
+    first, *later = clips
+    return np.concatenate([first, *(clip[1:] for clip in later)])
 
 
 def finish(frames: "np.ndarray", still: "np.ndarray", *, loop: bool) -> "np.ndarray":

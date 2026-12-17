@@ -62,10 +62,13 @@ from isekai.foundation.run import (
     is_sidecar,
     is_video_file,
     next_video,
+    numbered_videos,
     rendered_seeds,
+    segment_file,
     video_at,
     video_file,
     video_numbers,
+    video_segments,
     video_stem,
 )
 from isekai.interface.cli import build_parser, dispatch
@@ -541,6 +544,22 @@ def test_video_files_count_as_no_render(tmp_path: Path) -> None:
     assert rendered_seeds(group, ".png") == [42]
     assert rendered_seeds(group, ".mp4") == []
     assert not any(is_sidecar(path) for path in group.iterdir())
+
+
+@pytest.mark.spec("video:files:a-segments-clip-holds-its-videos-number")
+def test_a_segments_clip_holds_its_videos_number(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    _held(group, "42.png", "42.video-1.raw-2.mp4", "7.video-2.raw-1.mp4")
+
+    assert segment_file(group, 42, 1, 2) == group / "42.video-1.raw-2.mp4"
+    assert video_segments(group, 42, 1) == [group / "42.video-1.raw-2.mp4"]
+    assert next_video(group, 42) == 2
+    assert numbered_videos(group) == [(7, 2), (42, 1)]
+    assert is_video_file("42.video-1.raw-2.mp4")
+    for name in ("042.video-1.raw-2.mp4", "42.video-1.raw-0.mp4", "42.video-1.raw-"):
+        assert not is_video_file(name)
+    assert rendered_seeds(group, ".png") == [42]
+    assert rendered_seeds(group, ".mp4") == []
 
 
 @pytest.mark.spec_exempt("structural: a clip's path names its run and its video")
@@ -1554,6 +1573,33 @@ def test_video_discard_of_one_video_leaves_every_other_file(
 
     assert deleted == Deleted(gone, [])
     assert _names(group) == sorted(set(before) - {path.name for path in gone})
+
+
+@pytest.mark.spec("video:discard:a-chains-raw-clips-go-with-it")
+def test_a_discard_takes_a_chains_raw_clips(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    _held(group, "42.png")
+    _video(group, 1, "42.png", ".raw-1.mp4")
+    _video(group, 2, "42.png", VIDEO_CLIP)
+
+    deleted = delete_video(group / "42.video-1.mp4")
+
+    assert deleted == Deleted(
+        [group / "42.video-1.raw-1.mp4", group / "42.video-1.json"], []
+    )
+    assert _names(group) == ["42.png", "42.video-2.json", "42.video-2.mp4"]
+
+    # A chain with no record names each raw clip it holds, as the file to delete.
+    _edit(group, 1, "42.png")
+    _held(group, "42.video-3.raw-1.mp4", "42.video-3.raw-2.mp4")
+    before = _names(group)
+
+    with pytest.raises(Refusal, match="has no record") as refused:
+        discard_edit(group / "42.edit-1.png")
+
+    raws = (shlex.quote(str(group / f"42.video-3.raw-{n}.mp4")) for n in (1, 2))
+    assert f"delete {' '.join(raws)}" in str(refused.value)
+    assert _names(group) == before
 
 
 @pytest.mark.spec_exempt("structural: a path naming no video deletes nothing")

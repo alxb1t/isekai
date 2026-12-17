@@ -151,6 +151,21 @@ def test_take_back_refuses_a_made_or_paid_video_naming_what_to_run(
 
 
 @pytest.mark.spec("ui:video:take-back-refuses-a-made-or-paid-video")
+def test_take_back_refuses_a_chain_holding_a_segment(tmp_path: Path) -> None:
+    image, clip = _queued(tmp_path, "queued")
+    (image.parent / "42.video-1.raw-1.mp4").write_bytes(b"x")
+    held = _names(image.parent)
+    runs = shlex.quote(str(tmp_path / "runs"))
+
+    with pytest.raises(Refusal) as refused:
+        _take_back(clip)
+
+    assert "it holds a paid segment of its chain" in str(refused.value)
+    assert f"`python -m isekai render --videos {runs}`" in str(refused.value)
+    assert _names(image.parent) == held
+
+
+@pytest.mark.spec("ui:video:take-back-refuses-a-made-or-paid-video")
 def test_take_back_refuses_a_record_it_cannot_read_naming_the_discard(
     tmp_path: Path,
 ) -> None:

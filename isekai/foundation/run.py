@@ -74,6 +74,7 @@ from isekai.foundation.layout import (
     VIDEO_CLIP,
     VIDEO_RAW,
     VIDEO_RECORD,
+    VIDEO_SEGMENT,
     VIDEO_STEM,
     VIDEO_SUFFIXES,
     EditRef,
@@ -111,6 +112,7 @@ from isekai.foundation.layout import (
     render_record,
     rendered,
     rendered_seeds,
+    segment_file,
     sheet_of,
     sidecars,
     source_copy,
@@ -119,6 +121,7 @@ from isekai.foundation.layout import (
     video_at,
     video_file,
     video_numbers,
+    video_segments,
     video_stem,
 )
 from isekai.foundation.names import (
@@ -193,6 +196,7 @@ __all__ = [
     "VIDEO_CLIP",
     "VIDEO_RAW",
     "VIDEO_RECORD",
+    "VIDEO_SEGMENT",
     "VIDEO_STEM",
     "VIDEO_SUFFIXES",
     "WD14",
@@ -259,6 +263,7 @@ __all__ = [
     "run_at",
     "run_id",
     "runs_in",
+    "segment_file",
     "sheet_of",
     "sidecars",
     "slug",
@@ -271,6 +276,7 @@ __all__ = [
     "video_at",
     "video_file",
     "video_numbers",
+    "video_segments",
     "video_stem",
 ]
 

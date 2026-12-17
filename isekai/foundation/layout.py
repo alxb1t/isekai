@@ -346,17 +346,32 @@ VIDEO_RECORD = ".json"
 # video its clip's path still names.
 VIDEO_SUFFIXES = (VIDEO_CLIP, VIDEO_RAW, VIDEO_RECORD)
 
+# A segment's clip of a chain, `<seed>.video-<k>.raw-<n>.mp4`: the pod's clip of
+# the video's segment `n`, kept until the video is finished.
+VIDEO_SEGMENT = re.compile(
+    r"^(?P<seed>[0-9]+)\.video-(?P<k>[1-9][0-9]*)\.raw-(?P<n>[1-9][0-9]*)\.mp4$"
+)
+
+
+def _video_named(name: str) -> re.Match[str] | None:
+    """Return the seed and number `name` spells as a video's file, or None.
+
+    e.g. "42.video-1.raw-2.mp4" -> seed "42", k "1"; "42.edit-1.json" -> None
+    """
+    for suffix in VIDEO_SUFFIXES:
+        named = VIDEO_STEM.fullmatch(name.removesuffix(suffix))
+        if name.endswith(suffix) and named:
+            return named
+    return VIDEO_SEGMENT.fullmatch(name)
+
 
 def is_video_file(name: str) -> bool:
     """Return whether `name` is a file of a video of a render's seed.
 
-    e.g. "42.video-1.raw.mp4" -> True; "42.video-0.mp4", "x.video-1.json" -> False
+    e.g. "42.video-1.raw-2.mp4" -> True; "42.video-0.mp4", "x.video-1.json" -> False
     """
-    for suffix in VIDEO_SUFFIXES:
-        named = VIDEO_STEM.fullmatch(name.removesuffix(suffix))
-        if name.endswith(suffix) and named and is_seed(named["seed"]):
-            return True
-    return False
+    named = _video_named(name)
+    return named is not None and is_seed(named["seed"])
 
 
 def video_stem(seed: int, k: int) -> str:
@@ -375,37 +390,56 @@ def video_file(group: Path, seed: int, k: int, suffix: str) -> Path:
     return group / f"{video_stem(seed, k)}{suffix}"
 
 
+def segment_file(group: Path, seed: int, k: int, n: int) -> Path:
+    """Return the path of segment `n`'s clip of video `k` of `seed`, in `group`.
+
+    e.g. (group, 42, 1, 2) -> 42.video-1.raw-2.mp4
+    """
+    return group / f"{video_stem(seed, k)}.raw-{n}.mp4"
+
+
+def video_segments(group: Path, seed: int, k: int) -> list[Path]:
+    """Return the segment clips of video `k` of `seed` in `group`, by segment.
+
+    e.g. a group holding 42.video-1.raw-2.mp4 and 42.video-1.raw-1.mp4
+    -> [42.video-1.raw-1.mp4, 42.video-1.raw-2.mp4]
+    """
+    if not group.is_dir():
+        return []
+    found: dict[int, Path] = {}
+    for name in os.listdir(group):
+        named = VIDEO_SEGMENT.fullmatch(name)
+        if named and (int(named["seed"]), int(named["k"])) == (seed, k):
+            found[int(named["n"])] = group / name
+    return [found[n] for n in sorted(found)]
+
+
 def video_numbers(group: Path, seed: int) -> list[int]:
     """Return the numbers of `seed`'s videos that hold any file in `group`, ascending.
 
-    A listing: a clip, a pod's clip or a record each holds its number.
-    e.g. a group holding 42.video-1.json and 42.video-3.mp4 -> [1, 3]
+    A listing: a clip, a pod's clip, a segment's clip or a record each holds its number.
+    e.g. a group holding 42.video-1.json and 42.video-3.raw-1.mp4 -> [1, 3]
     """
     if not group.is_dir():
         return []
     found: set[int] = set()
     for name in os.listdir(group):
-        for suffix in VIDEO_SUFFIXES:
-            match = VIDEO_STEM.fullmatch(name.removesuffix(suffix))
-            if name.endswith(suffix) and match and int(match["seed"]) == seed:
-                found.add(int(match["k"]))
-                break
+        named = _video_named(name)
+        if named and int(named["seed"]) == seed:
+            found.add(int(named["k"]))
     return sorted(found)
 
 
 def numbered_videos(group: Path) -> list[tuple[int, int]]:
     """Return the seed and number of each video holding a file in `group`, ascending.
 
-    e.g. a group holding 42.video-1.json and 7.video-3.mp4 -> [(7, 3), (42, 1)]
+    e.g. a group holding 42.video-1.json and 7.video-3.raw-1.mp4 -> [(7, 3), (42, 1)]
     """
     found: set[tuple[int, int]] = set()
     for name in os.listdir(group):
-        if not is_video_file(name):
-            continue
-        for suffix in VIDEO_SUFFIXES:
-            named = VIDEO_STEM.fullmatch(name.removesuffix(suffix))
-            if name.endswith(suffix) and named:
-                found.add((int(named["seed"]), int(named["k"])))
+        named = _video_named(name)
+        if named and is_seed(named["seed"]):
+            found.add((int(named["seed"]), int(named["k"])))
     return sorted(found)
 
 
@@ -418,13 +452,15 @@ def next_video(group: Path, seed: int) -> int:
 def delete_videos(group: Path, seed: int, numbers: Iterable[int]) -> list[Path]:
     """Delete each file of the videos `numbers` of `seed` in `group`; return those gone.
 
-    Each goes in the order of `VIDEO_SUFFIXES`.
-    e.g. (group, 42, [1]), still queued -> [42.video-1.json]
+    Each goes in the order of `VIDEO_SUFFIXES`, its segment clips before its record.
+    e.g. (group, 42, [1]), a chain -> [42.video-1.raw-1.mp4, 42.video-1.json]
     """
     deleted: list[Path] = []
     for number in numbers:
-        for suffix in VIDEO_SUFFIXES:
-            path = video_file(group, seed, number, suffix)
+        clip, raw, record = (
+            video_file(group, seed, number, suffix) for suffix in VIDEO_SUFFIXES
+        )
+        for path in (clip, raw, *video_segments(group, seed, number), record):
             if path.is_file():
                 path.unlink()
                 deleted.append(path)

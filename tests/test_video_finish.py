@@ -5,6 +5,7 @@ Every frame is a small array built here, so what the finish must carry is known.
 """
 
 import subprocess
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -12,7 +13,9 @@ import pytest
 
 from isekai.boundary.ffmpeg import Ffmpeg
 from isekai.foundation.refusal import Refusal
-from isekai.shared.finish import FADE, close, finish, match
+from isekai.pipeline.video import finish as finish_video
+from isekai.shared.finish import FADE, close, finish, join, match
+from tests.test_video_session import HEIGHT, NOW, STILL, WIDTH, _group, _video
 
 ENCODERS = b"""Encoders:
  V..... = Video
@@ -191,3 +194,57 @@ def test_finish_a_one_way_clip_is_not_faded() -> None:
     assert (finish(frames, still, loop=False) == matched).all()
     assert (finish(frames, still, loop=True) == close(matched)).all()
     assert (close(matched) != matched).any()
+
+
+def _levels(*levels: int) -> np.ndarray:
+    """Return a clip of one 4-pixel square frame for each of `levels`."""
+    return np.stack([np.full((4, 4, 3), level, np.uint8) for level in levels])
+
+
+@pytest.mark.spec("video:finish:a-chain-is-joined-then-matched")
+def test_join_drops_each_later_segments_first_frame() -> None:
+    # Each later clip starts on the frame the one before ended on.
+    clips = [_levels(1, 2, 3), _levels(3, 4, 5, 6), _levels(6, 7)]
+
+    assert join(clips)[:, 0, 0, 0].tolist() == [1, 2, 3, 4, 5, 6, 7]
+    assert (join(clips[:1]) == clips[0]).all()
+
+
+@dataclass
+class Segments:
+    """A `Codec` reading each clip as `counts` names, in a colour off the still's."""
+
+    counts: dict[str, int]
+    writes: list[bytes] = field(default_factory=list)
+
+    def check(self) -> None:
+        pass
+
+    def read(self, clip: Path, width: int, height: int) -> bytes:
+        return np.full(
+            (self.counts[clip.name], height, width, 3), 100, np.uint8
+        ).tobytes()
+
+    def write(
+        self, path: Path, frames: bytes, width: int, height: int, fps: int
+    ) -> None:
+        self.writes.append(frames)
+        path.write_bytes(b"the finished video")
+
+
+@pytest.mark.spec("video:finish:a-chain-is-joined-then-matched")
+def test_a_chain_is_joined_then_matched(tmp_path: Path) -> None:
+    video = _video(_group(tmp_path / "runs"), recipe="oneway-wan", seconds=10)
+    raws = video.raws(video.read())
+    for raw in raws:
+        raw.write_bytes(b"a segment")
+    codec = Segments({raws[0].name: 160, raws[1].name: 161})
+
+    assert finish_video(video, video.read(), codec, now=NOW) == video.clip
+
+    (written,) = codec.writes
+    frames = np.frombuffer(written, np.uint8).reshape(-1, HEIGHT, WIDTH, 3)
+    assert len(frames) == 320
+    assert np.abs(frames.mean((1, 2)) - STILL).max() < 2
+    assert video.read()["outcome"] == "made"
+    assert not any(raw.exists() for raw in raws)

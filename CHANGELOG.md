@@ -16,6 +16,10 @@ its new digest.
 - Both recipes are re-pinned, their manifests alone changed, so a queued video of either is stale: `loop-wan` at
   `2911bff9bf0216a06f4a008a44a06405ad3a74c81ba3afca47759c5e17420ee5`, `oneway-wan` at
   `3aa1772e55596259d367686603f74eed25a4399ded79de552341a01e4ff45374`.
+- A video past 5 s is a chain: each segment starts from the last frame of the one before and is kept as
+  `<seed>.video-<k>.raw-<n>.mp4` before it is read, and a stopped session resumes at the first not kept (0212 D4).
+- The finish joins a chain's clips, each later one without its first frame, then matches the whole (0212 D5); the
+  byte-writer guard names `keep` as the one writer of `isekai/pipeline/video.py` (0212 D9).
 
 ## [0.94.0] - 2026-12-17
 
