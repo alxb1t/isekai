@@ -217,3 +217,332 @@ A delete leaves no likeness behind
 - **Layers:** unit
 - **WHEN** an edit is deleted and a video record of its seed cannot be read, or a video of the seed has no record
 - **THEN** the delete is refused, and every file stays
+
+### Requirement: The Mac reads and writes a video with its own ffmpeg
+
+The system SHALL read a clip and write a video with the Mac's `ffmpeg`, and SHALL refuse a video session before
+anything is rented when `ffmpeg` is missing or has no `libx264`, naming `brew install ffmpeg`. It SHALL read a clip as
+a local MP4 file alone, scaled to the record's size, SHALL refuse one of more than 320 frames, and SHALL write a video
+whole or not at all: h264 from `libx264`, CRF 14, `yuv420p`, 32 frames a second and no sound.
+
+A missing tool found after the pod is paid for loses the clip's money. A clip is a rented machine's bytes, and a file
+that `ffmpeg` is left to guess the form of can name other files on this one
+([D35](../../../docs/decisions.md#d35--the-pods-operator-is-a-trust-boundary-accepted-knowingly)).
+
+#### Scenario: no ffmpeg is refused
+- **Key:** `video:ffmpeg:missing-is-refused`
+- **Layers:** unit
+- **WHEN** a video session starts and no `ffmpeg` is found
+- **THEN** it is refused, naming `brew install ffmpeg`, and nothing is rented
+
+#### Scenario: an ffmpeg without libx264 is refused
+- **Key:** `video:ffmpeg:no-libx264-is-refused`
+- **Layers:** unit
+- **WHEN** the `ffmpeg` found lists no `libx264` encoder
+- **THEN** the session is refused, naming `brew install ffmpeg`, and nothing is rented
+
+#### Scenario: a clip is read as a file alone
+- **Key:** `video:ffmpeg:a-clip-is-read-as-a-file`
+- **Layers:** unit
+- **WHEN** a clip is read
+- **THEN** the command names the `mp4` form and allows the `file` protocol alone
+- **AND** output that is no whole number of frames is refused
+
+#### Scenario: a video is written whole
+- **Key:** `video:ffmpeg:a-video-is-written-whole`
+- **Layers:** unit
+- **WHEN** frames are written
+- **THEN** the command encodes `libx264` at CRF 14, `yuv420p`, 32 frames a second, with no sound
+- **AND** a write that fails leaves no file under the video's name
+
+### Requirement: A video's finish takes it to the still's colours and closes its loop
+
+The system SHALL, on the Mac and before a video is written, take every frame's colours to those of its source scaled to
+the clip's size by lanczos, and then fade the last twelve frames into the first.
+
+The pod's clip drifts from the still's colours and steps where its loop turns. Both are put right from the still, which
+never left this machine as it is.
+
+#### Scenario: the colours are the still's
+- **Key:** `video:finish:the-colours-are-the-stills`
+- **Layers:** unit
+- **WHEN** frames whose channels are shifted from the still are finished
+- **THEN** each channel of each frame comes back to the still's levels, within two levels on average
+
+#### Scenario: the loop is closed
+- **Key:** `video:finish:the-loop-is-closed`
+- **Layers:** unit
+- **WHEN** frames are finished
+- **THEN** the last twelve step evenly toward the first
+- **AND** the first frame takes no share of another
+
+### Requirement: A video session has a pod and a volume of its own
+
+The system SHALL open a video session from `video/gpunit.toml`, a project of its own on the image `gpunit.toml` names:
+cards of at least 32 GB, a host of at least 48 GB, CUDA 12.8, at most $1.10 an hour, a ceiling of two hours inside a
+four-hour window over a 70 GB volume, and the pod's port 8188 on 8189 here. It SHALL set no telemetry switch, open no
+volume, refuse a port 8189 that answers before anything is rented, close on every way out and end at its limit.
+
+The video's models and cards are not the image's, and a video session runs beside an image session, so each needs a
+pod, a volume and a port of its own. The operator opens and closes the volume, as for images.
+
+#### Scenario: the spec states the pod
+- **Key:** `video:pod:the-spec-states-the-pod`
+- **Layers:** unit
+- **WHEN** `video/gpunit.toml` is read
+- **THEN** it names the project, cards, floors, price, window and ports above
+- **AND** its image is `gpunit.toml`'s, and it sets no telemetry switch
+
+#### Scenario: the ceiling ends inside the window
+- **Key:** `video:pod:the-ceiling-ends-inside-the-window`
+- **Layers:** unit
+- **WHEN** `video/gpunit.toml` is read
+- **THEN** its ceiling is at most three hours, and with its timeout is shorter than its volume ceiling
+
+#### Scenario: a busy port is refused
+- **Key:** `video:pod:a-busy-port-is-refused`
+- **Layers:** unit
+- **WHEN** something already answers on 8189
+- **THEN** the session is refused before anything is finished or rented
+
+#### Scenario: every exit closes the session
+- **Key:** `video:pod:every-exit-closes-the-session`
+- **Layers:** unit
+- **WHEN** the endpoint never answers, or the limit passes inside the session
+- **THEN** the session's block is left and the session closes
+- **AND** every video it did not take stays queued
+
+### Requirement: The video's models are landed over SSH by the image's own fetcher
+
+The system SHALL, once the endpoint answers and before any video is made, send `config/video_models.json` over the
+session's SSH and run the image's fetcher on it, up to three tries 15 s apart. When every try fails it SHALL end the
+session and leave every video queued. It SHALL never wait for a password, and SHALL print the pod's lines with their
+printable characters alone.
+
+The image fetches its own manifest at boot and names no other, and a rebuild costs more than the image models' two
+minutes. The fetcher verifies every byte it lands.
+
+#### Scenario: the manifest is landed first
+- **Key:** `video:landing:the-manifest-is-landed-first`
+- **Layers:** unit
+- **WHEN** a session's endpoint answers
+- **THEN** the image's fetcher is run on the pod with the manifest on its standard input, before any upload
+
+#### Scenario: a failed try is tried again
+- **Key:** `video:landing:a-failed-try-is-tried-again`
+- **Layers:** unit
+- **WHEN** the first try fails and the second succeeds
+- **THEN** the session makes its videos
+
+#### Scenario: three failures end the session
+- **Key:** `video:landing:three-failures-end-the-session`
+- **Layers:** unit
+- **WHEN** every one of three tries fails
+- **THEN** the session is refused and closes
+- **AND** every video stays queued
+
+### Requirement: A video is made from its still, and its paid clip is kept first
+
+The system SHALL make a queued video by uploading its source with its metadata stripped, running the recipe's graph
+with only the still, the size, the prompt, the seed and the output's name set, and waiting at most 1 800 s. It SHALL
+write the pod's clip as the video's raw file before anything reads it, record the graph's digest, the runtime and the
+seconds, write the finished video, record it made and then delete the raw file. A fault of the Mac's disk while the
+clip or a failure is written SHALL end the session, refused, naming the retry.
+
+A clip is paid for when it lands. Kept first, it survives any fault on the Mac, and the record says what shaped it.
+
+#### Scenario: a video is made
+- **Key:** `video:making:a-video-is-made`
+- **Layers:** unit
+- **WHEN** a session makes a queued video
+- **THEN** its clip is written and its record reads `made`, with the graph's digest, the runtime and the seconds
+- **AND** no raw file is left
+
+#### Scenario: the raw clip is written first
+- **Key:** `video:making:the-raw-clip-is-written-first`
+- **Layers:** unit
+- **WHEN** the pod's clip lands
+- **THEN** it is on disk as the raw file before it is read
+
+#### Scenario: a fault on the Mac keeps the clip
+- **Key:** `video:making:a-fault-on-the-mac-keeps-the-clip`
+- **Layers:** unit
+- **WHEN** finishing a landed clip fails
+- **THEN** the raw file stays and the record stays `queued`
+- **AND** the session goes on to the next video, and exits 1
+
+### Requirement: A video that fails on the pod stays failed
+
+The system SHALL record a video `failed`, with its reason, when the endpoint refuses its graph or gives no clip. It
+SHALL then ask the endpoint for its report, and with no answer SHALL end the session, leaving the rest queued. No
+session SHALL take a failed video. A transient failure of the transport, a closed tunnel, a server error or the
+deadline, SHALL leave the video `queued`, count as a failure, and ask for the report the same way.
+
+The paid stage is never retried on its own
+([D21](../../../docs/decisions.md#d21--retries-follow-what-can-fail)), and a dead endpoint would fail every video after
+it.
+
+#### Scenario: a failed video records why
+- **Key:** `video:failing:a-failed-video-records-why`
+- **Layers:** unit
+- **WHEN** the endpoint refuses one video's graph and still answers
+- **THEN** its record reads `failed` with the reason
+- **AND** the next video is made, and the session exits 1
+
+#### Scenario: a silent endpoint ends the session
+- **Key:** `video:failing:a-silent-endpoint-ends-the-session`
+- **Layers:** unit
+- **WHEN** a video fails and the endpoint no longer answers
+- **THEN** the session closes, and the videos after it stay `queued`
+
+#### Scenario: a failed video is not taken
+- **Key:** `video:failing:a-failed-video-is-not-taken`
+- **Layers:** unit
+- **WHEN** a session starts over a failed video with no raw file
+- **THEN** it is not made, and its record is unchanged
+
+### Requirement: `render --videos` renders the queued videos alone, free work first
+
+The system SHALL, given `isekai render --videos <runs>…`, make every queued video of those runs roots in one session
+and nothing an approval lacks. Before renting it SHALL finish every video whose raw file is on disk, and SHALL refuse
+the whole session for a video record it cannot read, a source gone or changed of a video to finish or make, or a queued
+video's recipe that differs from its record's. It SHALL rent nothing when such a finish fails. `--without <video>` SHALL
+keep that video out of both.
+
+A pod is rented only for work that can be done on it, and a clip already paid for costs nothing to finish. A request
+beside `--videos`, or a `--without` naming no video of the session, is a mistake a session would pay for.
+
+#### Scenario: the queued videos alone are made
+- **Key:** `video:session:queued-videos-alone`
+- **Layers:** unit
+- **WHEN** a runs root holds a queued video, a made one and an approval short of its count
+- **THEN** the queued video is made and nothing else is rendered
+
+#### Scenario: a clip left by a fault is finished free
+- **Key:** `video:session:a-left-clip-is-finished-free`
+- **Layers:** unit
+- **WHEN** a video's raw file is on disk and nothing else is queued
+- **THEN** it is finished and recorded `made`, the raw file deleted
+- **AND** nothing is rented
+
+#### Scenario: a failed free finish rents nothing
+- **Key:** `video:session:a-failed-free-finish-rents-nothing`
+- **Layers:** unit
+- **WHEN** finishing a left clip fails while another video is queued
+- **THEN** nothing is rented, and the raw file stays with its video `queued`
+- **AND** the refusal names `--without` for that video
+
+#### Scenario: a stale record refuses the session
+- **Key:** `video:session:a-stale-record-refuses`
+- **Layers:** unit
+- **WHEN** a queued video's source is gone or changed, its recipe differs or its record cannot be read
+- **THEN** the session is refused naming that video, and nothing is rented
+
+#### Scenario: without takes a video out
+- **Key:** `video:session:without-takes-a-video-out`
+- **Layers:** unit
+- **WHEN** `--without` names one of two queued videos
+- **THEN** the other is made, and the named one stays `queued`
+
+#### Scenario: a wrong argument is refused
+- **Key:** `video:session:a-wrong-argument-is-refused`
+- **Layers:** unit
+- **WHEN** `--videos` is given a request, or a `--without` that names no video it would make or finish
+- **THEN** it is refused before anything is rented
+
+#### Scenario: nothing queued rents nothing
+- **Key:** `video:session:nothing-queued-rents-nothing`
+- **Layers:** unit
+- **WHEN** no video of the runs roots is queued or left with a raw file
+- **THEN** it says so, rents nothing and exits 0
+
+### Requirement: A video session's limit and price are estimated from its videos
+
+The system SHALL bound a video session by `--limit`, or else 1.5 times a boot, the models' landing, each video at the
+median seconds of the collection's last made videos and never below the configured time, and a teardown; never below
+the pod's provisioning hold plus five minutes, and at most `video/gpunit.toml`'s ceiling. It SHALL refuse a `--limit`
+outside those bounds, and SHALL print the limit and the price before it rents, saying when the estimate is above the
+limit that the session ends before every video is made.
+
+A bound that never runs short is worth a price a little high
+([D26](../../../docs/decisions.md#d26--renders-run-on-a-rented-gpu)). The price is made at the spec's highest hourly
+price and the volume's rate, so it is a bound and no forecast.
+
+#### Scenario: the limit is estimated
+- **Key:** `video:limit:the-limit-is-estimated`
+- **Layers:** unit
+- **WHEN** a session is opened over two queued videos with no recorded duration
+- **THEN** its limit is 1.5 times the boot, the landing, two configured videos and the teardown
+
+#### Scenario: a limit outside the bounds is refused
+- **Key:** `video:limit:a-limit-outside-the-bounds-is-refused`
+- **Layers:** unit
+- **WHEN** `--limit` is above the video ceiling or below the floor
+- **THEN** it is refused, naming the bound, and nothing is rented
+
+#### Scenario: the price is printed
+- **Key:** `video:limit:the-price-is-printed`
+- **Layers:** unit
+- **WHEN** a session is about to rent
+- **THEN** standard error names its videos, its limit and the price about and at most
+
+### Requirement: A video session writes its record apart from a render's
+
+The system SHALL write each collection's video session to `<collection>/video-sessions/`, in the form of a render
+session's record and with its lock, id and log rules, each image entry naming the run, flow, version and seed of a
+made video. Under `--progress json` it SHALL report the steps and lines a render session does.
+
+The app reads every record of `sessions/` as a render, so a video session's record there would be read wrongly. One
+form means one reader for both.
+
+#### Scenario: the record is written apart
+- **Key:** `video:record:written-apart`
+- **Layers:** unit
+- **WHEN** a video session makes a video
+- **THEN** `video-sessions/` holds its record with that video and the outcome `done`
+- **AND** `sessions/` gains no file
+
+#### Scenario: progress is reported
+- **Key:** `video:record:progress-is-reported`
+- **Layers:** unit
+- **WHEN** a video session runs under `--progress json`
+- **THEN** standard output carries the pod's and teardown's steps and a line per video made
+
+### Requirement: A video session holds its runs roots against a delete and a cancel
+
+The system SHALL, while a video session holds a runs root, from before it finds its videos until it ends and whether or
+not it rents, refuse to delete a video there or an image that has videos, and to cancel an approval there, in the
+terminal and in the app.
+
+A delete under a running session would take the record or the source of a clip being paid for, as beside a live render
+([D74](../../../docs/decisions.md#d74--a-terminal-delete-or-cancel-refuses-beside-a-live-render)).
+
+#### Scenario: a delete is refused
+- **Key:** `video:held:a-delete-is-refused`
+- **Layers:** unit
+- **WHEN** `discard` names a video, a render with a video or an edit with one, under a held runs root
+- **THEN** it is refused, saying a video session is running, and every file stays
+
+#### Scenario: a free finish holds its root
+- **Key:** `video:held:a-free-finish-holds-its-root`
+- **Layers:** unit
+- **WHEN** `discard` names a video while a session that rents nothing is finishing its clip
+- **THEN** it is refused, and every file stays
+
+#### Scenario: an image with no video goes
+- **Key:** `video:held:an-image-with-no-video-goes`
+- **Layers:** unit
+- **WHEN** `discard` names a render with no video under a held runs root
+- **THEN** it is deleted
+
+#### Scenario: a cancel is refused
+- **Key:** `video:held:a-cancel-is-refused`
+- **Layers:** unit
+- **WHEN** `approve --cancel` names a run under a held runs root
+- **THEN** it is refused, saying a video session is running, and the approval stays
+
+#### Scenario: the app refuses the same
+- **Key:** `video:held:the-app-refuses-the-same`
+- **Layers:** unit
+- **WHEN** the app is asked to delete a render with a video, or to cancel an approval, while a video session holds it
+- **THEN** it refuses, and every file stays

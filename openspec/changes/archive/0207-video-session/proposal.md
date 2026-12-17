@@ -1,5 +1,6 @@
 ---
 bump: minor
+version: v0.90
 after: [0206-video-request]
 ---
 
