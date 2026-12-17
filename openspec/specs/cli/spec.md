@@ -369,11 +369,11 @@ a tag list are the photograph's, so their lines name no flow.
 
 ### Requirement: A render with no request renders every approval short of its count
 
-The system SHALL, when the rendering verb names one or more collections' runs roots and no request, render in one
-session, collection after collection in the order named, for every run of each and every flow its directory holds whose
-newest approval holds fewer images than its count; SHALL skip a run that has no directory for a flow; and SHALL leave
-out a flow a run holds without an approval, naming the run and the flow on standard error. A request
-`<flow>=<count|source>` SHALL keep its meaning beside one runs root, and SHALL be refused beside a second. Each
+The system SHALL, when the rendering verb names one or more collections' runs roots, no request and no `--videos`,
+render in one session, collection after collection in the order named, for every run of each and every flow its
+directory holds whose newest approval holds fewer images than its count; SHALL skip a run that has no directory for a
+flow; and SHALL leave out a flow a run holds without an approval, naming the run and the flow on standard error. A
+request `<flow>=<count|source>` SHALL keep its meaning beside one runs root, and SHALL be refused beside a second. Each
 `--without <runs>/<run-id>/<flow>` SHALL take that run's flow out of what renders, and a damaged approval it names SHALL
 be refused all the same; a `--without` under no runs root the verb names, one naming no run's flow, and one beside a
 request SHALL be refused before anything is rented. The command the session's limit names for the rest SHALL carry

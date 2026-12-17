@@ -11,18 +11,52 @@ import signal
 import socket
 import subprocess
 import sys
+import time
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from isekai.boundary.comfy import ComfyClient, ComfyTransport
+from isekai.boundary.ffmpeg import Codec, Ffmpeg
+from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import REPOSITORY
 
 # How long ComfyUI gets to answer through the tunnel, and how often it is asked.
 WAIT_S = 300
 POLL_S = 5.0
+
+# How often the video's models are sent, and the seconds between two tries.
+LAND_TRIES = 3
+RETRY_S = 15.0
+
+# Run over SSH with the manifest on standard input: the image's own fetcher lands it.
+# An SSH session does not carry the image's PATH, so the Python is named whole.
+LAND_SCRIPT = """set -e
+cat > /opt/isekai/video_models.json
+/opt/ComfyUI/.venv/bin/python -u /opt/isekai/isekai/boundary/provision.py \\
+  fetch --models-dir /opt/ComfyUI/models /opt/isekai/video_models.json
+"""
+
+
+class Pod(Protocol):
+    """What a session reads of gpunit's open session."""
+
+    @property
+    def image(self) -> str:
+        """Return the image the pod booted."""
+        ...
+
+    @property
+    def ssh(self) -> tuple[str, ...]:
+        """Return the `ssh` argv that reaches the pod."""
+        ...
+
+    def port(self, remote: int) -> int:
+        """Return the local port `remote` is forwarded to."""
+        ...
+
 
 # What `gpunit.session` takes and yields, as `isekai render` calls it: the
 # repository, the environment, where its lines go, and the session's limit.
@@ -119,10 +153,53 @@ class Seams:
     watchdog_s: float | None = None
     wait_s: float = WAIT_S
     poll_s: float = POLL_S
+    codec: Codec = Ffmpeg()
+    ssh_run: Callable[..., subprocess.CompletedProcess[bytes]] = subprocess.run
+    retry_s: float = RETRY_S
 
 
 # Where each line of gpunit's output goes, without its newline.
 Say = Callable[[str], None]
+
+
+def land_models(
+    ssh: Sequence[str],
+    manifest: bytes,
+    say: Say,
+    *,
+    run: Callable[..., subprocess.CompletedProcess[bytes]],
+    pause_s: float,
+) -> None:
+    """Land `manifest` on the pod through `ssh`; refuse after `LAND_TRIES` failed tries.
+
+    `run` is `subprocess.run`, which kills the child when the watchdog interrupts.
+    Each line the pod writes reaches `say` with its printable characters alone, and
+    no try waits for a password.
+    """
+    argv = [ssh[0], *"-o BatchMode=yes -o ConnectTimeout=10".split(), *ssh[1:]]
+    reason = ""
+    for tried in range(1, LAND_TRIES + 1):
+        done = run(
+            [*argv, LAND_SCRIPT],
+            input=manifest,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+        lines = (done.stdout or b"").decode(errors="replace").splitlines()
+        for line in lines:
+            say("".join(char for char in line if char.isprintable()))
+        if done.returncode == 0:
+            return
+        reason = f"exit {done.returncode}"
+        if tried < LAND_TRIES:
+            say(f"the video's models did not land ({reason}); trying again")
+            time.sleep(pause_s)
+    raise Refusal(
+        f"the video's models did not land on the pod in {LAND_TRIES} tries "
+        f"({reason}); the session ends, and every video stays queued"
+    )
+
 
 # gpunit's documented line for a refusal, `<UTC> refused: <reason>`, for callers
 # to parse; isekai's own `refused:` lines carry no time.

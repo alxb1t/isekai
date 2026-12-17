@@ -158,6 +158,7 @@ class ReviewRoutes:
             "approved_at": _saved(approved),
             # Why *Cancel approve* is disabled, or null while it can run.
             "cancel": self.surface.rendering(collection)
+            or self.surface.filming(collection)
             or cancellable(one.run, one.flow.id),
             "budget": _budget(budget),
         }
@@ -252,7 +253,7 @@ class ReviewRoutes:
         }
 
     def post_cancel(self, collection: str, digest: str, flow: str) -> dict[str, Any]:
-        """Turn the approval back into its draft, refused while a render runs.
+        """Turn the approval back into its draft, refused while a session runs.
 
         `back` names what the flow is left on: the draft, or for a deleted copy
         the draft or approval beneath it, null where nothing is. `cancelled` is
@@ -260,7 +261,9 @@ class ReviewRoutes:
         """
         one = self.surface.held(collection, digest, flow)
         with self.surface.draft_lock:
-            rendering = self.surface.rendering(collection)
+            rendering = self.surface.rendering(collection) or self.surface.filming(
+                collection
+            )
             if rendering is not None:
                 raise Refusal(
                     f"{rendering} Wait for it to end, then cancel the approval again."

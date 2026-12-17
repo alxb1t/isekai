@@ -221,9 +221,24 @@ and `python -m isekai render` runs it. The guide is [`docs/edit-tattoo.md`](docs
 ### A video of a render
 
 `python -m isekai video <image> --prompt <text>` requests a looping video of a finished render or a baked edit, free and
-local. `python -m isekai video --again <video>` queues a failed one again, and `python -m isekai discard <video>` deletes
-one; a discarded render or edit takes its videos with it. This build has no video session, so a requested video waits and
-nothing renders it yet. The files and the refusals are in [the data flow](docs/data-flow.md).
+local. A video session then makes every queued one on a GPU of its own, and **this spends real money**:
+
+```sh
+brew install ffmpeg                                                 # once: the Mac reads and writes each video
+uv run --directory video --env-file ../.env gpunit volume up --yes  # the video window: a 70 GB volume, for 4 hours
+uv run python -m isekai render --videos <runs>…                     # every queued video, on one pod
+uv run --directory video --env-file ../.env gpunit volume down      # when the last batch is done
+```
+
+The session prints its limit and price before it rents. Each finished video lands beside its render as
+`<seed>.video-<k>.mp4`: short, silent and looping. `--without <video>` leaves one out, and `--limit SECONDS` sets the
+bound yourself. It may run beside an image session: its pod, volume and local port, 8189, are its own.
+
+The pod's clip is kept on disk before anything can fail it, and a session that finds one finishes it free, before it
+rents. `python -m isekai video --again <video>` queues a failed video again, and `python -m isekai discard <video>`
+deletes one; a discarded render or edit takes its videos with it, and while a video session holds the collection a
+delete that takes a video is refused. If a teardown fails, `uv run --directory video --env-file ../.env gpunit down`
+deletes what the session left. The files and the refusals are in [the data flow](docs/data-flow.md).
 
 ### A collection of photographs, through both flows
 
@@ -339,7 +354,7 @@ Prepare reaches the local Ollama, and refuses before it starts when nothing answ
 - `--cancel` — on `approve`: turn each flow's newest approval back into its draft instead, refusing one
   anything was made from; a copy is deleted, as `--from` copies the source's newest approval again, leaving the
   flow on what lies beneath it, which the line names; a flow at its draft is left as it is, and the line says so;
-  a run is refused while a render session holds its runs root; not combinable with `--from`.
+  a run is refused while a render or a video session holds its runs root; not combinable with `--from`.
 - `--server SERVER` — the ComfyUI endpoint, reached through the tunnel; **omit it to assemble every
   prompt and stop without rendering**, which is how a whole batch is checked before anything is
   rented.
@@ -350,8 +365,9 @@ Prepare reaches the local Ollama, and refuses before it starts when nothing answ
   number is approved. A draft goes with the image it was drafted from, and leaves the flow and its sheet.
 - `--progress json` — on `tag`, `caption`, `sheet` and `prepare`: one JSON line per item's start and end on
   stdout, the prose on stderr. It is how Prepare reads a stage's progress.
-- `--session ID` — on `render`: name the session's record `<runs>/../sessions/<ID>.json`, an ID such as
-  `20261024T091200Z`; without it, the session's start in UTC names it.
+- `--session ID` — on `render`: name the session's record `<runs>/../sessions/<ID>.json`, or
+  `<runs>/../video-sessions/<ID>.json` under `--videos`, an ID such as `20261024T091200Z`; without it, the session's
+  start in UTC names it.
 - `--new-version` — on `caption`, `tag`, `sheet` and `review`, write the next numbered version of
   what that verb writes, and nothing another verb writes, instead of doing nothing. Every stage decides whether it is done by a directory listing, so re-running one is
   free.
@@ -377,16 +393,16 @@ It installs everything a run needs, because the local tagger's stack and the rev
 are declared dependencies. There is no extra to opt into, and the evaluator adds no package to the
 list.
 
-**System dependencies — two, and no verb needs both.**
+**System dependencies.**
 
 | binary | needed by | absent means |
 |---|---|---|
 | `ollama` | ① of every flow, for the reader and the hosted tagger | stage ① refuses, naming the command that creates the model |
 | `node` | `isekai ui`, to build the bundle once | that verb refuses, naming the install |
+| `ffmpeg`, with `libx264` | `isekai render --videos` | it refuses before it rents, naming `brew install ffmpeg` |
 
-*(There were three. `claude` was the first, and v0.22 removed the arm that needed it.)* Each refuses
-rather than assuming, and neither is a Python dependency — `uv sync` cannot install either, which is
-why each refusal names the command that does.
+Each refuses rather than assuming, and none is a Python dependency — `uv sync` cannot install them, which is
+why each refusal names what does.
 
 **To run stage ①**, install [Ollama](https://ollama.com), then, from the repository root:
 
@@ -464,6 +480,7 @@ isekai/
 │   ├── src/                   # the app; styles.css is the vendored stylesheet, Inter beside it; css/ holds the page's rules, a file a screen
 │   └── design/                # spec.md, the design the app is built to
 ├── gpunit.toml                # the render session's GPU: the pinned image, cards, floors, ceiling, volume
+├── video/gpunit.toml          # the video session's GPU, a project of its own on the same pinned image
 ├── config/                    # the files the pipeline reads
 │   ├── models.json            # the pinned, checksummed manifest — what the stack IS
 │   ├── video_models.json      # the video's manifest, apart from the image's; derived by tools/derive_video_models.py

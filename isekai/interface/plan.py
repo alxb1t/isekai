@@ -1,4 +1,4 @@
-"""The plan of a render session: its timing, its estimate and its pending edits.
+"""The plan of a session: its timing, its estimate and a render's pending edits.
 
 It reads folders and config, never a process, and never imports `render.py`, which
 imports it.
@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from isekai.boundary.pod_start import HOLD_SECONDS
-from isekai.foundation.artifacts import SessionPlan
+from isekai.foundation.artifacts import VIDEO_FILE, SessionPlan, read
 from isekai.foundation.flow import Flow, load_flow, tracked_flows
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
@@ -30,6 +30,7 @@ from isekai.foundation.run import (
 from isekai.interface.wiring import Wiring
 from isekai.pipeline.edit import duration_of, pending, records
 from isekai.pipeline.generate import duration, shortfall
+from isekai.pipeline.video import videos_of
 
 # A session's figures, and the least time an image is quoted at (D26).
 RENDER_CONFIG = REPOSITORY / "config" / "render.json"
@@ -43,13 +44,16 @@ FLOOR_S = HOLD_SECONDS + 300
 class Timing:
     """`config/render.json`: the figures, and the least time an image is quoted at.
 
-    Seconds for the boot, an image, an edit and the teardown; the limit's factor
-    over the estimate; and the volume's rate per hour.
+    Seconds for the boot, an image, an edit, a video session's landing of its
+    models, a video and the teardown; the limit's factor over the estimate; and the
+    volume's rate per hour.
     """
 
     boot_s: float
     per_image_s: float
     per_edit_s: float
+    models_s: float
+    per_video_s: float
     teardown_s: float
     limit_factor: float
     volume_rate: float
@@ -153,6 +157,45 @@ def estimate[K, E](
         seconds += count * max(median, timing.per_edit_s)
     wanted = max(FLOOR_S, math.ceil(seconds * timing.limit_factor))
     return Estimate(seconds, min(ceiling_s, wanted), wanted > ceiling_s)
+
+
+def estimate_videos(
+    videos: Mapping[Path, int],
+    recorded: Mapping[Path, Sequence[float]],
+    timing: Timing,
+    ceiling_s: int,
+) -> Estimate:
+    """Return a video session's estimate and its limit, both in seconds.
+
+    As `estimate`, keyed by runs root: the boot takes the models' landing too, and
+    each root's videos its recorded median or `per_video_s`, whichever is higher.
+    e.g. 2 videos, none recorded, boot 480, models 360, per video 360, teardown 120,
+         factor 1.5 -> Estimate(1680.0, 2520, False)
+    """
+    landed = dataclasses.replace(
+        timing,
+        boot_s=timing.boot_s + timing.models_s,
+        per_image_s=timing.per_video_s,
+    )
+    return estimate(videos, recorded, landed, ceiling_s)
+
+
+def recent_videos(runs: Path) -> list[float]:
+    """Return the seconds of the newest made videos under `runs`.
+
+    Newest first by when each record was written, so only those `RECENT` takes are
+    read.
+    """
+    found = [video.record for video in videos_of(runs) if video.record.is_file()]
+    found.sort(key=lambda path: path.stat().st_mtime, reverse=True)
+    taken: list[float] = []
+    for path in found:
+        body = read(path, VIDEO_FILE)
+        if body["outcome"] == "made" and "duration" in body:
+            taken.append(body["duration"])
+            if len(taken) == RECENT:
+                break
+    return taken
 
 
 # A collection's runs root, its run ids, and the images it renders by flow.

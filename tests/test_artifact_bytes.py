@@ -62,6 +62,7 @@ BYTE_WRITERS = {
     "isekai/pipeline/importing.py": "an imported source image",
     "isekai/pipeline/review/drafts.py": "a source image's copy",
     "isekai/pipeline/tattoos.py": "a tattoo library's outline, files and stage record",
+    "isekai/pipeline/video.py": "a video's raw clip, as the pod gave it",
     "isekai/shared/ink.py": "an ink layer's image",
 }
 

@@ -184,7 +184,7 @@ costs nothing instead of a boot.
 - **Held by:** `tests/test_generate.py::test_a_malformed_approved_sheet_is_caught_before_anything_is_rented`,
   `tests/test_generate.py::test_assembly_contacts_no_endpoint_and_writes_an_artifact`.
 - **Known breaks:** `interface/render.py`'s `_session` and `_rendered` are the free pass
-  and the paid loop, a long and a wide function each. The two differ in their wiring,
+  and the paid loop, each a wide function, and `_session` a long one. The two differ in their wiring,
   their flags, where the server sits in the argv and what a failure does: the free pass
   stops at the first, the paid loop goes on. One helper for both would save a row and
   put the argv's bytes at risk, and a queue of work appended after each paid line would
@@ -280,6 +280,8 @@ place, and an edit's request record is the one completed in place, by its sampli
   - `tests/test_artifact_bytes.py::test_only_the_contract_writes_a_run_file`
   - `tests/test_review.py::test_approving_an_approved_flow_writes_nothing`
 - **Known breaks:** `isekai/pipeline/video.py`'s `again` rewrites a failed video's record in place, queued once more.
+  The session of `isekai/interface/video_session.py` rewrites a video's record in place too, through that module:
+  what shaped the clip as the raw file lands, then `made`, or `failed` with its reason.
   `isekai/foundation/discard.py`'s `discard_render` deletes a render's image, record and every edit and video of its
   seed, and the outputs group it leaves empty or holding failure records alone, those with it, when the operator
   discards that render: a render, its edits and its videos are likenesses, so they leave the run rather than being

@@ -27,7 +27,7 @@ import re
 import signal
 import threading
 import time
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TextIO
@@ -99,6 +99,8 @@ from isekai.interface.wiring import Wiring
 
 # The port `gpunit.toml` forwards, on both sides; a test holds the two equal.
 PORT = 8188
+# How a remedy names gpunit's commands for the render's `gpunit.toml`.
+GPUNIT = "uv run --env-file .env gpunit"
 # gpunit's exit for a create whose answer was lost.
 LOST_EXIT = 3
 # gpunit's exits for a refusal with a kind, and how the terminal and the drawer name it.
@@ -328,6 +330,40 @@ def run_session(
     `--progress json`.
     """
     seams = wired.session if seams is None else seams
+    without = list(getattr(args, "without", None) or [])
+
+    def body(roots: list[Path], logged: Wiring, steps: Steps) -> int:
+        return _session(
+            roots,
+            list(args.requests),
+            without,
+            getattr(args, "limit", None),
+            getattr(args, "session", None),
+            logged,
+            generate,
+            seams,
+            steps,
+        )
+
+    return in_runs(args, wired, lambda once: again(once, _taken(once, without)), body)
+
+
+# What a session does in its runs roots, on the teed wiring and its steps -> its exit.
+RunsBody = Callable[[list[Path], Wiring, Steps], int]
+
+
+def in_runs(
+    args: argparse.Namespace,
+    wired: Wiring,
+    retry: Callable[[list[Path]], str],
+    body: RunsBody,
+) -> int:
+    """Return `body`'s exit over `args.runs`, its output teed to each `log.txt`.
+
+    A runs root that is no directory, or one named twice, is refused first; the
+    second names `retry`'s command over each root once. A `Refusal` from `body`
+    is printed, and exits 1.
+    """
     roots = [Path(runs) for runs in args.runs]
     for runs in roots:
         if not runs.is_dir():
@@ -336,16 +372,15 @@ def run_session(
                 file=wired.err,
             )
             return 1
-    without = list(getattr(args, "without", None) or [])
     once = list(dict.fromkeys(runs.resolve() for runs in roots))
     if len(once) < len(roots):
         try:
-            retry = again(once, _taken(once, without))
+            rerun = retry(once)
         except Refusal as refused:
             print(f"refused: {refused}", file=wired.err)
             return 1
         print(
-            f"refused: a collection's runs/ is named twice; name each once: `{retry}`",
+            f"refused: a collection's runs/ is named twice; name each once: `{rerun}`",
             file=wired.err,
         )
         return 1
@@ -367,31 +402,19 @@ def run_session(
         # On the teed stream, so each `generate` line reaches the log as well.
         steps = Steps(logged.out, json_lines)
         try:
-            limit = getattr(args, "limit", None)
-            given = getattr(args, "session", None)
-            return _session(
-                roots,
-                list(args.requests),
-                without,
-                limit,
-                given,
-                logged,
-                generate,
-                seams,
-                steps,
-            )
+            return body(roots, logged, steps)
         except Refusal as refused:
             print(f"refused: {refused}", file=logged.err)
             return 1
 
 
-def _limit(asked: int | None, ceiling_s: int) -> None:
-    """Refuse a `--limit` above `ceiling_s` or below the floor, naming the bound."""
+def _limit(asked: int | None, ceiling_s: int, spec: str = "gpunit.toml") -> None:
+    """Refuse a `--limit` above `spec`'s `ceiling_s` or below the floor, naming it."""
     if asked is None:
         return
     if asked > ceiling_s:
         raise Refusal(
-            f"--limit {asked}s is above gpunit.toml's ceiling of {ceiling_s}s; give "
+            f"--limit {asked}s is above {spec}'s ceiling of {ceiling_s}s; give "
             f"at most --limit {ceiling_s}, or none to have it estimated"
         )
     if asked < FLOOR_S:
@@ -542,25 +565,37 @@ def _session(
         }
     )
     steps.record = record
+    ended = (
+        f"the session reached its {limit}s limit; renders so far are "
+        f"kept, and in a new session `{retry}{rest}` renders only the rest"
+    )
+    print(f"session limit {limit}s", file=wired.err)
+    with watched(limit, ended, seams=seams, record=record, wired=wired):
+        return _rendered(lines, edits, limit, wired, generate, seams, steps, record)
+
+
+@contextlib.contextmanager
+def watched(
+    limit: int, ended: str, *, seams: Seams, record: Records, wired: Wiring
+) -> Iterator[None]:
+    """Run the block under a watchdog that ends the session at `limit`, saying `ended`.
+
+    It is armed before the session opens, so it counts from before the pod (D36);
+    the records' locks are released after the block.
+    """
 
     def reached() -> None:
-        ended = (
-            f"the session reached its {limit}s limit; renders so far are "
-            f"kept, and in a new session `{retry}{rest}` renders only the rest"
-        )
         record.note = ended
         print(f"refused: {ended}", file=wired.err)
         seams.kill()
 
-    print(f"session limit {limit}s", file=wired.err)
-    # Started before the session opens, so it counts from before the pod (D36).
     watchdog = threading.Timer(
         limit if seams.watchdog_s is None else seams.watchdog_s, reached
     )
     watchdog.daemon = True
     watchdog.start()
     try:
-        return _rendered(lines, edits, limit, wired, generate, seams, steps, record)
+        yield
     finally:
         watchdog.cancel()
         record.close()
@@ -576,6 +611,78 @@ def _rendered(
     steps: Steps,
     record: Records,
 ) -> int:
+    def body(session: gpu.Pod, client: ComfyTransport, server: str) -> bool:
+        steps.step("pod", "ready")
+        total = sum(line.images for line in lines)
+        # One flow failing does not cost the next its render; the exit says so.
+        failed = False
+        for line in lines:
+            live = dataclasses.replace(
+                wired,
+                client=client,
+                image=session.image,
+                out=steps.child(total, line.runs),
+            )
+            # JSON whatever the session prints, so each image reaches the record;
+            # its prose goes to stderr, which the log tees.
+            argv = [
+                "generate",
+                *ARGUMENT,
+                *line.head,
+                "--server",
+                server,
+                *line.where,
+            ]
+            failed |= generate(argv, live) != 0
+        # After the renders, in the pod they were rendered in; an edit's own
+        # record says what it did, and the session's stay a render's.
+        for runs, held in edits.items():
+            if not held.cells:
+                continue
+            live = dataclasses.replace(
+                wired, client=client, image=session.image, out=steps.child(0, runs)
+            )
+            argv = _edit_argv(runs, held, ARGUMENT, server)
+            failed |= generate(argv, live) != 0
+        return failed
+
+    return in_pod(
+        REPOSITORY,
+        limit=limit,
+        gpunit_cli=GPUNIT,
+        failed="a flow failed; the collection's log names it",
+        body=body,
+        wired=wired,
+        seams=seams,
+        steps=steps,
+        record=record,
+    )
+
+
+# What a session does on its pod once the endpoint answers, given gpunit's session,
+# the client and the server's address -> whether anything failed.
+PodBody = Callable[[gpu.Pod, ComfyTransport, str], bool]
+
+
+def in_pod(
+    folder: Path,
+    *,
+    limit: int,
+    gpunit_cli: str,
+    failed: str,
+    body: PodBody,
+    wired: Wiring,
+    seams: Seams,
+    steps: Steps,
+    record: Records,
+) -> int:
+    """Return the exit of `body` run on a pod of `folder`'s `gpunit.toml`, torn down.
+
+    The records open first; the endpoint is awaited before `body`, which steps the
+    pod `ready`, and `failed` is the records' message when it says something
+    failed. A remedy names gpunit's commands as `gpunit_cli` runs them. Exits as
+    `run_session` documents.
+    """
     from gpunit import Lost, Refused, TeardownFailed
 
     def say(line: str) -> None:
@@ -590,49 +697,18 @@ def _rendered(
         environ = gpu.environ_of(seams)
         record.open()
         steps.step("pod", "starting")
-        with seams.open_session(REPOSITORY, environ, say, limit) as session:
+        with seams.open_session(folder, environ, say, limit) as session:
             opened = True
             server = f"http://127.0.0.1:{session.port(PORT)}"
             client = seams.connect(server)
             await_endpoint(client, server, seams.wait_s, seams.poll_s)
-            steps.step("pod", "ready")
-            total = sum(line.images for line in lines)
-            # One flow failing does not cost the next its render; the exit says so.
-            failed = False
-            for line in lines:
-                live = dataclasses.replace(
-                    wired,
-                    client=client,
-                    image=session.image,
-                    out=steps.child(total, line.runs),
-                )
-                # JSON whatever the session prints, so each image reaches the record;
-                # its prose goes to stderr, which the log tees.
-                argv = [
-                    "generate",
-                    *ARGUMENT,
-                    *line.head,
-                    "--server",
-                    server,
-                    *line.where,
-                ]
-                failed |= generate(argv, live) != 0
-            # After the renders, in the pod they were rendered in; an edit's own
-            # record says what it did, and the session's stay a render's.
-            for runs, held in edits.items():
-                if not held.cells:
-                    continue
-                live = dataclasses.replace(
-                    wired, client=client, image=session.image, out=steps.child(0, runs)
-                )
-                argv = _edit_argv(runs, held, ARGUMENT, server)
-                failed |= generate(argv, live) != 0
+            broke = body(session, client, server)
         steps.step("teardown", "done")
-        if failed:
-            record.end("failed", "a flow failed; the collection's log names it")
+        if broke:
+            record.end("failed", failed)
         else:
             record.end("done")
-        return int(failed)
+        return int(broke)
     except KeyboardInterrupt as stopped:
         # gpunit deletes the pod on every exit, an interrupt included.
         steps.step("teardown", "done")
@@ -644,17 +720,17 @@ def _rendered(
         steps.step("pod", "lost")
         refuse(
             "the provider's answer was lost; "
-            "`uv run --env-file .env gpunit status` shows what is left, "
-            "and `uv run --env-file .env gpunit down` deletes it"
+            f"`{gpunit_cli} status` shows what is left, "
+            f"and `{gpunit_cli} down` deletes it"
         )
         return LOST_EXIT
-    except TeardownFailed as failed:
+    except TeardownFailed as torn:
         steps.step("teardown", "failed")
-        if isinstance(failed.__cause__, Refusal):
-            print(f"refused: {failed.__cause__}", file=wired.err)
+        if isinstance(torn.__cause__, Refusal):
+            print(f"refused: {torn.__cause__}", file=wired.err)
         refuse(
             "the session's teardown failed, and its pod may still bill; "
-            "run `uv run --env-file .env gpunit down`"
+            f"run `{gpunit_cli} down`"
         )
         return 1
     except Refused as refused:
@@ -672,7 +748,7 @@ def _rendered(
         if remedy := REMEDY.search(str(refused)):
             print(
                 "gpunit reads no .env, where the key lives: "
-                f"run `uv run --env-file .env gpunit {remedy[1]}`",
+                f"run `{gpunit_cli} {remedy[1]}`",
                 file=wired.err,
             )
         return refused.code

@@ -541,6 +541,8 @@ SESSION_FILE: Artifact[SessionRecord] = Artifact("session", 1)
 VIDEO_FILE: Artifact[VideoRecord] = Artifact("video", 1)
 # A collection's session records, beside its log; each is named by its session's id.
 SESSIONS = "sessions"
+# A collection's video session records, in a session record's form, beside its log.
+VIDEO_SESSIONS = "video-sessions"
 # A session's id is a start in UTC; `session_id` writes it and this reads it.
 SESSION_ID = re.compile(r"[0-9]{8}T[0-9]{6}Z")
 

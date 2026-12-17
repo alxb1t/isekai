@@ -80,10 +80,18 @@ record and the edit's record ([D53](decisions.md#d53--a-placement-is-recorded-be
 `chain`, are imported inside functions, so neither module puts a wheel on the entry point's graph.
 
 **The video's pieces.** The registry of a video recipe is `foundation/video.py`, loaded and pinned as an edit's is. The
-request and `--again` are `pipeline/video.py`, a stage that imports `foundation/` and `shared/image.py` and no stage, and
+request and `--again` are `pipeline/video.py`, a stage that imports `boundary/comfy/`, `boundary/ffmpeg.py`,
+`foundation/`, `shared/finish.py` and `shared/image.py` and no stage, and
 `run_video` of `interface/verbs/videos.py` calls it. A video's file names are `foundation/layout.py`'s, read through
 `run.py`, and its delete is `foundation/discard.py`'s `delete_video`, which `run_discard` of `interface/verbs/drafts.py`
 calls ([D78](decisions.md#d78--a-video-is-requested-free-and-lives-and-dies-with-its-render)).
+
+**The video session's pieces.** The session is `interface/video_session.py`, which `cli.py` runs for `render --videos`.
+It shares `render.py`'s runs-root checks, pod block and watchdog through `in_runs`, `in_pod` and `watched`
+([D36](decisions.md#d36--a-render-session-is-isekai-render)). Making a video is `pipeline/video.py`'s: it samples over
+`boundary/comfy/`, reads and writes the clip through the `Codec` of `boundary/ffmpeg.py`, and takes its frames to
+`shared/finish.py`, whose numpy and Pillow are imported inside its functions. `boundary/gpu.py`'s `land_models` sends
+the video's manifest to the pod over SSH, and `foundation/library.py`'s `video_hold` is the lock the guards read.
 
 **The proposal's pieces.** `unpack` is `boundary/unpack.py`'s and imports `boundary/provision.py`, which it leaves
 unedited because the pod image copies it; `pose` and `sam2` are `boundary/pose.py`'s and `boundary/sam2.py`'s, each

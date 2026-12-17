@@ -37,7 +37,7 @@ Each pin: what fixes it, where it is declared, and when it is checked.
 
 | pin | pinned by | declared in | checked |
 |---|---|---|---|
-| the pod image | digest | `gpunit.toml`, and `config/image.json` beside it | gpunit boots only that digest; `tests/test_infra.py` holds the two equal |
+| the pod image | digest | `gpunit.toml` and `video/gpunit.toml`, and `config/image.json` beside them | gpunit boots only that digest; `tests/test_infra.py` holds `gpunit.toml`'s equal to the record, `tests/test_video_session.py` holds `video/gpunit.toml`'s |
 | gpunit's boot script | sha256, at a gpunit tag pinned on its own | `Dockerfile` | at build; `tests/test_infra.py` holds it to a gpunit tag, with a checksum |
 | the image's base and uv | digest | `Dockerfile` | at build |
 | the image's Python environment | a lock with every installed package's hash; Python by patch; the sdist builds' tools by hash | `image/pyproject.toml`, `image/uv.lock`, `image/.python-version` | `uv sync --locked` at build |
@@ -67,8 +67,9 @@ diff is what to review.
   `config/image.json`'s `files` is re-derived with `uv run python -m tools.image_record`. That says the record
   matches the tree, not that an image holds it, so the edit needs a rebuild, then a re-record: push the branch,
   run `gh workflow run build-image.yml --ref <branch> -f tag=<vX.Y-rcN>`, check the summary's build record
-  equals `files`, copy the tag and digest from it into `config/image.json`, and the digest into `gpunit.toml`'s
-  `image`; `tests/test_infra.py` holds the two equal. A new digest is proved on a pod, in a metered phase,
+  equals `files`, copy the tag and digest from it into `config/image.json`, and the digest into the `image` of
+  `gpunit.toml` and of `video/gpunit.toml`; `tests/test_infra.py` and `tests/test_video_session.py` hold them
+  equal to the record. A new digest is proved on a pod, in a metered phase,
   before it merges ([D28](decisions.md#d28--the-image-carries-code-the-volume-carries-weights)).
 - **gpunit.** Move its tag in `pyproject.toml` and run `uv lock`. The boot script keeps its own tag in the
   `Dockerfile`, pinned on its own, and moves only with an image rebuild: the image adds gpunit's `boot.py`, which

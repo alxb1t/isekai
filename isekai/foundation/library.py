@@ -1,4 +1,4 @@
-"""The library's folder names and a collection's, and its session records' read side.
+"""The library's folder names, its session records' read side and a video's hold.
 
 `RUNS` is a collection's runs root and `SOURCES` its photographs' folder; `names.py`'s
 `SOURCES` is a flow's. A folder in the library is a collection when it holds
@@ -10,7 +10,7 @@ import contextlib
 import errno
 import fcntl
 import os
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +18,7 @@ from isekai.foundation.artifacts import (
     SESSION_FILE,
     SESSION_ID,
     SESSIONS,
+    VIDEO_SESSIONS,
     SessionRecord,
     read,
 )
@@ -29,6 +30,8 @@ DEFAULT = Path("~/isekai")
 RUNS = "runs"
 SOURCES = "sources"
 LOG = "log.txt"
+# The lock a video session holds its collection by; no session id takes its name.
+HOLD = "hold.lock"
 # The library's thumbnails, a dot-folder so it is listed as no collection.
 CACHE = ".cache"
 # What a filesystem without hard links or advisory locks answers `link` or `flock`.
@@ -82,8 +85,13 @@ def record_running(path: Path) -> bool:
     filesystem without locks holds no running render, since `Record.open`
     refuses to start one there.
     """
+    return _locked(path.with_suffix(".lock"))
+
+
+def _locked(lock: Path) -> bool:
+    """Return whether a process holds `lock`; a lock not on disk is held by none."""
     try:
-        held = path.with_suffix(".lock").open("r")
+        held = lock.open("r")
     except FileNotFoundError:
         return False
     with held:
@@ -132,6 +140,52 @@ def render_running(run: Run) -> bool:
     e.g. `<dir>/runs/<id>` with `<dir>/sessions/<t>.lock` locked -> True
     """
     return collection_held(run.path.absolute().parent.parent)
+
+
+@contextlib.contextmanager
+def video_hold(folder: Path) -> Iterator[None]:
+    """Hold collection `folder` for a video session until the block ends.
+
+    The exclusive lock on its `video-sessions/hold.lock` is taken, or refused: a
+    video session holds it, or the filesystem has no locks, as `Record.open` refuses.
+    """
+    sessions = folder / VIDEO_SESSIONS
+    sessions.mkdir(parents=True, exist_ok=True)
+    with (sessions / HOLD).open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Refusal(
+                f"a video session is running over {folder}; wait for it to end, "
+                "then make the videos again"
+            ) from None
+        except OSError as failure:
+            if failure.errno not in UNSUPPORTED:
+                raise
+            raise Refusal(
+                f"{folder} cannot hold a video session: its filesystem has no file "
+                f"locks ({failure.strerror}); keep the collection on a disk with "
+                "them, such as the default .data/, and make the videos again"
+            ) from None
+        yield
+
+
+def video_held(folder: Path) -> bool:
+    """Return whether a video session holds collection `folder`.
+
+    Any lock of its `video-sessions/` held says so: the session's hold, or a record's.
+    e.g. `<lib>/b` with `<lib>/b/video-sessions/hold.lock` locked -> True
+    """
+    return any(_locked(lock) for lock in (folder / VIDEO_SESSIONS).glob("*.lock"))
+
+
+def video_running(run: Run) -> bool:
+    """Return whether a video session holds the runs root `run` sits in.
+
+    The folder the root sits in is asked, as `render_running` asks it.
+    e.g. `<dir>/runs/<id>` with `<dir>/video-sessions/hold.lock` locked -> True
+    """
+    return video_held(run.path.absolute().parent.parent)
 
 
 def session(folder: Path, name: str) -> dict[str, Any]:

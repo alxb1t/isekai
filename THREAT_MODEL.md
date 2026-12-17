@@ -10,7 +10,7 @@ guardrails; a link here names the decision in force.
 |---|---|---|
 | The photographs and the likeness in them | every run copies one, and a render is of that person | ignored roots ([D18](docs/decisions.md#d18--runs-stay-out-of-what-git-tracks)), a source with no metadata ([D43](docs/decisions.md#d43--a-source-holds-pixels-and-orientation-only)) |
 | `.env` and the RunPod key | the key can create and delete what bills | `.env` is gitignored; `.env.example` declares shape alone |
-| The money a pod or a volume bills | the GPU and its volume are what costs here | a quoted limit and price ([D26](docs/decisions.md#d26--renders-run-on-a-rented-gpu)), the session's bounds ([D36](docs/decisions.md#d36--a-render-session-is-isekai-render)), a person's go |
+| The money a pod or a volume bills | the GPU and its volume are what costs here, for the render and for the video | a quoted limit and price ([D26](docs/decisions.md#d26--renders-run-on-a-rented-gpu)), the session's bounds ([D36](docs/decisions.md#d36--a-render-session-is-isekai-render)), a person's go |
 | `main` | a release lands there, and the public repository is what is read | the gate, and a ruleset refusing a force-push and a deletion |
 
 ## Trust boundaries
@@ -24,6 +24,13 @@ guardrails; a link here names the decision in force.
 
 - **This machine and the pod.** A photograph crosses to be rendered, as its pixels and orientation. The tunnel checks
   the pod's host key first. Renders stay on a pod ([D34](docs/decisions.md#d34--renders-stay-on-a-pod)).
+- **This machine and the video pod.** `render --videos` uploads each video's still, a render or an edit's image, with
+  its metadata stripped, and its prompt. The video's model manifest goes over the session's SSH to the image's own
+  fetcher, which verifies each file it lands; the lines the pod writes back are printed with their printable
+  characters alone. The video pod and its volume are apart from the render's.
+- **The pod's bytes and `ffmpeg`.** A clip is a rented machine's bytes, and this machine's `ffmpeg` decodes it. It is
+  read as an MP4 file over the `file` protocol alone: its form is never guessed, since a guessed form can name other
+  files on this machine. A flaw in the decoder itself is the installed `ffmpeg`'s.
 - **The pod and its operator.** Whoever runs the machine can read its memory during a render. This is accepted
   knowingly ([D35](docs/decisions.md#d35--the-pods-operator-is-a-trust-boundary-accepted-knowingly)).
 - **This process and Ollama.** The address is fixed and loopback, and ignores a proxy. Whatever holds that port receives
@@ -41,6 +48,7 @@ guardrails; a link here names the decision in force.
   metered or a person's go, and commits no secret, pod id or real path.
 - **`isekai render` and `gpunit`.** The one act that makes a pod, and it hands `.env` to gpunit. Free work runs first.
   The app's Render runs it as a child after its quote ([D4](docs/decisions.md#d4--the-ui-runs-stages-only-as-the-clis-children)).
+  `render --videos` makes the video pod from `video/gpunit.toml`; the app does not start it.
 - **An upload.** A file imported into the library is a source: it is stripped and verified before it is kept, or left
   out unless the operator imports it as it is. The upload to the pod carries what decodes the image and its orientation.
 - **A tattoo's removal.** `DELETE /api/tattoos/{name}` deletes one folder of the library's `.tattoos/`, found from a

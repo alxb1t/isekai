@@ -4,8 +4,14 @@ import argparse
 from functools import cache
 from pathlib import Path
 
-from isekai.foundation.discard import delete_edit, delete_render, delete_video
+from isekai.foundation.discard import (
+    delete_edit,
+    delete_render,
+    delete_video,
+    takes_videos,
+)
 from isekai.foundation.flow import load_flow
+from isekai.foundation.library import video_running
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
     EDIT_STEM,
@@ -59,9 +65,10 @@ def run_discard(args: argparse.Namespace, wired: Wiring) -> int:
     is a render's: it goes with its edits and videos. The owner deletes each image's
     thumbnail, the files and, for a render that was its approval's last, that
     approval; the run's files print before the thumbnails. Refused, deleting nothing,
-    while a render session holds the run's runs root, as the app's delete is. The
-    library is imported here for `run_ui`'s reason: it is off `python -m isekai`'s
-    import graph.
+    while a render session holds the run's runs root, as the app's delete is, and
+    while a video session holds it and the delete takes a video. The app's library
+    is imported here for `run_ui`'s reason: it is off `python -m isekai`'s import
+    graph.
     """
     image = args.image
     if EDIT_STEM.match(image.stem):
@@ -87,6 +94,13 @@ def run_discard(args: argparse.Namespace, wired: Wiring) -> int:
         print(
             f"refused: {image}: A render session is running. Wait for it to end, "
             "then discard the render again.",
+            file=wired.err,
+        )
+        return 1
+    if video_running(run) and takes_videos(image):
+        print(
+            f"refused: {image}: A video session is running. Wait for it to end, "
+            "then discard it again.",
             file=wired.err,
         )
         return 1

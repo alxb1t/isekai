@@ -119,11 +119,17 @@ image was rendered under, newest or not.
 render, in the render's group, as `<seed>.video-<k>.*`, and it is deleted with the image it was made from. What shapes
 its clip is a flat directory under `videos/`, pinned by its digest as an edit's is.**
 
+**`isekai render --videos` makes it, in a session of its own
+([D36](#d36--a-render-session-is-isekai-render)). The pod's clip is kept as `<seed>.video-<k>.raw.mp4` before anything
+reads it, finished on this machine, and deleted once the video is written. A video the endpoint fails is recorded
+`failed`, and waits.**
+
 - **Why:** a paid clip needs a request that costs nothing and cannot be wasted, so a request that would repeat one is
   refused and a failed one waits for a person to queue it again ([D21](#d21--retries-follow-what-can-fail)). A video
   holds a likeness, as a render does, so a delete that left it behind would leave that likeness
-  ([D50](#d50--the-last-render-takes-its-approval-and-a-flow-holds-only-its-own-files)).
-- **Made by:** `0206`.
+  ([D50](#d50--the-last-render-takes-its-approval-and-a-flow-holds-only-its-own-files)). A clip is paid for when it
+  lands: kept first, it survives a fault on this machine, and the next session finishes it free.
+- **Made by:** `0206`, `0207`.
 
 ## Models
 
@@ -521,10 +527,12 @@ package to the runtime list, and one it ever needs goes into an `[eval]` extra, 
 
 ### D23 · System dependencies refuse rather than being assumed
 
-**Ollama and node are system dependencies. A missing one refuses, naming what installs it.**
+**Ollama, node and `ffmpeg` are system dependencies. A missing one refuses, naming what installs it.** `render
+--videos` refuses before it rents when `ffmpeg` is missing or has no `libx264`, naming `brew install ffmpeg`.
 
-- **Why:** `uv sync` cannot install either, so the refusal must name the command that does.
-- **Made by:** `0018`, `0019`.
+- **Why:** `uv sync` cannot install them, so the refusal must name the command that does. A tool found missing after
+  the pod is paid for loses the clip's money.
+- **Made by:** `0018`, `0019`, `0207`.
 
 ### D24 · The review UI serves only this machine
 
@@ -731,9 +739,11 @@ the vendored sheet's own, is the default. `⇧T` chooses one, and the browser ke
 
 **`render_running(run)` of `isekai/foundation/library.py` reads the sessions beside the run's runs root, whether or not the root sits in a collection, and `isekai discard` and `isekai approve --cancel` refuse a run while it answers yes. A session writes its record beside any runs root, so the question is one function of the root.**
 
-- **Why:** the verb's guard answered no for a root outside a collection, and `approve --cancel` asked nothing, so a delete or a cancel could run beside a live render.
+**A `render --videos` session holds each runs root by the lock `video-sessions/hold.lock` beside it, from before it finds its videos until it ends, whether or not it rents. While `video_running(run)` answers yes, `discard` refuses a delete that would take a video and `approve --cancel` refuses the run; the app refuses the same.**
+
+- **Why:** the verb's guard answered no for a root outside a collection, and `approve --cancel` asked nothing, so a delete or a cancel could run beside a live render. A delete under a video session would take the record or the source of a clip being paid for, or of a video a free finish is about to write.
 - **Accepts:** the gap between a check and a delete, the window before a record opens and a lock an act holds stay as they are, and the review stage's cancel decides nothing about a render. Reopen when a lock both a session and an act take is added.
-- **Made by:** `0190`.
+- **Made by:** `0190`, `0207`.
 
 ### D75 · A command is built by command, in isekai/foundation/command.py
 
@@ -764,29 +774,36 @@ the vendored sheet's own, is the default. `⇧T` chooses one, and the browser ke
 ### D26 · Renders run on a rented GPU
 
 **A RunPod pod runs this project's own ComfyUI image, with PyTorch built for CUDA 12.8. A session's limit
-and price are its quote's, at most `gpunit.toml`'s `ceiling` and `max_hourly`**: the limit is the work's
-estimate from recorded durations, each image at no less than `config/render.json`'s `per_image_s`, never
-below the provisioning hold plus five minutes, and gpunit refuses a card dearer than `max_hourly`. Each
-render records the device it ran on.
+and price are its quote's, at most its spec's `ceiling` and `max_hourly`** — `gpunit.toml`'s, or
+`video/gpunit.toml`'s under `render --videos`: the limit is the work's estimate from recorded durations, each
+image at no less than `config/render.json`'s `per_image_s`, never below the provisioning hold plus five
+minutes, and gpunit refuses a card dearer than `max_hourly`. A video session's estimate adds the landing of its
+models, `models_s`, to the boot, and takes each video at no less than `per_video_s`. Each render and each sampled
+video records the device it ran on.
 
-- **Why:** the render is the only work that needs a GPU, and renting by the second costs less than owning
+- **Why:** rendering is the work that needs a GPU, and renting by the second costs less than owning
   one. The Blackwell GPU has no kernels in older CUDA builds. A fixed limit caps a batch at what fits in it;
   a limit from the work fits the work, and a price at the hourly maximum is a bound rather than a guess.
   A median recorded on a fast card says nothing of a slow one, and gpunit takes whichever card is in
-  stock, so the figure per image is the slowest card's.
-- **Made by:** the founding setup, `0063`, `0107`.
+  stock, so the figure per image is the slowest card's. A video's models are landed in every session's estimate,
+  whether or not the window's volume holds them already: a bound that does not run short is worth a quote a little
+  high.
+- **Made by:** the founding setup, `0063`, `0107`, `0207`.
 
 ### D27 · The models live on a network volume
 
-**The volume holds exactly the manifest. A pod refuses to start when what is mounted is below the
-capacity floor** — the floor is `pod_start.py`'s. A network volume reports its storage cluster's capacity,
+**A volume holds exactly the manifests its sessions land: the render's holds the image's manifest, and the video's,
+apart from it, holds the image's and `config/video_models.json`. A pod refuses to start when what is mounted is below
+the capacity floor** — the floor is `pod_start.py`'s. A network volume reports its storage cluster's capacity,
 far above the floor, so the floor tells it from the pod's own disks; it does not measure the volume's
 quota, and a 20 GB volume passes. **The volume lives for a working window**: `gpunit volume up` makes it
 from `gpunit.toml`'s `volume_gb` and `volume_ceiling`, in a data centre chosen from stock, and each pod of the
 window runs there; `gpunit volume down` deletes it. The ceiling is not a teardown: past it, the volume bills
 until gpunit's next session, `up`, `status`, `down`, `volume up` or `volume down` sweeps it, if that delete
 succeeds. Nothing checks the volume's size before the create;
-the pod's floor is the size check.
+the pod's floor is the size check. The video's window is `video/gpunit.toml`'s, made and deleted by the same
+verbs run from `video/`. A video pod boots on the image's manifest, and once its endpoint answers the session sends
+the video's over SSH to the image's own fetcher, so the image needs no rebuild.
 
 - **Why:** re-downloading every session costs more than a window's rent, the weights download once a window,
   and no storage bills once a window is closed. A volume filled only from the manifest is clean by construction. A missing mount would fall through to the container disk: it would
@@ -794,7 +811,7 @@ the pod's floor is the size check.
   elsewhere boots without its models.
 - **Accepts:** a pin freezes bytes, not intent: most weights come only from third-party mirrors,
   trusted as the publisher's. Reopen when a publisher ships a first-party copy, or a mirror is compromised.
-- **Made by:** `0009`, `0011`, `0033`, `0041`, `0052`, `0058`, `0060`.
+- **Made by:** `0009`, `0011`, `0033`, `0041`, `0052`, `0058`, `0060`, `0207`.
 
 ### D28 · The image carries code, the volume carries weights
 
@@ -836,19 +853,22 @@ the key would sit in the same memory.**
 **It assembles every prompt before any pod exists, opens a gpunit session, waits for the endpoint through its
 tunnel, renders, and closes the session on every exit.** With no request it renders what each approval lacks of
 its count, in each collection it names, less each `--without`, on one pod, then runs the pending edits of those
-collections. Three bounds hold it: the laptop's
+collections. Under `--videos` it makes the queued videos alone, finishing each clip already on disk before it rents,
+on the pod of `video/gpunit.toml`. Three bounds hold either session: the laptop's
 watchdog at the session's
-limit; the pod's own stop at that limit, armed by gpunit's boot script and never past `gpunit.toml`'s ceiling;
-and gpunit, which refuses a session beside a recorded or listed pod of the project and leaves none listed at
-teardown. One session runs at a time; the
-app's Render runs it as a child, between `gpunit volume up` and `volume down`, with `--progress json`.
+limit; the pod's own stop at that limit, armed by gpunit's boot script and never past its spec's ceiling;
+and gpunit, which refuses a session beside a recorded or listed pod of the spec's project and leaves none listed at
+teardown. One image session and one video session may run at once, each project's pod, volume, records and local
+port its own; the app's Render runs an image session as a child, between `gpunit volume up` and `volume down`, with
+`--progress json`.
 
 - **Why:** the lifecycle is gpunit's, tested as a library; isekai keeps the order of its flows, its free pass
-  and its log. A pod the laptop can no longer reach must still stop, so the pod stops itself.
-- **Accepts:** ComfyUI's history and node cache hold every photograph the session renders,
+  and its log. A pod the laptop can no longer reach must still stop, so the pod stops itself. A video needs other
+  models and a bigger card than an image, so its session has a pod of its own.
+- **Accepts:** ComfyUI's history and node cache hold every photograph and still the session renders from,
   from every collection, until the teardown.
 - **Accepts:** gpunit's signal handlers replace isekai's while the session is open, so isekai sets none.
   Reopen when isekai needs a handler of its own.
 - **Refusals:** `isekai render` exits with gpunit's code, 1, 4 or 5, and the drawer names a 4 or a 5 by its kind and
   quotes gpunit's `refused:` line, a form gpunit documents for callers to parse.
-- **Made by:** `0035`, `0043`, `0044`, `0052`, `0058`, `0063`, `0083`, `0097`, `0108`, `0119`.
+- **Made by:** `0035`, `0043`, `0044`, `0052`, `0058`, `0063`, `0083`, `0097`, `0108`, `0119`, `0207`.

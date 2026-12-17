@@ -43,7 +43,8 @@ def render_arguments(parser: argparse.ArgumentParser) -> None:
         default=None,
         metavar="ID",
         help=(
-            "name the session's record <collection>/sessions/<ID>.json; without it, "
+            "name the session's record <collection>/sessions/<ID>.json, or "
+            "<collection>/video-sessions/<ID>.json under --videos; without it, "
             "the session's start in UTC names it"
         ),
     )
@@ -53,7 +54,19 @@ def render_arguments(parser: argparse.ArgumentParser) -> None:
         type=Path,
         default=None,
         metavar="<runs>/<run-id>/<flow>",
-        help="take that run's flow out of what renders; repeatable, beside no request",
+        help=(
+            "take that run's flow out of what renders, or under --videos the video "
+            "<runs>/<run-id>/<flow>/outputs/<NNN>/<seed>.video-<k>.mp4; "
+            "repeatable, beside no request"
+        ),
+    )
+    parser.add_argument(
+        "--videos",
+        action="store_true",
+        help=(
+            "make the queued videos of each runs/ alone, on a video pod; a clip "
+            "already on disk is finished first, free"
+        ),
     )
     parser.set_defaults(photos=[])
 

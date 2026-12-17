@@ -1,0 +1,28 @@
+# The video session's GPU, read by gpunit when `isekai render --videos` opens a session.
+# A project of its own, so its pod, volume and records are apart from the render's.
+# `image` is `config/image.json`'s reference and digest; a test holds them equal.
+project = "isekai-video"
+image = "ghcr.io/alxb1t/isekai@sha256:db86406e54f1e29ae9c1d4fcbde1a89660fb03fb93e2432251597e1108368724"
+gpus = [
+    "NVIDIA RTX PRO 4500 Blackwell",
+    "NVIDIA A40",
+    "NVIDIA RTX A6000",
+    "NVIDIA RTX 6000 Ada Generation",
+]
+# A clip peaks at 25 to 27.4 GB of card memory.
+vram_gb = 32
+ram_gb = 48
+cuda = "12.8"
+disk_gb = 30
+# The pod's ComfyUI on 8189 here, so it runs beside a render session on 8188.
+ports = [{ remote = 8188, local = 8189 }]
+# The hard maximum on a session; each session stops at its own limit (D26).
+ceiling = "2h"
+# Seconds for a pod to map port 22, as the render's spec allows.
+timeout = 900
+# gpunit refuses a card dearer than this per hour, so a quote at it is a bound (D26).
+max_hourly = 1.10
+# The image's models and the video's: `uv run --directory video --env-file ../.env
+# gpunit volume up --yes` makes it, and `volume down` from the same folder deletes it.
+volume_gb = 70
+volume_ceiling = "4h"

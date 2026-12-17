@@ -166,6 +166,19 @@ they decide.**
   Exceeding the quote is a halt, not a judgement call. And whichever route applies, the authority to spend
   comes from a **phase `tasks.md` marks metered, or from the operator's explicit go in the session, which
   quotes the limit and the price** — never from the agent.
+
+  **A video session spends by the same protocol, on its own pod and volume, both named `gpunit-isekai-video`.**
+  `uv run python -m isekai render --videos <runs>…` creates the pod and tears it down. Its gpunit verbs run from
+  `video/`, where gpunit keeps that session's records, under `video/.gpunit/`:
+  - `uv run --directory video --env-file ../.env gpunit volume up --yes` makes or extends its window's volume,
+    announced with the render.
+  - `uv run --directory video --env-file ../.env gpunit down` is the act after a failed teardown.
+  - `uv run --directory video --env-file ../.env gpunit volume down` is its volume's, on the operator's word.
+
+  Confirm that no `gpunit-isekai-video` pod is left, and that a closed window shows no `gpunit-isekai-video`
+  volume; a confirmed-gone pod that `down` did not delete leaves `video/.gpunit/pod` and `video/.gpunit/pending` to
+  delete. Its limit and price are at most `video/gpunit.toml`'s `ceiling` and `max_hourly`, and 4 hours and ~$0.03
+  for its volume.
 - **GPU renders live in the pod's memory**; only the models volume persists, for its window. Download
   before teardown or the output is gone.
 - **The Blackwell (sm_120) pod needs cu128 PyTorch** — cu124 gives "no kernel image". It is pinned in the
