@@ -93,6 +93,8 @@ approval through `review`'s, a tick through the run's `assign`, a source through
 thumbnails, and the approvals, drafts, sheets, source copies and own copies of the photograph's description its last
 render leaves, through the foundation's `delete_render` and `delete_edit`, and a target's first sheet, when it is drafted from another flow, through `sheet()`,
 which `interface/drafting.py`'s `draft_across` runs in the server's process before the draft, and an edit request through the edit stage's own function.
+A video is queued and a queued one taken back by `video` and `discard`, each a short child the server waits for, apart
+from the jobs.
 
 - **Why:** the CLI is the one path, so a stage the page starts is exactly the stage the terminal runs,
   and a write no stage owns would give a run file a second author. `draft_across` is the sequence
@@ -101,7 +103,8 @@ which `interface/drafting.py`'s `draft_across` runs in the server's process befo
   confirmation carries the quote it showed and the photographs taken out of it, and a quote grown since is
   refused. The quote compares
   image total, bake total and limit, not source or approval identity.
-- **Made by:** `0018`, `0061`, `0062`, `0063`, `0080`, `0106`, `0108`, `0111`, `0112`, `0114`, `0116`, `0120`, `0122`, `0181`.
+- **Made by:** `0018`, `0061`, `0062`, `0063`, `0080`, `0106`, `0108`, `0111`, `0112`, `0114`, `0116`, `0120`, `0122`, `0181`,
+  `0208`.
 
 ### D42 · A new draft starts from the last approval
 
@@ -117,7 +120,9 @@ image was rendered under, newest or not.
 
 **A video is requested with `isekai video`, free and local, from a render or a baked edit's image. It is kept beside its
 render, in the render's group, as `<seed>.video-<k>.*`, and it is deleted with the image it was made from. What shapes
-its clip is a flat directory under `videos/`, pinned by its digest as an edit's is.**
+its clip is a flat directory under `videos/`, pinned by its digest as an edit's is, save `motions.json`, which the digest
+leaves out. The app queues one by running `video` and takes a queued one back by running `discard`
+([D4](#d4--the-ui-runs-stages-only-as-the-clis-children)).**
 
 **`isekai render --videos` makes it, in a session of its own
 ([D36](#d36--a-render-session-is-isekai-render)). The pod's clip is kept as `<seed>.video-<k>.raw.mp4` before anything
@@ -128,8 +133,9 @@ reads it, finished on this machine, and deleted once the video is written. A vid
   refused and a failed one waits for a person to queue it again ([D21](#d21--retries-follow-what-can-fail)). A video
   holds a likeness, as a render does, so a delete that left it behind would leave that likeness
   ([D50](#d50--the-last-render-takes-its-approval-and-a-flow-holds-only-its-own-files)). A clip is paid for when it
-  lands: kept first, it survives a fault on this machine, and the next session finishes it free.
-- **Made by:** `0206`, `0207`.
+  lands: kept first, it survives a fault on this machine, and the next session finishes it free. A motion only words
+  the prompt, and a record keeps the whole prompt, so retuning one leaves a queued video current.
+- **Made by:** `0206`, `0207`, `0208`.
 
 ## Models
 

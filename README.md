@@ -221,7 +221,10 @@ and `python -m isekai render` runs it. The guide is [`docs/edit-tattoo.md`](docs
 ### A video of a render
 
 `python -m isekai video <image> --prompt <text>` requests a looping video of a finished render or a baked edit, free and
-local. A video session then makes every queued one on a GPU of its own, and **this spends real money**:
+local. The app queues the same video: *Make a video* (`⇧V`) on a render or a baked bake composes each motion's prompt
+from the approved sheet, lets you edit it, and *Queue* runs that verb. The render's large view lists its videos, and a
+queued one's view has *Take back*. A video session, run from the terminal, then makes every queued one on a GPU of its
+own, and **this spends real money**:
 
 ```sh
 brew install ffmpeg                                                 # once: the Mac reads and writes each video
@@ -238,7 +241,8 @@ The pod's clip is kept on disk before anything can fail it, and a session that f
 rents. `python -m isekai video --again <video>` queues a failed video again, and `python -m isekai discard <video>`
 deletes one; a discarded render or edit takes its videos with it, and while a video session holds the collection a
 delete that takes a video is refused. If a teardown fails, `uv run --directory video --env-file ../.env gpunit down`
-deletes what the session left. The files and the refusals are in [the data flow](docs/data-flow.md).
+deletes what the session left. `python -m isekai show` lists each video under its render's seed. The files and the
+refusals are in [the data flow](docs/data-flow.md).
 
 ### A collection of photographs, through both flows
 
@@ -306,7 +310,8 @@ read-only. **Render** opens a dialog quoting what renders, the images and the ta
 price at most; **its confirmation is the one act on the page that spends money**, and the session view shows it to
 *Nothing is billing.* The hub's cell modal sets a cell's images side by side, each marked with its version, and an
 image's large view shows the sheet it came from, headed a revision or a re-roll of the one it came from, the
-photograph's thumbnail, and the chain of its bakes, each baked one opening its own view. **Draft from this** (`⇧D`),
+photograph's thumbnail, and the chain of its bakes and videos, each baked bake and queued video opening its own view.
+**Draft from this** (`⇧D`),
 from the large view, lists every flow the app offers, the image's own first; `↵` runs what
 `isekai draft --flow` does and opens Review on the first draft it wrote, the others of its flow in the rail, with the
 render beside the photograph; **Compare** (`⇧C`) sets the image beside any image of its source — another
@@ -475,7 +480,7 @@ isekai/
 ├── flows/summon-semireal-anime-wai/ # flat's files with summon's whole prompt, held equal by a test
 ├── flows/summon-vivid-anime-wai/ # flat's files with summon's trailer and a negative against muted colour
 ├── edits/tattoo-wai/          # one edit: flat, `edit.json` and `graph.json`, pinned by its digest
-├── videos/loop-wan/           # one video recipe: flat, `video.json` and `graph.json`, pinned by its digest
+├── videos/loop-wan/           # one video recipe: `video.json` and `graph.json`, pinned; `motions.json`, not pinned
 ├── ui/                        # the app: Vue 3 + Vite + vue-router; design/spec.md; dist/ and node_modules/ ignored
 │   ├── src/                   # the app; styles.css is the vendored stylesheet, Inter beside it; css/ holds the page's rules, a file a screen
 │   └── design/                # spec.md, the design the app is built to

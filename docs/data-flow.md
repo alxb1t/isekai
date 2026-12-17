@@ -115,6 +115,12 @@ seed, else one is drawn. Before anything is written it refuses a blank prompt, a
 side the size rule of `videos/loop-wan/video.json` cannot take, a video that already holds the same image, prompt
 and seed, and an image deleted meanwhile.
 
+**The app queues the same video.** *Make a video* composes each motion's prompt from `videos/loop-wan/motions.json` and
+a sentence about the still, written from its render's approved sheet with no model call; *Queue* then runs
+`isekai video`, and *Take back* runs `isekai discard`, each a child of the server
+([D4](decisions.md#d4--the-ui-runs-stages-only-as-the-clis-children)). *Take back* takes a queued video with no paid
+clip waiting, and refuses any other, naming what to run.
+
 **A video's files** sit in its render's group: the record `<seed>.video-<k>.json`, which the request writes, the pod's
 clip `<seed>.video-<k>.raw.mp4` and the video `<seed>.video-<k>.mp4`. `k` counts per seed, so a video of an edit's
 image counts on its render's seed. A video is named by its `.mp4` path, on disk or not. The record holds the recipe and
@@ -122,8 +128,9 @@ its digest, the source image and its digest, the size, the prompt and the seed, 
 `failed`.
 
 **`isekai video --again <video>`** queues a failed video again, under its own number, prompt and seed, unless its recipe
-has changed since the request. `show` reads a
-video's files, and no render listing counts a video.
+has changed since the request. `show` lists each
+video under its seed: its number, state, motion and source image, or why its record cannot be read. The app counts a
+render's videos on its tile and lists them in its chain.
 
 **`isekai render --videos <runs>…`** makes the queued videos of those runs roots, on a pod of its own, `video/gpunit.toml`'s,
 and renders nothing an approval lacks ([D36](decisions.md#d36--a-render-session-is-isekai-render)). `--without <video>`

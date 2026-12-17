@@ -9,7 +9,7 @@ The phases of [design](design.md): the backend's offer, the CLI's child, the scr
 - [x] 3 — ① make a video: its routes, the motion list, the prompt's edit and its way back, the seed, *Queue*, the Leave dialog, its keys · hard
 - [x] 4 — ② the chain's video rows, `j k` on the chain, the queued video's view with *Take back* · moderate
 - [x] 5 — ⑥ the Hub's badge and the cell modal's count; `isekai show` lists videos; `0206·S3` proved and closed · moderate
-- [ ] 6 — the documents: J10's queue part in `ui/design/spec.md`, the decisions, the operator's pages · moderate
+- [x] 6 — the documents: J10's queue part in `ui/design/spec.md`, the decisions, the operator's pages · moderate
 
 ## 1 — the motions, the sentence about the still, and the offer ① reads: motions, prompt, size line, a new seed
 
@@ -101,12 +101,12 @@ The phases of [design](design.md): the backend's offer, the CLI's child, the scr
 
 ## 6 — the documents: J10's queue part in `ui/design/spec.md`, the decisions, the operator's pages
 
-- [ ] 6.1 Write `### J10 · A video`, its queue part, in `ui/design/spec.md`, with its routes in §4 and its keys in §7,
+- [x] 6.1 Write `### J10 · A video`, its queue part, in `ui/design/spec.md`, with its routes in §4 and its keys in §7,
   at the backend's figures ([D4](design.md#d4)). Verify: `git grep -q "J10" -- ui/design/spec.md` exits `0`.
-- [ ] 6.2 Edit [D4](../../../docs/decisions.md#d4--the-ui-runs-stages-only-as-the-clis-children) and [D78](../../../docs/decisions.md#d78--a-video-is-requested-free-and-lives-and-dies-with-its-render):
+- [x] 6.2 Edit [D4](../../../docs/decisions.md#d4--the-ui-runs-stages-only-as-the-clis-children) and [D78](../../../docs/decisions.md#d78--a-video-is-requested-free-and-lives-and-dies-with-its-render):
   the app runs `video` and `discard`, and `motions.json` is outside the digest.
   Verify: `git grep -q "motions.json" -- docs/decisions.md` exits `0`.
-- [ ] 6.3 State the digest's scope in `docs/pins.md`, and the app's queue in `docs/data-flow.md` and `docs/modules.md`.
+- [x] 6.3 State the digest's scope in `docs/pins.md`, and the app's queue in `docs/data-flow.md` and `docs/modules.md`.
   Verify: `git grep -q "motions.json" -- docs/pins.md` exits `0`.
-- [ ] 6.4 Give `README.md`'s video section the app's way, and its `videos/loop-wan/` line `motions.json`.
+- [x] 6.4 Give `README.md`'s video section the app's way, and its `videos/loop-wan/` line `motions.json`.
   Verify: `git grep -q "motions.json" -- README.md` exits `0`.
