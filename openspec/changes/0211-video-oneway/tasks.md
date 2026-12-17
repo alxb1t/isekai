@@ -8,7 +8,7 @@ The one-way recipe, then the choice of recipe, its finish, the screen's groups a
 - [x] 2 — recipes by motion: each motion names its recipe, `--recipe`, the offer groups both, the request records the chosen one · hard
 - [x] 3 — the finish by recipe, no fade for one-way; the session patches either graph by role · moderate
 - [x] 4 — ① the loop and one-way groups of motion buttons, `j k` across them · moderate
-- [ ] 5 — the documents: D78, J10 in `ui/design/spec.md`, the operator's pages · moderate
+- [x] 5 — the documents: D78, J10 in `ui/design/spec.md`, the operator's pages · moderate
 
 ## 1 — the recipe `oneway-wan`: graph, manifest, motions, its digest pinned and in the changelog
 
@@ -86,16 +86,16 @@ The one-way recipe, then the choice of recipe, its finish, the screen's groups a
 
 ## 5 — the documents: D78, J10 in `ui/design/spec.md`, the operator's pages
 
-- [ ] 5.1 Amend D78 in `docs/decisions.md`: the motion picks the recipe, `loop-wan` by default; a loop's finish fades its
+- [x] 5.1 Amend D78 in `docs/decisions.md`: the motion picks the recipe, `loop-wan` by default; a loop's finish fades its
   end into its start and `oneway-wan`'s fades nothing. Add `0211` to its *Made by*.
   Verify: `git grep -n "oneway-wan" -- docs/decisions.md` prints a line.
-- [ ] 5.2 In `ui/design/spec.md`, J10: the loop motions and those of `videos/oneway-wan/motions.json` in their groups,
+- [x] 5.2 In `ui/design/spec.md`, J10: the loop motions and those of `videos/oneway-wan/motions.json` in their groups,
   and the J10·3 drawing with the *loop* and *one-way* labels. Verify: `git grep -n "videos/oneway-wan/motions.json" -- ui/design/spec.md` prints a line.
-- [ ] 5.3 In `docs/data-flow.md`, state `--recipe`, the recipe a motion picks and its refusal, both recipes'
+- [x] 5.3 In `docs/data-flow.md`, state `--recipe`, the recipe a motion picks and its refusal, both recipes'
   `motions.json`, and a finish that fades a loop alone, in its `loop blend` drawing too. Verify: `git grep -n -e "--recipe" -- docs/data-flow.md` prints a line.
-- [ ] 5.4 In `README.md`, a video is a loop or a one-way clip, the `short, silent and looping` line included; `--recipe` asks
+- [x] 5.4 In `README.md`, a video is a loop or a one-way clip, the `short, silent and looping` line included; `--recipe` asks
   for a one-way prompt, and the layout names `videos/oneway-wan/`. Verify: `git grep -n "videos/oneway-wan" -- README.md` prints a line.
-- [ ] 5.5 In `docs/pins.md`, the video's models are held to each recipe's graph; in `isekai/pipeline/README.md` and
+- [x] 5.5 In `docs/pins.md`, the video's models are held to each recipe's graph; in `isekai/pipeline/README.md` and
   `isekai/shared/README.md`, the finish closes a loop's clip alone. Verify: `git grep -n "each recipe's graph" -- docs/pins.md` prints a line.
-- [ ] 5.6 **HALT CHECK** The image's files stand as on `main`, and this phase leaves them so.
+- [x] 5.6 **HALT CHECK** The image's files stand as on `main`, and this phase leaves them so.
   Verify: `git diff --exit-code main -- Dockerfile config/image.json config/models.json isekai/boundary/pod_start.py isekai/boundary/provision.py` exits `0`.

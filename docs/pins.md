@@ -52,7 +52,7 @@ Each pin: what fixes it, where it is declared, and when it is checked.
 | the caption briefing | git, and its sha256 in every caption | `config/caption.briefing.md` | the gate: `tests/golden/caption.json` holds its sha256 |
 | the evaluator's models | sha256 at an immutable revision | `evaluation/eval_models.json` | when the evaluator resolves them |
 | each flow | a digest of every file in it | `tests/test_flow.py` | the gate |
-| the video's models | sha256 at an immutable revision | `config/video_models.json` | the gate: `tests/test_video.py` holds its files to the ones the recipe's graph names |
+| the video's models | sha256 at an immutable revision | `config/video_models.json` | the gate: `tests/test_video.py` holds its files to the ones each recipe's graph names |
 | each video recipe | a digest of its files, `motions.json` left out | `tests/test_flow.py`, `VIDEO_PINNED` | the gate |
 
 ## Re-pinning

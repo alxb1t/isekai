@@ -608,7 +608,10 @@ once made, play it, delete it, make another and compare it.
 J10·3  ┌──────────────────────┬────────────────────────────────────────────┐
        │                      │ make a video · summon-anime-wai · v1 · seed 1840266731
        │                      │ motions  j k                               │
+       │                      │ loop                                       │
        │      the still       │ [ breathing ] [ hair in a breeze ] …       │
+       │                      │ one-way                                    │
+       │                      │ [ walks away ] [ turns around ] …          │
        │                      │ [ Anime illustration, Live2D style, … ]    │
        │                      │ [ Use the composed prompt  ⇧R ]            │
        │                      │ seed 2216093514          [ New seed  ⇧N ]  │
@@ -634,10 +637,14 @@ J10·7  ┌───────────────────────
 - **Make a video** `⇧V` is on the large view of a render, of a baked bake and of a queued video; on a queued video's
   view it opens the screen of the image that video is made from. A queued bake has no image of its own and offers
   none. On a finished video, one made, failed or missing, the action is *Make another*.
-- **The motions** are `videos/loop-wan/motions.json`'s, in its order: `breathing`, `hair in a breeze`,
-  `a slight head tilt`, `a blink and a smile`, `camera only`. The first is chosen as the screen opens.
-- **The prompt** is composed by the server: the motions' prefix, a sentence about the still from the approved sheet, then
-  the motion's text, with no model call. A bake takes its render's sheet. An edit is kept for its motion while the screen
+- **The motions** stand in two labelled groups, each in its file's order. *loop* holds
+  `videos/loop-wan/motions.json`'s: `breathing`, `hair in a breeze`, `a slight head tilt`, `a blink and a smile`,
+  `camera only`. *one-way* holds `videos/oneway-wan/motions.json`'s: `walks away`, `turns around`,
+  `raises both hands`, `hands on the head`, `waves`, `walks toward the camera`.
+- **A choice** of motion picks the recipe, and the screen has no recipe control. The first loop motion is chosen as the
+  screen opens, and `j` `k` walk from one group into the other.
+- **The prompt** is composed by the server: the prefix of the motion's recipe, a sentence about the still from the
+  approved sheet, then the motion's text, with no model call. A bake takes its render's sheet. An edit is kept for its motion while the screen
   stays; a text equal to the composed one is no edit, and *Use the composed prompt* shows only on an edited motion.
 - **The clip's line** is the backend's: half the still's width and height, 32 fps, 160 frames, 5 s. A still whose sides
   the recipe cannot take shows the refusal in place of the screen.

@@ -20,6 +20,8 @@ its new digest.
   the video's record decides (0211 D7, D22).
 - The make-a-video screen shows its motions in a *loop* group and a *one-way* group, so a person sees which kind of
   clip they queue; `j` and `k` walk from one group into the other (0211 D1, D23).
+- The decisions, the design spec and the operator's pages say that the motion picks a video's recipe and that a one-way
+  clip is not faded, so they match the code (0211 D1, D7, D14).
 
 ## [0.93.0] - 2026-12-17
 
