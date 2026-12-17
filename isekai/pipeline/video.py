@@ -577,6 +577,8 @@ def _recipe_for(motion: str | None, named: str | None) -> str:
     A recipe no `videos/` directory holds is refused as it loads.
     e.g. ("waves", None) -> "oneway-wan"; ("turn", None) -> "loop-wan"
     """
+    if motion is None:
+        return named or RECIPE
     holder = next(
         (
             name

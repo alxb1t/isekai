@@ -877,6 +877,25 @@ def test_video_request_takes_the_recipe_its_motion_names(
     )
 
 
+@pytest.mark.spec("video:choice:no-motion-takes-the-loop-recipe")
+@pytest.mark.parametrize("named", [None, RECIPE, ONE_WAY])
+def test_video_request_with_no_motion_reads_no_motions_file(
+    named: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = Path.read_text
+
+    def broken(path: Path, encoding: str | None = None) -> str:
+        text = real(path, encoding)
+        return f"{text}," if path.name == registry.MOTIONS_NAME else text
+
+    group = _group(tmp_path)
+    monkeypatch.setattr(Path, "read_text", broken)
+
+    body = read(_ask(_image(group, "42.png"), recipe=named).record, VIDEO_FILE)
+
+    assert body["recipe"] == (named or RECIPE)
+
+
 @pytest.mark.spec("video:refusals:a-recipe-that-is-not-the-motions")
 @pytest.mark.parametrize(
     ("named", "motion", "holder"),
