@@ -4,10 +4,17 @@ import argparse
 from functools import cache
 from pathlib import Path
 
-from isekai.foundation.discard import delete_edit, delete_render
+from isekai.foundation.discard import delete_edit, delete_render, delete_video
 from isekai.foundation.flow import load_flow
 from isekai.foundation.refusal import Refusal
-from isekai.foundation.run import EDIT_STEM, RUNS_ROOT, edit_at, rendered_at
+from isekai.foundation.run import (
+    EDIT_STEM,
+    RUNS_ROOT,
+    VIDEO_STEM,
+    edit_at,
+    rendered_at,
+    video_at,
+)
 from isekai.interface.drafting import draft_from_image, refuse_image_drafts
 from isekai.interface.verbs.common import Verb, require_tracked
 from isekai.interface.wiring import Wiring
@@ -45,25 +52,32 @@ def run_draft(args: argparse.Namespace, wired: Wiring) -> int:
 
 
 def run_discard(args: argparse.Namespace, wired: Wiring) -> int:
-    """Delete one render or edit, printing each path deleted.
+    """Delete one render, edit or video, printing each path deleted.
 
-    A path that is an edit's image deletes that edit and every edit made from it,
-    and nothing else. Any other path is a render's: it goes with its edits. The
-    owner deletes each image's thumbnail, the files and, for a render that was its
-    approval's last, that approval; the run's files print before the thumbnails.
-    Refused, deleting nothing, while a render session holds the run's runs root, as the
-    app's delete is. The library is imported here for `run_ui`'s reason: it is off
-    `python -m isekai`'s import graph.
+    A path that is an edit's image deletes that edit, every edit made from it and
+    their videos, and one that is a video's deletes that video alone. Any other path
+    is a render's: it goes with its edits and videos. The owner deletes each image's
+    thumbnail, the files and, for a render that was its approval's last, that
+    approval; the run's files print before the thumbnails. Refused, deleting nothing,
+    while a render session holds the run's runs root, as the app's delete is. The
+    library is imported here for `run_ui`'s reason: it is off `python -m isekai`'s
+    import graph.
     """
     image = args.image
-    edited = EDIT_STEM.match(image.stem) is not None
+    if EDIT_STEM.match(image.stem):
+        locate, delete = edit_at, delete_edit
+    elif VIDEO_STEM.match(image.stem):
+        locate, delete = video_at, delete_video
+    else:
+        locate, delete = rendered_at, delete_render
     try:
-        run = (edit_at if edited else rendered_at)(image).run
+        run = locate(image).run
     except Refusal as unnamed:
         print(
             f"refused: {image}: {unnamed}; a render's path is "
-            "<run>/<flow>/outputs/<NNN>/<seed>.png and an edit's is "
-            "<run>/<flow>/outputs/<NNN>/<seed>.edit-<k>.png",
+            "<run>/<flow>/outputs/<NNN>/<seed>.png, an edit's is "
+            "<run>/<flow>/outputs/<NNN>/<seed>.edit-<k>.png and a video's is "
+            "<run>/<flow>/outputs/<NNN>/<seed>.video-<k>.mp4",
             file=wired.err,
         )
         return 1
@@ -76,7 +90,7 @@ def run_discard(args: argparse.Namespace, wired: Wiring) -> int:
             file=wired.err,
         )
         return 1
-    deleted = (delete_edit if edited else delete_render)(image)
+    deleted = delete(image)
     for path in deleted.files:
         print(f"discard deleted {path.relative_to(run.path.parent)}", file=wired.out)
     for path in deleted.thumbnails:
@@ -108,7 +122,10 @@ def draft_arguments(parser: argparse.ArgumentParser) -> None:
 def discard_arguments(parser: argparse.ArgumentParser) -> None:
     """Add `discard`'s arguments to `parser`."""
     parser.add_argument(
-        "image", type=Path, help="the render, <run>/<flow>/outputs/<NNN>/<seed>.png"
+        "image",
+        type=Path,
+        help="a render, <run>/<flow>/outputs/<NNN>/<seed>.png, an edit's image "
+        "there, <seed>.edit-<k>.png, or a video, <seed>.video-<k>.mp4",
     )
     parser.set_defaults(photos=[], runs=RUNS_ROOT)
 
@@ -121,7 +138,7 @@ DRAFT_ROW = Verb(
 )
 DISCARD_ROW = Verb(
     "discard",
-    "delete a render: its image, its record and its thumbnails",
+    "delete a render, an edit or a video, and what was made from it",
     discard_arguments,
     run_discard,
 )

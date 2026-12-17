@@ -218,6 +218,13 @@ flow it does not read. It reaches no model and no GPU, and it works on a checkou
 `python -m isekai ink` cuts a tattoo into a layer, `python -m isekai edit` requests its bake into a finished render,
 and `python -m isekai render` runs it. The guide is [`docs/edit-tattoo.md`](docs/edit-tattoo.md).
 
+### A video of a render
+
+`python -m isekai video <image> --prompt <text>` requests a looping video of a finished render or a baked edit, free and
+local. `python -m isekai video --again <video>` queues a failed one again, and `python -m isekai discard <video>` deletes
+one; a discarded render or edit takes its videos with it. This build has no video session, so a requested video waits and
+nothing renders it yet. The files and the refusals are in [the data flow](docs/data-flow.md).
+
 ### A collection of photographs, through both flows
 
 The same steps for a directory of photographs and `summon` and `conjure`, one command per step. Written
@@ -452,12 +459,14 @@ isekai/
 ├── flows/summon-semireal-anime-wai/ # flat's files with summon's whole prompt, held equal by a test
 ├── flows/summon-vivid-anime-wai/ # flat's files with summon's trailer and a negative against muted colour
 ├── edits/tattoo-wai/          # one edit: flat, `edit.json` and `graph.json`, pinned by its digest
+├── videos/loop-wan/           # one video recipe: flat, `video.json` and `graph.json`, pinned by its digest
 ├── ui/                        # the app: Vue 3 + Vite + vue-router; design/spec.md; dist/ and node_modules/ ignored
 │   ├── src/                   # the app; styles.css is the vendored stylesheet, Inter beside it; css/ holds the page's rules, a file a screen
 │   └── design/                # spec.md, the design the app is built to
 ├── gpunit.toml                # the render session's GPU: the pinned image, cards, floors, ceiling, volume
 ├── config/                    # the files the pipeline reads
 │   ├── models.json            # the pinned, checksummed manifest — what the stack IS
+│   ├── video_models.json      # the video's manifest, apart from the image's; derived by tools/derive_video_models.py
 │   ├── image.json             # the pod image's digest, the same gpunit.toml boots, and its build record
 │   ├── reader.json            # the reader's model and projector, by digest, per alias
 │   ├── vocabulary.json        # the tag list AND the tagger it indexes — one revision, two digests

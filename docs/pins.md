@@ -52,6 +52,8 @@ Each pin: what fixes it, where it is declared, and when it is checked.
 | the caption briefing | git, and its sha256 in every caption | `config/caption.briefing.md` | the gate: `tests/golden/caption.json` holds its sha256 |
 | the evaluator's models | sha256 at an immutable revision | `evaluation/eval_models.json` | when the evaluator resolves them |
 | each flow | a digest of every file in it | `tests/test_flow.py` | the gate |
+| the video's models | sha256 at an immutable revision | `config/video_models.json` | the gate: `tests/test_video.py` holds its files to the ones the recipe's graph names |
+| each video recipe | a digest of every file in it | `tests/test_flow.py`, `VIDEO_PINNED` | the gate |
 
 ## Re-pinning
 
@@ -87,7 +89,7 @@ diff is what to review.
   resolves one.
 - **A model manifest.** Move the revision constant in its deriver — `tools/derive_manifest.py`,
   `tools/derive_vocabulary.py`, `tools/derive_reader.py`, `tools/derive_placement.py`,
-  `tools/derive_eval_manifest.py` — run `make derive`, and
+  `tools/derive_video_models.py`, `tools/derive_eval_manifest.py` — run `make derive`, and
   review the diff under `config/` and `evaluation/eval_models.json`. For the reader, then run
   `uv run python -m isekai.boundary.provision fetch config/reader.json` and
   `ollama create joycaption-beta-one-q4k -f config/joycaption.Modelfile`. For the placement models, then run
@@ -95,6 +97,8 @@ diff is what to review.
 - **A flow.** A variant is a new flow; an abandoned configuration is re-pinned — update `PINNED` in
   `tests/test_flow.py` and name the new digest in `CHANGELOG.md`
   ([D14](decisions.md#d14--a-flow-is-one-flat-directory)).
+- **A video recipe.** Update `VIDEO_PINNED` in `tests/test_flow.py` and name the new digest in `CHANGELOG.md`
+  ([D78](decisions.md#d78--a-video-is-requested-free-and-lives-and-dies-with-its-render)).
 
 ## Not pinned
 

@@ -116,6 +116,7 @@ EXPECTED_VERBS = (
     "migrate",
     "ink",
     "edit",
+    "video",
 )
 
 
@@ -215,8 +216,9 @@ def test_each_verb_is_reachable_as_a_subcommand(verb: str) -> None:
     # `compare` takes a collection directory, `render` its runs, `import` a
     # collection and its files, `draft` a flow and images, `discard` an image,
     # `prepare` cells, `ink` an image and its layer, `edit` an edit, a render and its
-    # composite; `ui` and `migrate` take nothing.
+    # composite, `video` an image and its prompt; `ui` and `migrate` take nothing.
     own = {
+        "video": ["outputs/001/7.png", "--prompt", "she turns her head"],
         "ink": ["photo.jpg", "layer.png"],
         "edit": ["tattoo-wai", "outputs/001/7.png", "--composite", "composite.png"],
         "import": ["--collection", "collection", "photo.jpg"],
@@ -1688,6 +1690,44 @@ def test_discard_of_a_path_naming_no_render_is_refused(tmp_path: Path) -> None:
     message = wired.err.getvalue()
     assert message.startswith(f"refused: {sidecar}: ")
     assert "<run>/<flow>/outputs/<NNN>/<seed>.png" in message
+    assert "<run>/<flow>/outputs/<NNN>/<seed>.edit-<k>.png" in message
+    assert "<run>/<flow>/outputs/<NNN>/<seed>.video-<k>.mp4" in message
+    assert snapshot(run.path) == before
+
+    # A video's path naming no video is refused the same way.
+    absent = sidecar.with_name("7.video-1.mp4")
+    wired = _wiring(tmp_path)
+
+    assert dispatch(build_parser().parse_args(["discard", str(absent)]), wired) == 1
+
+    assert isinstance(wired.err, io.StringIO)
+    assert wired.err.getvalue().startswith(f"refused: {absent}: is not a video's path")
+    assert snapshot(run.path) == before
+
+
+@pytest.mark.spec("cli:discard:a-videos-path-discards-the-video")
+def test_discard_of_a_videos_path_deletes_the_video_alone(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    photo = tmp_path / "ada.jpg"
+    photo.write_bytes(jpeg_bytes(640, 480))
+    run = open_run(photo, tmp_path / "runs")
+    sheet(run, schema, vocabulary)
+    review(run, "summon-anime-wai")
+    approve(run, "summon-anime-wai", schema, vocabulary)
+    image = rendered_image(run, 1, 7)
+    record = image.with_name("7.video-1.json")
+    record.write_text("{}")
+    before = snapshot(run.path)
+    wired = _wiring(tmp_path)
+    clip = record.with_suffix(".mp4")
+
+    assert dispatch(build_parser().parse_args(["discard", str(clip)]), wired) == 0
+
+    deleted = f"{run.id}/summon-anime-wai/outputs/001/7.video-1.json"
+    assert isinstance(wired.out, io.StringIO)
+    assert wired.out.getvalue() == f"discard deleted {deleted}\n"
+    del before[str(record.relative_to(run.path))]
     assert snapshot(run.path) == before
 
 

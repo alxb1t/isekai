@@ -26,7 +26,7 @@ import pytest
 
 from evaluation import eval_models
 from isekai.boundary import pod_start, provision, unpack
-from isekai.foundation import caption_config, edit, flow, run
+from isekai.foundation import caption_config, edit, flow, run, video
 from isekai.pipeline import tattoos
 from isekai.shared import field_map, ink, vocabulary
 
@@ -41,6 +41,7 @@ ANCHORS = (
     pytest.param(run.REPOSITORY, (), id="run.REPOSITORY"),
     pytest.param(flow.FLOWS_DIR, ("flows",), id="flow.FLOWS_DIR"),
     pytest.param(edit.EDITS_DIR, ("edits",), id="edit.EDITS_DIR"),
+    pytest.param(video.VIDEOS_DIR, ("videos",), id="video.VIDEOS_DIR"),
     pytest.param(
         provision.MANIFEST_PATH,
         ("config", "models.json"),

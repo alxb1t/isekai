@@ -1,19 +1,22 @@
-"""A delete's one owner: a render's or an edit's files, thumbnails and approval.
+"""A delete's one owner: a render's, an edit's or a video's files, and what follows.
 
 `delete_render` and `delete_edit` name the thumbnail of every image that goes while it
 is a file, drop them, delete the files and, for a render, the approval its last render
-leaves (D72), then unlink any named thumbnail that came back. The bodies they call are
-here too, bound back at the stages that held them.
+leaves (D72), then unlink any named thumbnail that came back. Each takes the videos
+made from an image that goes, and `delete_video` takes one video, which has no
+thumbnail. The bodies they call are here too, bound back at the stages that held them.
 
 Stdlib only, and on `python -m isekai`'s import graph.
 """
 
+import shlex
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import NamedTuple
 
-from isekai.foundation.artifacts import EDIT_FILE, read
+from isekai.foundation.artifacts import EDIT_FILE, VIDEO_FILE, read
 from isekai.foundation.library import named_thumbnail
+from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
     DESCRIPTION,
     OUTPUTS,
@@ -22,13 +25,18 @@ from isekai.foundation.run import (
     REVIEW,
     SHEETS,
     SOURCES,
+    VIDEO_CLIP,
+    VIDEO_RAW,
+    VIDEO_RECORD,
     Run,
     approval_of,
     approved_versions,
     artifact_name,
     attempts,
+    command,
     current_draft,
     delete_edits,
+    delete_videos,
     edit_at,
     edit_files,
     edit_numbers,
@@ -39,18 +47,21 @@ from isekai.foundation.run import (
     source_copy,
     version_of,
     versions,
+    video_at,
+    video_file,
+    video_numbers,
 )
 
 
 def discard_render(image: Path) -> list[Path]:
-    """Delete a render's image, its record, its edits, and a group left with failures.
+    """Delete a render, its record, edits and videos, and a group left with failures.
 
-    Every edit of the seed goes with it, images, records and composites, before the
-    group is tested: an edit left in the group would keep it, and the approval, alive
-    with no render to show. A group left holding failure records alone goes too, those
-    records with it; return every path deleted, absolute. The image goes first, so a
-    discard cut short leaves a record alone, which reads as unrendered, as a render
-    cut short does. A path naming no render is refused, nothing deleted.
+    Every edit and video of the seed goes with it before the group is tested: one left
+    in the group would keep it, and the approval, alive with no render to show. A group
+    left holding failure records alone goes too, those records with it; return every
+    path deleted, absolute. The image goes first, so a discard cut short leaves a
+    record alone, which reads as unrendered, as a render cut short does. A path naming
+    no render is refused, nothing deleted.
     e.g. outputs/001/42.png -> [.../001/42.png, .../001/42.render.json]
     e.g. outputs/001/7.png, the last beside 001.error.1.transient.json
     -> [.../7.png, .../7.render.json, .../001.error.1.transient.json, .../001]
@@ -65,6 +76,7 @@ def discard_render(image: Path) -> list[Path]:
         record.unlink()
         deleted.append(record)
     deleted += delete_edits(group, seed, edit_numbers(group, seed))
+    deleted += delete_videos(group, seed, video_numbers(group, seed))
     records = failures_alone(group)
     if records is not None:
         for path in records:
@@ -162,16 +174,77 @@ def _chain(group: Path, seed: int, number: int) -> list[int]:
     return sorted(taken)
 
 
-def discard_edit(image: Path) -> list[Path]:
-    """Delete an edit, pending or run, and every edit whose source chain reaches it.
+def discard_remedy(clip: Path) -> str:
+    """Return the fix for a video whose record cannot be read: discard it.
 
-    Return every path deleted, absolute. An edit whose record cannot be read is
-    refused before anything is deleted, so a chain is never left half taken.
-    e.g. 42.edit-1.png, with 42.edit-2 made from it -> both edits' three files
+    e.g. 42.video-1.mp4 -> "run `... discard .../42.video-1.mp4`, which deletes..."
+    """
+    discarding = command("discard", shlex.quote(str(clip.absolute())))
+    return f"run `{discarding}`, which deletes that video"
+
+
+def _videos_of(group: Path, seed: int, edits: Iterable[int]) -> list[int]:
+    """Return the numbers of `seed`'s videos made from an image of edits `edits`.
+
+    Every video record of the seed is read, and one that cannot be read is refused,
+    as is a video with a clip and no record, whose source is unknown, so a caller
+    deletes nothing first.
+    e.g. 42.video-2's source is 42.edit-1.png, edits [1] -> [2]
+    """
+    images = {edit_files(group, seed, each)[0].name for each in edits}
+    taken: list[int] = []
+    for number in video_numbers(group, seed):
+        record = video_file(group, seed, number, VIDEO_RECORD)
+        clip = video_file(group, seed, number, VIDEO_CLIP)
+        if not record.is_file():
+            # A pod's clip alone is no video's path, so `discard` cannot take it.
+            raw = shlex.quote(str(video_file(group, seed, number, VIDEO_RAW)))
+            fix = discard_remedy(clip) if clip.is_file() else f"delete {raw}"
+            raise Refusal(
+                f"video {number} of {seed} has no record, so the image it was made "
+                f"from is unknown; {fix}"
+            )
+        if read(record, VIDEO_FILE, remedy=discard_remedy(clip))["source"] in images:
+            taken.append(number)
+    return taken
+
+
+def _edit_delete(image: Path) -> tuple[list[int], Callable[[], list[Path]]]:
+    """Return the edits a delete of `image` takes, and the act that deletes them.
+
+    Every record is read here, so the act reads none. The edits go first, then the
+    videos made from their images.
+    e.g. 42.edit-1.png -> ([1, 2], a call that deletes both and their videos)
     """
     ref = edit_at(image)
     group = image.absolute().parent
-    return delete_edits(group, ref.seed, _chain(group, ref.seed, ref.k))
+    edits = _chain(group, ref.seed, ref.k)
+    videos = _videos_of(group, ref.seed, edits)
+    return edits, lambda: [
+        *delete_edits(group, ref.seed, edits),
+        *delete_videos(group, ref.seed, videos),
+    ]
+
+
+def discard_edit(image: Path) -> list[Path]:
+    """Delete an edit, every edit whose source chain reaches it, and their videos.
+
+    The edit is pending or run. Return every path deleted, absolute. A record that
+    cannot be read is refused before anything is deleted, so a chain is never left
+    half taken.
+    e.g. 42.edit-1.png, with 42.edit-2 made from it -> both edits' three files
+    """
+    return _edit_delete(image)[1]()
+
+
+def discard_video(clip: Path) -> list[Path]:
+    """Delete a video's clip, pod's clip and record; return each path gone, absolute.
+
+    A path naming no video is refused, nothing deleted.
+    e.g. 42.video-1.mp4, still queued -> [.../42.video-1.json]
+    """
+    ref = video_at(clip)
+    return delete_videos(clip.absolute().parent, ref.seed, [ref.k])
 
 
 class Deleted(NamedTuple):
@@ -221,7 +294,7 @@ def _deleted(names: list[Path], delete: Callable[[], list[Path]]) -> Deleted:
 
 
 def delete_render(image: Path) -> Deleted:
-    """Delete a render, its edits, their thumbnails and the approval its last leaves.
+    """Delete a render, with its edits, videos, thumbnails and last-render approval.
 
     The path is checked first, so one naming no render deletes nothing. The thumbnails
     go while their images are files: the render's, then each edit's in number order.
@@ -238,15 +311,20 @@ def delete_render(image: Path) -> Deleted:
 
 
 def delete_edit(image: Path) -> Deleted:
-    """Delete an edit and every edit made from it, with each one's thumbnail.
+    """Delete an edit and every edit made from it, their thumbnails and videos.
 
-    An edit whose record cannot be read is refused before anything is deleted.
+    A record that cannot be read is refused before anything is deleted.
     e.g. 42.edit-1.png, with 42.edit-2 made from it -> thumbnails [edit-1, edit-2]
     """
     ref = edit_at(image)
     group = image.absolute().parent
-    numbers = _chain(group, ref.seed, ref.k)
-    return _deleted(
-        _named(ref.run, _edit_images(group, ref.seed, numbers)),
-        lambda: delete_edits(group, ref.seed, numbers),
-    )
+    edits, delete = _edit_delete(image)
+    return _deleted(_named(ref.run, _edit_images(group, ref.seed, edits)), delete)
+
+
+def delete_video(clip: Path) -> Deleted:
+    """Delete one video's files, as `discard_video` does; it has no thumbnail.
+
+    e.g. 42.video-1.mp4 -> files [42.video-1.mp4, 42.video-1.json], thumbnails []
+    """
+    return Deleted(discard_video(clip), [])

@@ -1,0 +1,7 @@
+{
+  "video": "loop-wan",
+  "manifest_version": 1,
+  "size": {"divisor": 2, "multiple": 16},
+  "nodes": {"still": "still", "half": "half", "loop": "loop", "positive": "positive",
+            "sample_high": "sample_high", "sample_low": "sample_low", "save": "save"}
+}
