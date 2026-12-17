@@ -1,5 +1,6 @@
 ---
 bump: minor
+version: v0.95
 debt: [0207·R6]
 ---
 

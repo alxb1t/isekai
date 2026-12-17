@@ -10,6 +10,10 @@ its new digest.
 
 ## [Unreleased]
 
+## [0.95.0] - 2026-12-17
+
+Gate: local 1m37s · CI not read under mf-ship · 0.94.0: local 1m34s · CI not read under mf-ship
+
 - A video has a length: `isekai video --seconds` takes 2 to 10 whole seconds, a loop at most 5, and the record holds
   them, a record with none reading as 5. `--again` keeps the length, the offer carries it and its bounds (0212 D1).
 - A pass's length is set in the pinned graph by role, `loop`, `kept` and a ring's `unseamed` (0212 D2, D3).

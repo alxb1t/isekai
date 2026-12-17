@@ -73,12 +73,13 @@ names and no manifest declares would be missing on a rented pod.
 ### Requirement: A video's files sit beside its render
 
 The system SHALL keep video `k` of a render's seed in that render's group: the clip `<seed>.video-<k>.mp4`, its record
-`<seed>.video-<k>.json` and the pod's clip `<seed>.video-<k>.raw.mp4`. `k` SHALL count per seed, whichever image of the
-seed a video is made from. `isekai show` SHALL list each video under its run's group, with its seed, number, state,
-motion and source, or why its record cannot be read, and no render listing SHALL count one as a render.
+`<seed>.video-<k>.json` and the pod's clip, `<seed>.video-<k>.raw.mp4`, or each segment's clip of a chain,
+`<seed>.video-<k>.raw-<n>.mp4`. `k` SHALL count per seed, whichever image of the seed a video is made from. `isekai
+show` SHALL list each video under its run's group, with its seed, number, state, motion and source, or why its record
+cannot be read, and no render listing SHALL count one as a render.
 
 ```
-  outputs/001/  42.png  ──┬──▶ 42.video-1.json   42.video-1.mp4
+  outputs/001/  42.png  ──┬──▶ 42.video-1.json   42.video-1.mp4   42.video-1.raw-1.mp4
                           │
                 42.edit-1.png ──▶ 42.video-2.json
 ```
@@ -111,12 +112,18 @@ A video is a likeness made from one image, so it lives and goes with it
 - **WHEN** a group holds a video's files beside a render
 - **THEN** the rendered seeds are the render's alone
 
+#### Scenario: a segment's clip holds its video's number
+- **Key:** `video:files:a-segments-clip-holds-its-videos-number`
+- **Layers:** unit
+- **WHEN** a group holds `42.video-1.raw-2.mp4` and nothing else of video 1
+- **THEN** the seed's next video is 2, and `show` reads the file as a video's and no render's
+
 ### Requirement: A video is requested from a finished image, free and local
 
-The system SHALL offer `isekai video <image> --prompt <text>`, with `--motion <name>`, `--recipe <name>`, `--edited`
-and `--seed`, where `<image>` is a render or an edit's image. It SHALL write one record, queued, holding the source and
-its digest, the recipe and its digest, the video's size, the prompt, the motion, the edited mark, the seed and when. It
-SHALL reach no endpoint, and draw the seed when none is given.
+The system SHALL offer `isekai video <image> --prompt <text>`, with `--motion <name>`, `--recipe <name>`, `--seconds
+<n>`, `--edited` and `--seed`, where `<image>` is a render or an edit's image. It SHALL write one record, queued,
+holding the source and its digest, the recipe and its digest, the video's size and seconds, the prompt, the motion, the
+edited mark, the seed and when. It SHALL reach no endpoint, and draw the seed when none is given.
 
 A request costs nothing, so a person queues as they look and pays once, for a session. The video's size is half the
 source's, and the record holds what shaped the clip.
@@ -125,7 +132,7 @@ source's, and the record holds what shaped the clip.
 - **Key:** `video:request:a-render-is-queued`
 - **Layers:** unit
 - **WHEN** a render is requested with a prompt, a motion and a seed
-- **THEN** video 1's record holds them, half the render's size and the outcome `queued`
+- **THEN** video 1's record holds them, half the render's size, its seconds and the outcome `queued`
 - **AND** no other file is written
 
 #### Scenario: an edit's image is queued
@@ -137,11 +144,13 @@ source's, and the record holds what shaped the clip.
 ### Requirement: A request that would waste a paid clip is refused
 
 The system SHALL refuse a video request, writing nothing, when the prompt is empty, the image is an edit with no image
-yet, half of either side of the image is no multiple of 16, a video of the same image has the same prompt and seed, or
-the named motion is held by a recipe other than the one named. It SHALL hold the repeat as the record is published, and
-SHALL refuse an image that is gone once its record is linked, making no directory and leaving no record.
+yet, half of either side of the image is no multiple of 16, a video of the same image has the same prompt and seed, the
+named motion is held by a recipe other than the one named, the seconds are outside 2 to 10, or the seconds are more
+than 5 for a loop. It SHALL hold the repeat as the record is published, and SHALL refuse an image that is gone once its
+record is linked, making no directory and leaving no record.
 
-Each would spend a session's time on a clip that cannot be made, is already queued or made, or takes the wrong shape.
+Each would spend a session's time on a clip that cannot be made, is already queued or made, or takes the wrong shape. A
+loop is one pass that closes on the still, and a longer pass drifts from it.
 
 #### Scenario: an empty prompt
 - **Key:** `video:refusals:an-empty-prompt`
@@ -173,6 +182,18 @@ Each would spend a session's time on a clip that cannot be made, is already queu
 - **WHEN** the request names the recipe `loop-wan` and the motion `waves`
 - **THEN** it is refused, naming the motion's recipe, and nothing is written
 
+#### Scenario: seconds outside two to ten
+- **Key:** `video:refusals:seconds-outside-two-to-ten`
+- **Layers:** unit
+- **WHEN** the request names 1 second, 11 seconds, or a number that is no whole
+- **THEN** it is refused, naming the bounds, and nothing is written
+
+#### Scenario: a loop past five seconds
+- **Key:** `video:refusals:a-loop-past-five-seconds`
+- **Layers:** unit
+- **WHEN** a request under `loop-wan` names 6 seconds
+- **THEN** it is refused, naming the loop's bound, and nothing is written
+
 #### Scenario: an image deleted meanwhile
 - **Key:** `video:refusals:an-image-deleted-meanwhile`
 - **Layers:** unit
@@ -188,8 +209,8 @@ Each would spend a session's time on a clip that cannot be made, is already queu
 ### Requirement: A failed video waits to be queued again
 
 The system SHALL offer `isekai video --again <video>`, which sets a failed video's record back to queued and drops its
-reason and what its run recorded. It SHALL refuse a video in any other state, one whose recipe's digest has changed
-since its request, and `--again` beside a request's arguments.
+reason and what its run recorded, and keeps its seconds. It SHALL refuse a video in any other state, one whose recipe's
+digest has changed since its request, and `--again` beside a request's arguments.
 
 The paid stage is never retried on its own
 ([D21](../../../docs/decisions.md#d21--retries-follow-what-can-fail)), so a failed clip stays failed, with its reason,
@@ -200,6 +221,12 @@ until a person asks again.
 - **Layers:** unit
 - **WHEN** `--again` names a failed video, which has no clip
 - **THEN** its record reads `queued`, with no reason, and its prompt and seed are unchanged
+
+#### Scenario: a failed video keeps its seconds
+- **Key:** `video:again:a-failed-video-keeps-its-seconds`
+- **Layers:** unit
+- **WHEN** `--again` names a failed video of 8 s
+- **THEN** its record reads `queued` with the same seconds
 
 #### Scenario: any other video is refused
 - **Key:** `video:again:any-other-video-is-refused`
@@ -213,9 +240,15 @@ until a person asks again.
 - **WHEN** `--again` names a failed video whose recipe digest is not the recipe's
 - **THEN** it is refused, naming the discard of that video, and its record is unchanged
 
+#### Scenario: seconds beside again are refused
+- **Key:** `video:again:seconds-beside-again-are-refused`
+- **Layers:** unit
+- **WHEN** `--again` is given beside `--seconds`
+- **THEN** it is refused, naming `--seconds`, and the record is unchanged
+
 ### Requirement: A delete takes a video, and every video of what goes
 
-The system SHALL delete, given a video's path, its clip, raw clip and record and nothing else. A discarded render
+The system SHALL delete, given a video's path, its clip, raw clips and record and nothing else. A discarded render
 SHALL take every video of its seed, and a discarded edit every video made from an image that goes, in the terminal and
 in the app. A video record that cannot be read, or a video with a clip and no record, SHALL refuse an edit's delete
 before anything is deleted.
@@ -228,6 +261,12 @@ A delete leaves no likeness behind
 - **Layers:** unit
 - **WHEN** a video's path is discarded, queued with no clip or made with one
 - **THEN** its files are deleted, and its render, the render's edits and the other videos stay
+
+#### Scenario: a chain's raw clips go with it
+- **Key:** `video:discard:a-chains-raw-clips-go-with-it`
+- **Layers:** unit
+- **WHEN** a video of 10 s holding `raw-1` and its record is discarded
+- **THEN** the record and `raw-1` are deleted, and the other videos stay
 
 #### Scenario: a render takes its videos
 - **Key:** `video:discard:a-render-takes-its-videos`
@@ -353,10 +392,10 @@ minutes. The fetcher verifies every byte it lands.
 ### Requirement: A video is made from its still, and its paid clip is kept first
 
 The system SHALL make a queued video by uploading its source with its metadata stripped, running its record's recipe's
-graph with only the still, the size, the prompt, the seed and the output's name set, and waiting at most 1 800 s. It
-SHALL write the pod's clip as the video's raw file before anything reads it, record the graph's digest, the runtime and
-the seconds, write the finished video, record it made and then delete the raw file. A fault of the Mac's disk while the
-clip or a failure is written SHALL end the session, refused, naming the retry.
+graph with only the still, the size, the length, the prompt, the seed and the output's name set, and waiting at most
+1 800 s for each pass. It SHALL write the pod's clip as the video's raw file before anything reads it, record the
+graph's digest, the runtime and the seconds, write the finished video, record it made and then delete the raw files. A
+fault of the Mac's disk while the clip or a failure is written SHALL end the session, refused, naming the retry.
 
 A clip is paid for when it lands. Kept first, it survives any fault on the Mac, and the record says what shaped it.
 
@@ -371,7 +410,8 @@ A clip is paid for when it lands. Kept first, it survives any fault on the Mac, 
 - **Key:** `video:making:a-one-way-video-runs-its-own-graph`
 - **Layers:** unit
 - **WHEN** a queued `oneway-wan` video is sampled
-- **THEN** `oneway-wan`'s graph runs with only the still, the size, the prompt, the seed and the output's name set
+- **THEN** `oneway-wan`'s graph runs with only the still, the size, the length, the prompt, the seed and the output's
+  name set
 
 #### Scenario: the raw clip is written first
 - **Key:** `video:making:the-raw-clip-is-written-first`
@@ -419,10 +459,10 @@ it.
 ### Requirement: `render --videos` renders the queued videos alone, free work first
 
 The system SHALL, given `isekai render --videos <runs>…`, make every queued video of those runs roots in one session
-and nothing an approval lacks. Before renting it SHALL finish every video whose raw file is on disk, and SHALL refuse
-the whole session for a video record it cannot read, a source gone or changed of a video to finish or make, or a queued
-video's recipe that differs from its record's. It SHALL rent nothing when such a finish fails. `--without <video>` SHALL
-keep that video out of both.
+and nothing an approval lacks. Before renting it SHALL finish every video whose raw clips are all on disk, and SHALL
+refuse the whole session for a video record it cannot read, a source gone or changed of a video to finish or make, or a
+queued video's recipe that differs from its record's. It SHALL rent nothing when such a finish fails. `--without
+<video>` SHALL keep that video out of both.
 
 A pod is rented only for work that can be done on it, and a clip already paid for costs nothing to finish. A request
 beside `--videos`, or a `--without` naming no video of the session, is a mistake a session would pay for.
@@ -439,6 +479,12 @@ beside `--videos`, or a `--without` naming no video of the session, is a mistake
 - **WHEN** a video's raw file is on disk and nothing else is queued
 - **THEN** it is finished and recorded `made`, the raw file deleted
 - **AND** nothing is rented
+
+#### Scenario: a chain short of a segment is made, not finished
+- **Key:** `video:session:a-chain-short-of-a-segment-is-made`
+- **Layers:** unit
+- **WHEN** a video of 10 s holds `raw-1` and no `raw-2`
+- **THEN** it is made from its second segment, and not finished before
 
 #### Scenario: a failed free finish rents nothing
 - **Key:** `video:session:a-failed-free-finish-rents-nothing`
@@ -473,21 +519,29 @@ beside `--videos`, or a `--without` naming no video of the session, is a mistake
 
 ### Requirement: A video session's limit and price are estimated from its videos
 
-The system SHALL bound a video session by `--limit`, or else 1.5 times a boot, the models' landing, each video at the
-median seconds of the collection's last made videos and never below the configured time, and a teardown; never below
-the pod's provisioning hold plus five minutes, and at most `video/gpunit.toml`'s ceiling. It SHALL refuse a `--limit`
-outside those bounds, and SHALL print the limit and the price before it rents, saying when the estimate is above the
-limit that the session ends before every video is made.
+The system SHALL bound a video session by `--limit`, or else 1.5 times a boot, the models' landing, each segment of each
+video at the median seconds of a segment of the collection's last made videos and never below the configured time, and a
+teardown; never below the pod's provisioning hold plus five minutes, and at most `video/gpunit.toml`'s ceiling. A video
+SHALL weigh its seconds ÷ 5 segments, and a video of 5 s or under one, so a recorded duration is taken by that
+weight. It SHALL refuse a `--limit` outside those bounds, and SHALL print the limit and the price before it rents,
+saying when the estimate is above the limit that the session ends before every video is made.
 
 A bound that never runs short is worth a price a little high
 ([D26](../../../docs/decisions.md#d26--renders-run-on-a-rented-gpu)). The price is made at the spec's highest hourly
-price and the volume's rate, so it is a bound and no forecast.
+price and the volume's rate, so it is a bound and no forecast, and a long video costs by what it asks of the pod.
 
 #### Scenario: the limit is estimated
 - **Key:** `video:limit:the-limit-is-estimated`
 - **Layers:** unit
-- **WHEN** a session is opened over two queued videos with no recorded duration
-- **THEN** its limit is 1.5 times the boot, the landing, two configured videos and the teardown
+- **WHEN** a session is opened over two queued videos of 5 s with no recorded duration
+- **THEN** its limit is 1.5 times the boot, the landing, two configured segments and the teardown
+
+#### Scenario: a long video is quoted by its segments
+- **Key:** `video:limit:a-long-video-is-quoted-by-its-segments`
+- **Layers:** unit
+- **WHEN** a session is opened over one queued video of 10 s and one of 3 s
+- **THEN** it is quoted as three configured segments, and a recorded duration is taken a segment by its
+  video's weight, a 6 s chain counting 1.2
 
 #### Scenario: a limit outside the bounds is refused
 - **Key:** `video:limit:a-limit-outside-the-bounds-is-refused`
@@ -508,10 +562,12 @@ session's record and with its lock, id and log rules, each image entry naming th
 made video. Under `--progress json` it SHALL report the steps and lines a render session does, a `models` step from the
 endpoint's answer until the models are landed, and on each video's line its number; a video the endpoint or the finish
 leaves unmade SHALL have a line too, before the endpoint is asked again, reading `failed` with why, and no record entry.
+Each segment of a chain SHALL have a `segment` line when it starts, naming the video and the segment's number of the
+chain's, and a line on standard error, `segment 2/2`, and a video of one pass SHALL have none.
 
 The app reads every record of `sessions/` as a render, so a video session's record there would be read wrongly. One
 form means one reader for both. A video that failed says so on standard error alone without its line, and whoever draws
-the session would take it for running.
+the session would take it for running. A chain runs for minutes a segment, so its progress is told as it happens.
 
 #### Scenario: the record is written apart
 - **Key:** `video:record:written-apart`
@@ -533,6 +589,13 @@ the session would take it for running.
 - **WHEN** one video of a session under `--progress json` is not made and the next is
 - **THEN** the first has a line reading `failed` with why, counted before the second's
 - **AND** the record holds the second alone
+
+#### Scenario: a segment is reported
+- **Key:** `video:record:a-segment-is-reported`
+- **Layers:** unit
+- **WHEN** a video of 10 s is made under `--progress json`
+- **THEN** a `segment` line names the video with 1 of 2, then another with 2 of 2, each before its segment is asked for
+- **AND** a video of 5 s has none
 
 ### Requirement: A video session holds its runs roots against a delete and a cancel
 
@@ -636,8 +699,9 @@ because a negative prompt does nothing at CFG 1.
 - **Key:** `video:offer:an-offer-carries-a-request`
 - **Layers:** unit
 - **WHEN** an offer is made for an 832×1216 image
-- **THEN** it holds each motion's prompt and recipe, the size 416×608, 32 frames a second, 160 frames and a drawn seed
-- **AND** 160 is the length each recipe's graph keeps
+- **THEN** it holds each motion's prompt and recipe, the size 416×608, 32 frames a second, the default seconds 5 with
+  the least, the most and a loop's most, and a drawn seed
+- **AND** it holds no frame count, which the seconds and the frame rate give
 
 ### Requirement: A motion picks the recipe a video is requested under
 
@@ -673,8 +737,9 @@ So one choice leaves nothing to get wrong, and a request that names neither is a
 
 ### Requirement: The one-way recipe starts at the still and ends where its motion does
 
-The system SHALL, in `videos/oneway-wan/`, give the sampler the still as the first frame alone, sample 81 frames, keep
-each of them with no ring, double them and keep 160 at 32 frames a second.
+The system SHALL, in `videos/oneway-wan/`, give the sampler the still as the first frame alone, sample the frames of
+the pass, keep each of them with no ring, double them and keep twice the frames of the pass at 32 frames a second. Its
+committed graph SHALL hold the values of a pass of 5 s.
 
 A larger motion ends in a new pose, so nothing may pin the clip's last frame to the still.
 
@@ -687,12 +752,13 @@ A larger motion ends in a new pose, so nothing may pin the clip's last frame to 
 
 ### Requirement: A video's finish takes it to the still's colours, and closes a loop's
 
-The system SHALL, on the Mac and before a video is written, take every frame's colours to those of its source scaled to
-the clip's size by lanczos, and then, unless the record's recipe is `oneway-wan`, fade the last twelve frames into the
-first.
+The system SHALL, on the Mac and before a video is written, join a chain's segments into one clip by dropping each later
+segment's first frame, take every frame's colours to those of its source scaled to the clip's size by lanczos, and then,
+unless the record's recipe is `oneway-wan`, fade the last twelve frames into the first.
 
 The pod's clip drifts from the still's colours, and a loop's steps where it turns. Both are put right from the still,
-which never left this machine as it is; a one-way clip has nothing to close.
+which never left this machine as it is; a one-way clip has nothing to close. A later segment starts at the frame the one
+before ended on, so its first frame is that frame again.
 
 #### Scenario: the colours are the still's
 - **Key:** `video:finish:the-colours-are-the-stills`
@@ -718,3 +784,113 @@ which never left this machine as it is; a one-way clip has nothing to close.
 - **Layers:** unit
 - **WHEN** the same raw clip is finished for a `loop-wan` record and for a `oneway-wan` record
 - **THEN** the first is closed and the second is not
+
+#### Scenario: a chain is joined, then matched
+- **Key:** `video:finish:a-chain-is-joined-then-matched`
+- **Layers:** unit
+- **WHEN** a video of 10 s is finished from its two raw clips
+- **THEN** the video holds the first clip's frames and the second's after its first, 320 in all
+- **AND** the colours are matched over the whole of it
+
+### Requirement: A video runs a whole number of seconds
+
+The system SHALL give a video `seconds`, a whole number from 2 to 10 with the default 5, record it when the video is
+requested, and read a record that holds none as 5. It SHALL take a recipe's clip at 32 frames a second, so a video holds
+32 frames for each second it runs.
+
+A clip's length is what a person chooses and what the pod's time is quoted from, so it is written down with the clip.
+An older record has no length, and the only length the older clips had is the default.
+
+#### Scenario: a request records its seconds
+- **Key:** `video:seconds:a-request-records-its-seconds`
+- **Layers:** unit
+- **WHEN** a render is requested with `--seconds` set, and another with none
+- **THEN** the first record holds that number and the second holds 5
+
+#### Scenario: a record with none reads as five
+- **Key:** `video:seconds:a-record-with-none-reads-as-five`
+- **Layers:** unit
+- **WHEN** a record written with no `seconds` is read by the session, the offer's quote and `--again`
+- **THEN** each reads 5, and the record's bytes are not changed
+
+### Requirement: A video's length is set in its recipe's graph by role
+
+The system SHALL set a pass's length in a recipe's graph through the manifest's roles, never by a node's name: `loop`,
+the node that samples, takes the frames of the pass plus one; `kept`, the last trim before the video is made, takes
+twice the frames of the pass, plus one for a later segment of a chain; and `unseamed`, which only a recipe that closes a
+ring declares, takes the frames of the pass. A pass samples 16 frames for each second it runs.
+
+The graph is pinned, so what a person may choose has to be a value a request sets, as the still and the seed are. A
+role names the node whatever the recipe calls it, and a recipe with no ring declares no `unseamed`.
+
+```
+  pass of t s:   sampled 16t+1  ─▶ [unseamed 16t, a ring's] ─▶ doubled by RIFE ─▶ kept 32t  (32t+1 for a later segment)
+```
+
+#### Scenario: a pass of five seconds keeps what the graph was pinned at
+- **Key:** `video:length:a-pass-of-five-seconds-keeps-the-pinned-values`
+- **Layers:** unit
+- **WHEN** each tracked recipe's graph is patched for a pass of 5 s
+- **THEN** `loop` holds 81 frames and `kept` 160, and a loop's `unseamed` holds 80
+
+#### Scenario: a shorter pass follows the roles
+- **Key:** `video:length:a-shorter-pass-follows-the-roles`
+- **Layers:** unit
+- **WHEN** each tracked recipe's graph is patched for a pass of 3 s
+- **THEN** `loop` holds 49 frames and `kept` 96, and a loop's `unseamed` holds 48
+
+#### Scenario: a later segment keeps one frame more
+- **Key:** `video:length:a-later-segment-keeps-one-frame-more`
+- **Layers:** unit
+- **WHEN** the graph is patched for a later segment of a pass of 5 s
+- **THEN** `kept` holds 161, and no other length differs from the first segment's
+
+### Requirement: A video longer than one pass is a chain of segments
+
+The system SHALL run a video of more than 5 s as ⌈seconds ÷ 5⌉ segments of equal length, in turn, each under the
+video's seed and the recipe's graph. The first SHALL start from the still, and each later one from the last frame of the
+segment before, read on this machine and uploaded as a still of its own. It SHALL keep each segment's clip as
+`<seed>.video-<k>.raw-<n>.mp4` before anything reads it, SHALL finish the video once every segment is kept, and SHALL,
+when a session finds some kept, make the first segment not kept. A video of 5 s or less is one pass, kept as
+`<seed>.video-<k>.raw.mp4`.
+
+A 14B model samples 5 s as it was trained to, and a longer pass repeats its motion or drifts. A chain keeps a pass to
+the card's memory and loses at most one segment to a stop.
+
+```
+  still ──▶ segment 1 ──▶ raw-1.mp4 ─┐  its last frame
+                                     ▼
+                        segment 2 ──▶ raw-2.mp4
+  raw-1 + raw-2 without its first frame ──▶ the still's colours ──▶ <seed>.video-<k>.mp4
+```
+
+#### Scenario: a later segment starts from the last frame
+- **Key:** `video:chain:a-later-segment-starts-from-the-last-frame`
+- **Layers:** unit
+- **WHEN** a video of 10 s is made
+- **THEN** the endpoint is asked for two segments in turn, the second uploaded the first clip's last frame as its still
+- **AND** both take the video's seed
+
+#### Scenario: each segment is kept before it is read
+- **Key:** `video:chain:each-segment-is-kept-before-it-is-read`
+- **Layers:** unit
+- **WHEN** the first segment's clip lands
+- **THEN** it is on disk as `raw-1` before it is read, and the record stays queued
+
+#### Scenario: a stopped chain resumes
+- **Key:** `video:chain:a-stopped-chain-resumes`
+- **Layers:** unit
+- **WHEN** a session finds `raw-1` of a video of 10 s and no `raw-2`
+- **THEN** it asks the endpoint for the second segment alone, from the first clip's last frame
+
+#### Scenario: a failed segment fails the video
+- **Key:** `video:chain:a-failed-segment-fails-the-video`
+- **Layers:** unit
+- **WHEN** the endpoint refuses the second segment's graph
+- **THEN** the video's record reads `failed` with the reason, and `raw-1` stays
+
+#### Scenario: a clip of five seconds is one pass
+- **Key:** `video:chain:a-clip-of-five-seconds-is-one-pass`
+- **Layers:** unit
+- **WHEN** a video of 5 s is made
+- **THEN** the endpoint is asked once, and its clip is kept as `raw.mp4`
