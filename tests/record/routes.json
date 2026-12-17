@@ -684,6 +684,18 @@
     },
     "status": 200
   },
+  "POST /api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos/{n}/again": {
+    "shape": {
+      "k": "int"
+    },
+    "status": 200
+  },
+  "POST /api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos/{n}/discard": {
+    "shape": {
+      "deleted": "bool"
+    },
+    "status": 200
+  },
   "POST /api/c/{collection}/review/{digest}/{flow}/approve": {
     "shape": {
       "approved": "str",

@@ -376,8 +376,21 @@ export function videoDetail(place: RenderPlace, n: string): Promise<VideoDetail>
 /* Take queued video `n` back, as `isekai discard` does; a made or paid one is refused, as is a
    number that now holds another video than `shown`. */
 export function takeBack(place: RenderPlace, n: string, shown: VideoDetail): Promise<Deleted> {
-  const { prompt, seed, edit } = shown
-  return send<Deleted>(videoBase(place, n), 'DELETE', { prompt, seed, edit })
+  return send<Deleted>(videoBase(place, n), 'DELETE', asShown(shown))
+}
+
+/* What a video's view showed of it, which each of its writes sends back. */
+const asShown = ({ prompt, seed, edit }: VideoDetail) => ({ prompt, seed, edit })
+
+/* Delete finished video `n`, as `isekai discard` does; a queued one is refused, as is a number
+   that now holds another video than `shown`. */
+export function discardVideo(place: RenderPlace, n: string, shown: VideoDetail): Promise<Deleted> {
+  return send<Deleted>(`${videoBase(place, n)}/discard`, 'POST', asShown(shown))
+}
+
+/* Queue failed video `n` again, as `isekai video --again` does; a refusal is the verb's own. */
+export function queueVideoAgain(place: RenderPlace, n: string, shown: VideoDetail): Promise<VideoQueued> {
+  return send<VideoQueued>(`${videoBase(place, n)}/again`, 'POST', asShown(shown))
 }
 
 /** Return `place` beside `other`, another image of its source, else its photograph. */

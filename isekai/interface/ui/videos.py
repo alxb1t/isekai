@@ -1,7 +1,8 @@
-"""The app's videos: listed and played from their records, queued and taken back (D4).
+"""The app's videos: listed and played from their records, queued and deleted (D4).
 
-The CLI queues and takes back. Neither verb rents anything, so each runs as a short
-child the server waits for, apart from the job slots. **Imports no web framework.**
+The CLI queues, queues again and deletes. No such verb rents anything, so each runs as
+a short child the server waits for, apart from the job slots.
+**Imports no web framework.**
 """
 
 import shlex
@@ -11,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from isekai.foundation.artifacts import VideoRecord
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
     EDIT_STEM,
@@ -18,6 +20,7 @@ from isekai.foundation.run import (
     VIDEO_CLIP,
     VIDEO_RAW,
     VIDEO_STEM,
+    VideoRef,
     command,
     video_at,
     video_file,
@@ -39,7 +42,7 @@ class Listed:
     """
 
     k: int
-    state: Literal["queued", "made", "failed", "damaged"]
+    state: Literal["queued", "made", "failed", "missing", "damaged"]
     edit: int | None
     motion: str | None
     refusal: str | None
@@ -69,8 +72,26 @@ def listed(group: Path, seed: int) -> list[Listed]:
             continue
         edit = source_edit(body["source"])
         motion = body.get("motion")
-        found.append(Listed(k, body["outcome"], edit, motion, None))
+        state, _ = standing(video_file(group, seed, k, VIDEO_CLIP), body)
+        found.append(Listed(k, state, edit, motion, None))
     return found
+
+
+def standing(
+    clip: Path, body: VideoRecord
+) -> tuple[Literal["queued", "made", "failed", "missing"], str | None]:
+    """Return the state the app gives the video at `clip`, and why.
+
+    A made video whose clip is gone is `missing`, the reason naming its delete; its
+    record is left as it is. Any other is its record's outcome and reason.
+    e.g. made, no 42.video-1.mp4 -> ("missing", "its record is there, its clip ...")
+    """
+    if body["outcome"] == "made" and not clip.is_file():
+        discarding = command("discard", shlex.quote(str(clip.absolute())))
+        return "missing", (
+            f"its record is there, its clip is gone; run `{discarding}` to delete it"
+        )
+    return body["outcome"], body.get("reason")
 
 
 def playable(group: Path, seed: int, k: int) -> Path:
@@ -82,16 +103,11 @@ def playable(group: Path, seed: int, k: int) -> Path:
     """
     body = whole_record(group, seed, k)
     clip = video_file(group, seed, k, VIDEO_CLIP)
-    if body["outcome"] != "made":
-        raise Refusal(
-            f"{clip.name}: the video is {body['outcome']}; it has no clip to play"
-        )
-    if not clip.is_file():
-        discarding = command("discard", shlex.quote(str(clip.absolute())))
-        raise Refusal(
-            f"{clip.name}: its record is there, its clip is gone; "
-            f"run `{discarding}` to delete it"
-        )
+    state, reason = standing(clip, body)
+    if state == "missing":
+        raise Refusal(f"{clip.name}: {reason}")
+    if state != "made":
+        raise Refusal(f"{clip.name}: the video is {state}; it has no clip to play")
     return clip
 
 
@@ -113,25 +129,11 @@ def queue(image: Path, *, motion: str, prompt: str, edited: bool, seed: int) -> 
 def take_back(clip: Path, *, prompt: str, seed: int, edit: int | None) -> None:
     """Delete the queued video at `clip` by `isekai discard`, if it is the one shown.
 
-    `prompt`, `seed` and `edit` are what the page showed: a freed number goes to
-    the next video, so a record holding others is refused. A made or failed video,
-    one whose paid clip waits and one whose record cannot be read are refused,
-    naming what to run. A refusal leaves every file.
+    A made or failed video, one whose paid clip waits and one whose record cannot
+    be read are refused, naming what to run. A refusal leaves every file.
     e.g. outputs/001/42.video-1.mp4, queued -> 42.video-1.json is gone
     """
-    clip = clip.absolute()
-    try:
-        ref = video_at(clip)
-    except Refusal as unnamed:
-        raise Refusal(f"{clip}: {unnamed}") from unnamed
-    body = whole_record(clip.parent, ref.seed, ref.k)
-    # What no two videos of a seed share, and first: a later refusal names a delete.
-    held = (body["prompt"], body["seed"], source_edit(body["source"]))
-    if held != (prompt, seed, edit):
-        raise Refusal(
-            f"{clip.name}: its number now holds another video than the one shown; "
-            "reload to see it"
-        )
+    clip, ref, body = _shown(clip, prompt=prompt, seed=seed, edit=edit)
     if body["outcome"] != "queued":
         discarding = command("discard", shlex.quote(str(clip)))
         raise Refusal(
@@ -146,6 +148,55 @@ def take_back(clip: Path, *, prompt: str, seed: int, edit: int | None) -> None:
             "which finishes it free"
         )
     _child("discard", str(clip))
+
+
+def discard(clip: Path, *, prompt: str, seed: int, edit: int | None) -> None:
+    """Delete the finished video at `clip` by `isekai discard`, if it is the one shown.
+
+    Finished is made, failed or missing. A queued one is refused, as *Take back*
+    takes it, and every file stays.
+    e.g. outputs/001/42.video-1.mp4, made -> its clip and record are gone
+    """
+    clip, _, body = _shown(clip, prompt=prompt, seed=seed, edit=edit)
+    if body["outcome"] == "queued":
+        raise Refusal(
+            f"{clip.name}: the video is queued; reload, and Take back takes it"
+        )
+    _child("discard", str(clip))
+
+
+def queue_again(clip: Path, *, prompt: str, seed: int, edit: int | None) -> None:
+    """Queue the failed video at `clip` by `video --again`, if it is the one shown.
+
+    The verb refuses a video that is not failed, or whose recipe has changed.
+    e.g. outputs/001/42.video-1.mp4, failed -> 42.video-1.json reads queued
+    """
+    clip, _, _ = _shown(clip, prompt=prompt, seed=seed, edit=edit)
+    _child("video", "--again", str(clip))
+
+
+def _shown(
+    clip: Path, *, prompt: str, seed: int, edit: int | None
+) -> tuple[Path, VideoRef, VideoRecord]:
+    """Return the video at `clip`, its path made absolute, if it is the one shown.
+
+    `prompt`, `seed` and `edit` are what the page showed: a freed number goes to
+    the next video, so a record holding others is refused.
+    """
+    clip = clip.absolute()
+    try:
+        ref = video_at(clip)
+    except Refusal as unnamed:
+        raise Refusal(f"{clip}: {unnamed}") from unnamed
+    body = whole_record(clip.parent, ref.seed, ref.k)
+    # What no two videos of a seed share, and first: a later refusal names a delete.
+    held = (body["prompt"], body["seed"], source_edit(body["source"]))
+    if held != (prompt, seed, edit):
+        raise Refusal(
+            f"{clip.name}: its number now holds another video than the one shown; "
+            "reload to see it"
+        )
+    return clip, ref, body
 
 
 def _child(*argv: str) -> str:

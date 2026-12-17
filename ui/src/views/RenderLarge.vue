@@ -6,8 +6,10 @@ import {
   bakeDetail,
   clipAt,
   deleteRender,
+  discardVideo,
   imageAt,
   photoUrl,
+  queueVideoAgain,
   renderDetail,
   takeBack,
   thumbAt,
@@ -23,13 +25,13 @@ import DraftDialog from '../components/DraftDialog.vue'
 import KeyHint from '../components/KeyHint.vue'
 import RefusalPage from '../components/RefusalPage.vue'
 import VideoPlayer from '../components/VideoPlayer.vue'
-import { deletion } from '../confirm'
+import { deletion, videoDeletion } from '../confirm'
 import { useDeletion } from '../composables/useDeletion'
 import { useKeys } from '../composables/useKeys'
 import { useCollectionStore } from '../stores/collection'
 import { isControl, plain, shifted } from '../stores/keys'
 import type { Bake, RenderDetail, VideoDetail } from '../types'
-import { chainStep, videoFrom, videoOffered, videoTo } from '../video'
+import { chainStep, removable, retryable, videoFrom, videoOffered, videoTo } from '../video'
 import { offerTo } from '../viewkey'
 
 /* An image's large view (design spec J5·2): the image on `ground-media`, the
@@ -43,8 +45,10 @@ import { offerTo } from '../viewkey'
    With `k` it is a bake's view: the bake's image and record, and none of the writes, *Place a tattoo* among them.
    With `n` it is a video's view (design spec J10): a made video's clip in a player, which
    `space` pauses and plays, else the image the video is made from; its record, marked where its
-   prompt was edited, with the time of its state; and, while queued, *Take back* and *Make a
-   video*, which opens its source's screen; none of the render's writes. */
+   prompt was edited, with the time of its state; while queued, *Take back* and *Make a video*,
+   which opens its source's screen; once failed, *Queue again*; and once finished, *Delete*, on
+   ⇧⌫, which asks, then deletes the video and opens its source's view; none of the render's
+   writes. */
 const props = defineProps<{
   collection: string
   digest: string
@@ -61,9 +65,9 @@ const bake = ref<Bake | null>(null)
 const video = ref<VideoDetail | null>(null)
 /* A made video's player, which `space` asks. */
 const player = useTemplateRef<InstanceType<typeof VideoPlayer>>('player')
-/* Why *Take back* was refused; the view stays. */
+/* Why *Take back* or *Queue again* was refused; the view stays. */
 const refused = ref<string | null>(null)
-const taking = ref(false)
+const writing = ref(false)
 const refusal = ref<string | null>(null)
 const drafting = ref(false)
 /* The pick of an image to compare with, while it is open. */
@@ -115,27 +119,41 @@ function walk(by: -1 | 1): void {
   if (to !== null) void router.replace(to)
 }
 
+/* The large view of the image a video was made from: the render's, or bake `from`'s. */
+const sourceView = (from: number | null) =>
+  from === null ? { name: 'render', params: params.value } : { name: 'bake', params: { ...params.value, k: String(from) } }
+
+/* Run one write of the video shown, one at a time; a refusal stays on the view. */
+async function write(run: (n: string, shown: VideoDetail) => Promise<void>): Promise<void> {
+  if (props.n === undefined || video.value === null || writing.value) return
+  writing.value = true
+  refused.value = null
+  try {
+    await run(props.n, video.value)
+  } catch (reason) {
+    refused.value = (reason as Error).message
+  } finally {
+    writing.value = false
+  }
+}
+
 /* Take the queued video back, then show the image it was made from, unless the view was left. */
 let gone = false
 onUnmounted(() => (gone = true))
 
-async function withdraw(): Promise<void> {
-  if (props.n === undefined || video.value === null || taking.value) return
-  taking.value = true
-  refused.value = null
-  const from = video.value.edit
-  try {
-    await takeBack(place.value, props.n, video.value)
-    if (gone) return
-    void router.replace(
-      from === null ? { name: 'render', params: params.value } : { name: 'bake', params: { ...params.value, k: String(from) } },
-    )
-  } catch (reason) {
-    refused.value = (reason as Error).message
-  } finally {
-    taking.value = false
-  }
-}
+const withdraw = () =>
+  write(async (n, shown) => {
+    await takeBack(place.value, n, shown)
+    if (!gone) void router.replace(sourceView(shown.edit))
+  })
+
+/* Queue the failed video again, then read it and the render's detail again, in place. */
+const again = () =>
+  write(async (n, shown) => {
+    await queueVideoAgain(place.value, n, shown)
+    video.value = await videoDetail(place.value, n)
+    detail.value = await renderDetail(place.value)
+  })
 
 const placedOn = (one: Bake) => (one.placed_on === null ? 'the render' : `edit ${one.placed_on}`)
 
@@ -184,10 +202,25 @@ const hubCell = computed(() => ({
   state: { cell: { digest: props.digest, flow: props.flow } },
 }))
 
-/* The Hub, focused on the deleted render's cell, unless the operator has left this view meanwhile. */
+/* After a delete, unless the operator has left this view meanwhile: the Hub on the deleted
+   render's cell, or the view of the image a deleted video was made from. */
 const { through } = useDeletion({
   reload: () => store.reloadHub(),
-  open: () => void router.push(hubCell.value),
+  open: () => {
+    if (video.value === null) void router.push(hubCell.value)
+    else void router.replace(sourceView(video.value.edit))
+  },
+})
+
+/* The question `⇧⌫` and *Delete* ask on this view, and what *Yes* runs. */
+const asked = computed(() => {
+  const { n } = props
+  if (n !== undefined && video.value !== null) {
+    const shown = video.value
+    return { ...videoDeletion(n, shown.motion), run: through(() => discardVideo(place.value, n, shown)) }
+  }
+  if (detail.value === null) return null
+  return { ...deletion(detail.value.bakes, detail.value.videos), run: through(() => deleteRender(place.value)) }
 })
 
 useKeys('screen', [
@@ -245,9 +278,9 @@ useKeys('screen', [
   {
     id: 'delete',
     keys: [shifted('Backspace')],
-    label: 'delete this render',
+    label: props.n === undefined ? 'delete this render' : 'delete this video',
     run: () => (deleting.value = true),
-    when: () => offered(props.k, props.n) && detail.value !== null,
+    when: () => detail.value !== null && (offered(props.k, props.n) || removable(video.value)),
   },
   {
     id: 'back',
@@ -310,6 +343,9 @@ onMounted(async () => {
         <div v-if="video?.state === 'queued'" class="large__group">
           <button class="btn btn-secondary" type="button" data-take-back @click="withdraw">Take back</button>
         </div>
+        <div v-if="retryable(video)" class="large__group">
+          <button class="btn btn-secondary" type="button" data-queue-again @click="again">Queue again</button>
+        </div>
         <div v-if="offered(k, n)" class="large__group">
           <button
             class="btn btn-secondary"
@@ -345,6 +381,16 @@ onMounted(async () => {
             class="btn btn-secondary"
             type="button"
             data-delete
+            @click="deleting = true"
+          >
+            Delete<KeyHint command="delete" />
+          </button>
+        </div>
+        <div v-if="removable(video)" class="large__group">
+          <button
+            class="btn btn-secondary"
+            type="button"
+            data-discard-video
             @click="deleting = true"
           >
             Delete<KeyHint command="delete" />
@@ -419,11 +465,11 @@ onMounted(async () => {
       @close="drafting = false"
     />
     <ConfirmDialog
-      v-if="deleting"
+      v-if="deleting && asked"
       marker="delete"
-      :title="deletion.title"
-      :name="deletion.name"
-      :run="through(() => deleteRender(place))"
+      :title="asked.title"
+      :name="asked.name"
+      :run="asked.run"
       @close="deleting = false"
     />
   </section>

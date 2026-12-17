@@ -95,6 +95,13 @@ export function videoOffered(k: string | undefined, bake: Bake | null, n?: strin
   return k === undefined || bake?.state === 'baked'
 }
 
+/** Return whether a video's view offers *Delete*: on a made, failed or missing one, a queued
+    one being *Take back*'s. */
+export const removable = (video: VideoDetail | null): boolean => video !== null && video.state !== 'queued'
+
+/** Return whether a video's view offers *Queue again*: on a failed one. */
+export const retryable = (video: VideoDetail | null): boolean => video?.state === 'failed'
+
 /** Return the image *Make a video* takes: the view's own, or the one a video is made from.
     e.g. the view of a video of edit 2 -> the render's place with `k` "2" */
 export function videoFrom(place: Offered & { k?: string }, video: VideoDetail | null): Offered & { k?: string } {

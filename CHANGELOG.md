@@ -14,6 +14,8 @@ its new digest.
   loop it; a video that is not made, or whose clip is gone, is refused (0209 D17).
 - Every video's row but a damaged one opens its view. A made video's plays there, muted and looped, `space` pausing
   it and *reduce motion* opening it paused; the record adds its time and marks an edited prompt (0209 D18, D19).
+- A made, failed or missing video is deleted from its view after asking, and a failed one is queued again there, so
+  neither needs the terminal; a gone clip reads `missing`, and *Delete this render?* names what goes (0209 D20–D23).
 
 ## [0.91.0] - 2026-12-17
 

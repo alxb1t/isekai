@@ -13,7 +13,9 @@ import {
   leaveAsk,
   leaveGuard,
   opened,
+  removable,
   reseeded,
+  retryable,
   shownPrompt,
   stepped,
   typed,
@@ -84,6 +86,27 @@ spec('ui:make-video:offered-on-an-image-with-a-file', () => {
   expect(large).toContain("keys: [shifted('KeyV')],")
   expect(large).toContain('<div v-if="videoOffered(k, bake, n, video)" class="large__group">')
   expect(large.match(/videoTo\(videoFrom\(props, video(\.value)?\)\)/g)).toHaveLength(2)
+})
+
+const STATES = ['queued', 'made', 'failed', 'missing'] as const
+
+spec('ui:delete-video:offered-on-a-finished-video', () => {
+  expect(STATES.map((state) => removable(detail(null, state)))).toEqual([false, true, true, true])
+  // A view with no video's record read has none to delete.
+  expect(removable(null)).toBe(false)
+
+  // The button and `⇧⌫` read it.
+  expect(large).toContain('<div v-if="removable(video)" class="large__group">')
+  expect(large).toContain('data-discard-video')
+  expect(large).toContain('(offered(props.k, props.n) || removable(video.value))')
+})
+
+spec('ui:videos:queue-again-is-offered-on-a-failed-video', () => {
+  expect(STATES.map((state) => retryable(detail(null, state)))).toEqual([false, false, true, false])
+  expect(retryable(null)).toBe(false)
+
+  expect(large).toContain('<div v-if="retryable(video)" class="large__group">')
+  expect(large).toContain('data-queue-again')
 })
 
 spec('ui:videos:j-and-k-walk-the-views', () => {

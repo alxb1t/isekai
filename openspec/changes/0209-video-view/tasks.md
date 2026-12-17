@@ -6,7 +6,7 @@ The phases of [design](design.md): the clip, the view, the writes, *Make another
 
 - [x] 1 — a made video's clip served, MP4 with byte ranges · moderate
 - [x] 2 — ⑤ a video's view: playback, the chip, `space`, reduced motion, the record · moderate
-- [ ] 3 — *Delete this video?*, *Delete this render?* naming bakes and videos, the failed view and *Queue again*, the missing state · moderate
+- [x] 3 — *Delete this video?*, *Delete this render?* naming bakes and videos, the failed view and *Queue again*, the missing state · moderate
 - [ ] 4 — *Make another*: ① prefilled from a video · moderate
 - [ ] 5 — Compare with a video on either side, started and looped together · moderate
 - [ ] 6 — the documents: J10's view part in `ui/design/spec.md`, the decisions, the operator's pages · moderate
@@ -37,28 +37,28 @@ The phases of [design](design.md): the clip, the view, the writes, *Make another
 
 ## 3 — *Delete this video?*, *Delete this render?* naming bakes and videos, the failed view and *Queue again*, the missing state
 
-- [ ] 3.1 Answer `missing` ([D20](design.md#d20)) in `ui/videos.py`, `routes/videos.py` and `shapes.py`, then run
+- [x] 3.1 Answer `missing` ([D20](design.md#d20)) in `ui/videos.py`, `routes/videos.py` and `shapes.py`, then run
   `uv run python -m tools.derive_wire`; test as `test_video_missing_*` in `tests/test_ui_videos.py`, bound to `a-gone-clip-reads-missing`.
   Verify: `uv run pytest tests/test_ui_videos.py -k video_missing` exits `0`.
-- [ ] 3.2 Add `discard` ([D21](design.md#d21)) to `ui/videos.py`, its route to `routes/videos.py` and `app.py`'s list, with
+- [x] 3.2 Add `discard` ([D21](design.md#d21)) to `ui/videos.py`, its route to `routes/videos.py` and `app.py`'s list, with
   `test_video_discard_*` bound to the server keys of *…deleted from its view*.
   Verify: `uv run pytest tests/test_ui_videos.py -k video_discard` exits `0`.
-- [ ] 3.3 Add `queue_again` ([D22](design.md#d22)) and its route the same way, with `test_video_again_*` bound to the server
+- [x] 3.3 Add `queue_again` ([D22](design.md#d22)) and its route the same way, with `test_video_again_*` bound to the server
   keys of *…queues it again*.
   Verify: `uv run pytest tests/test_ui_videos.py -k video_again` exits `0`.
-- [ ] 3.4 Record both routes in `tests/record.py` ([D22](design.md#d22)) with their `ANSWERS` rows in `shapes.py`; run
+- [x] 3.4 Record both routes in `tests/record.py` ([D22](design.md#d22)) with their `ANSWERS` rows in `shapes.py`; run
   `uv run python -m tests.record` and `uv run python -m tools.derive_wire`.
   Verify: `uv run pytest tests/test_record.py tests/test_ui_shapes.py` exits `0`.
-- [ ] 3.5 Add [D22](design.md#d22)'s builders to `ui/src/api.ts`, their entries to `ui/src/test/wire.json` and their cases
+- [x] 3.5 Add [D22](design.md#d22)'s builders to `ui/src/api.ts`, their entries to `ui/src/test/wire.json` and their cases
   to `ui/src/api.test.ts`.
   Verify: `git grep -c "queueVideoAgain" -- ui/src/test/wire.json` prints a line.
-- [ ] 3.6 Name the dialogs' subjects ([D23](design.md#d23)) in `confirm.ts`, pass them from `RenderLarge.vue`, and test
+- [x] 3.6 Name the dialogs' subjects ([D23](design.md#d23)) in `confirm.ts`, pass them from `RenderLarge.vue`, and test
   and bind them in `confirm.test.ts`.
   Verify: `git grep -c "videoDeletion" -- ui/src/confirm.test.ts` prints a line, and `npm --prefix ui test` exits `0`.
-- [ ] 3.7 Add `removable` ([D21](design.md#d21)) and `retryable` ([D22](design.md#d22)) to `video.ts`, tested in
+- [x] 3.7 Add `removable` ([D21](design.md#d21)) and `retryable` ([D22](design.md#d22)) to `video.ts`, tested in
   `video.test.ts` under `offered-on-a-finished-video` and `queue-again-is-offered`.
   Verify: `git grep -c "retryable" -- ui/src/video.test.ts` prints a line, and `npm --prefix ui test` exits `0`.
-- [ ] 3.8 In `RenderLarge.vue`, offer *Delete* and `⇧⌫` ([D21](design.md#d21)) and *Queue again* ([D22](design.md#d22));
+- [x] 3.8 In `RenderLarge.vue`, offer *Delete* and `⇧⌫` ([D21](design.md#d21)) and *Queue again* ([D22](design.md#d22));
   update `bakes.test.ts`'s count of `offered` conditions.
   Verify: `git grep -c "data-queue-again" -- ui/src/views/RenderLarge.vue` prints a line.
 

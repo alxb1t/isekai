@@ -58,6 +58,20 @@
       "path": "/api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos/{n}",
       "keys": ["prompt", "seed", "edit"],
       "server": "TAKE_BACK_KEYS"
+    },
+    {
+      "builder": "discardVideo",
+      "method": "POST",
+      "path": "/api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos/{n}/discard",
+      "keys": ["prompt", "seed", "edit"],
+      "server": "TAKE_BACK_KEYS"
+    },
+    {
+      "builder": "queueVideoAgain",
+      "method": "POST",
+      "path": "/api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos/{n}/again",
+      "keys": ["prompt", "seed", "edit"],
+      "server": "TAKE_BACK_KEYS"
     }
   ]
 }

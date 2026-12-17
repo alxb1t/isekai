@@ -84,5 +84,6 @@ spec('ui:videos:a-videos-view-offers-no-writes', () => {
     const before = large.slice(0, large.indexOf(marker))
     expect(before.slice(before.lastIndexOf('class="large__group"') - 40), marker).toContain('v-if="offered(k, n)"')
   }
-  expect(large.match(/when: \(\) => offered\(props\.k, props\.n\)/g)).toHaveLength(4)
+  // Delete's condition also takes a finished video, whose own delete it is there.
+  expect(large.match(/when: \(\) => offered\(props\.k, props\.n\)/g)).toHaveLength(3)
 })

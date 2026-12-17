@@ -71,6 +71,8 @@ FLOWS = (
 )
 SEED = 42
 EDIT_SEED = 5
+# The sampling seed of the failed video the routes' pass queues again.
+FAILED_SEED = 6
 # A multiple of 32, so a video can be queued of the render.
 SIDE = 416
 SKIN = (200, 150, 120)
@@ -498,10 +500,11 @@ CHILD_ROUTES = frozenset(
 )
 
 
-def _made_video(library: Path, done: Done) -> None:
-    """Write a made video, record and clip, of the other flow's render in `library`.
+def _finished_videos(library: Path, done: Done) -> None:
+    """Write a made video and a failed one of the other flow's render in `library`.
 
-    No verb of the pass makes a clip, so the routes that read one are given it here.
+    No verb of the pass makes a clip or fails a video, so the routes that read a
+    finished one are given them here: video 1 made, with its clip, and video 2 failed.
     """
     run = library / done.collection.name / "runs" / done.run.path.name
     group = run / OTHER_FLOW / "outputs" / "001"
@@ -522,19 +525,26 @@ def _made_video(library: Path, done: Done) -> None:
     }
     create(video_file(group, SEED, 1, VIDEO_RECORD), VIDEO_FILE, record)
     video_file(group, SEED, 1, VIDEO_CLIP).write_bytes(b"clip")
+    failed: VideoRecord = {
+        **record,
+        "seed": FAILED_SEED,
+        "outcome": "failed",
+        "reason": "the endpoint failed",
+    }
+    create(video_file(group, SEED, 2, VIDEO_RECORD), VIDEO_FILE, failed)
 
 
 def served(done: Done) -> TestClient:
     """Return a client over the app, serving a copy of the pass's library.
 
     The copy lives under the pass's directory, so no call changes what the run's
-    record reads; a made video is written into it. The wiring is the browser
-    tests', the bundle a one-line page.
+    record reads; a made and a failed video are written into it. The wiring is the
+    browser tests', the bundle a one-line page.
     """
     held = Path(tempfile.mkdtemp(prefix="served-", dir=done.root))
     library = held / "lib"
     shutil.copytree(done.library, library)
-    _made_video(library, done)
+    _finished_videos(library, done)
     bundle = held / "bundle"
     bundle.mkdir()
     (bundle / "index.html").write_text(BUNDLE_PAGE)
@@ -749,6 +759,15 @@ def _take_back_body(done: Done, seen: Seen) -> dict[str, object]:
     return {key: shown[key] for key in ("prompt", "seed", "edit")}
 
 
+def _finished_body(seed: int) -> Body:
+    """Return what the view of the `served` video of sampling seed `seed` sends."""
+    return lambda done, seen: {
+        "prompt": "she breathes",
+        "seed": str(seed),
+        "edit": None,
+    }
+
+
 def _draft_body(done: Done, seen: Seen) -> dict[str, object]:
     image = {"digest": done.run.digest, "flow": FIRST_FLOW, "version": 1}
     return {"flow": DRAFT_FLOW, "images": [{**image, "seed": str(SEED)}]}
@@ -887,6 +906,18 @@ CALLS += [
 
 CALLS += [
     Call("DELETE", f"{RENDER}/videos/{{n}}", _render(n="1"), _take_back_body),
+    Call(
+        "POST",
+        f"{RENDER}/videos/{{n}}/again",
+        _render(flow=OTHER_FLOW, n="2"),
+        _finished_body(FAILED_SEED),
+    ),
+    Call(
+        "POST",
+        f"{RENDER}/videos/{{n}}/discard",
+        _render(flow=OTHER_FLOW, n="1"),
+        _finished_body(SEED),
+    ),
     Call("DELETE", RENDER, _render(flow=OTHER_FLOW)),
     Call("DELETE", "/api/tattoos/{name}", _tattoo, query=_digest),
     Call(
