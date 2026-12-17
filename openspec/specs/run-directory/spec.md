@@ -4,7 +4,8 @@
 
 The directory every stage couples through, and the only thing stages share: a photograph becomes an identified run,
 nested input above and flow below, whose artifacts are numbered, never overwritten, and read as done from their
-filenames alone.
+filenames alone. A video's record is the one exception: it is rewritten as the video is queued, made,
+failed or queued again, and its `outcome` says where it stands.
 
 ## Requirements
 
@@ -128,7 +129,9 @@ a written artifact, and SHALL make a command whose artifact already exists do no
 call nothing — unless a new version is explicitly requested. It SHALL delete a render's image and
 record only when the operator discards that render, SHALL delete an approval, its prompt, its failure
 records and its source copy with its last render, and SHALL delete a flow's sheets only when that
-leaves the flow with no approval; nothing SHALL go back to a draft.
+leaves the flow with no approval; nothing SHALL go back to a draft. A video's record is the one
+exception: it is rewritten as the video is queued, made, failed or queued again, and its `outcome` says
+where it stands.
 
 Idempotence is what makes resume ordinary: there is no special mode and no state machine, because
 running every command again is the whole of it. It is also the only defence against a shell loop
