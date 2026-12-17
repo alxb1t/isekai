@@ -39,8 +39,10 @@ import type {
   Tattoo,
   TattooList,
   VideoAsk,
+  VideoDetail,
   VideoOffer,
   VideoQueued,
+  Deleted,
 } from './types'
 import { tattoosPath } from './tattoos'
 
@@ -357,6 +359,18 @@ export function videoOffer(place: RenderPlace, edit: number | null): Promise<Vid
 /* Queue the video `ask` words, as `isekai video` does; a refusal is the verb's own. */
 export function queueVideo(place: RenderPlace, ask: VideoAsk): Promise<VideoQueued> {
   return send(`${renderAt(place)}/videos`, 'POST', ask)
+}
+
+const videoBase = (place: RenderPlace, n: string): string => `${renderAt(place)}/videos/${encodeURIComponent(n)}`
+
+/* Video `n`'s record; a number the seed has no video for, or a damaged record, is refused. */
+export function videoDetail(place: RenderPlace, n: string): Promise<VideoDetail> {
+  return get<VideoDetail>(videoBase(place, n))
+}
+
+/* Take queued video `n` back, as `isekai discard` does; a made or paid one is refused. */
+export function takeBack(place: RenderPlace, n: string): Promise<Deleted> {
+  return request<Deleted>(videoBase(place, n), { method: 'DELETE' })
 }
 
 /** Return `place` beside `other`, another image of its source, else its photograph. */

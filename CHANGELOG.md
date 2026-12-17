@@ -17,6 +17,8 @@ its new digest.
   failed video, or one whose paid clip waits, is refused, naming what to run (0208 D20, D22).
 - *Make a video* (`⇧V`) on a render or a baked bake opens a screen to choose a motion, word its
   prompt, draw a seed and queue it free; leaving with an edited prompt asks first (0208 D21, D23).
+- A render's chain lists its videos, walked by `j` `k`, and *Queue* opens the queued one's view, where
+  *Take back* deletes it free, so a queued video is seen and undone without the terminal (0208 D8, D22, D24).
 
 ## [0.90.0] - 2026-12-17
 

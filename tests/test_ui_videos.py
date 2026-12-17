@@ -25,7 +25,12 @@ from isekai.foundation.refusal import Refusal  # noqa: E402
 from isekai.foundation.run import FRAME_NAME, Run, edit_files, open_run  # noqa: E402
 from isekai.interface.ui import HOST  # noqa: E402
 from isekai.interface.ui.app import create_app  # noqa: E402
-from isekai.interface.ui.videos import queue, take_back  # noqa: E402
+from isekai.interface.ui.videos import (  # noqa: E402
+    Listed,
+    listed,
+    queue,
+    take_back,
+)
 from isekai.pipeline.caption import FakeReader  # noqa: E402
 from isekai.pipeline.generate import prepare  # noqa: E402
 from isekai.pipeline.review import approve, review  # noqa: E402
@@ -165,6 +170,47 @@ def test_take_back_of_no_video_is_refused_naming_its_path(tmp_path: Path) -> Non
     assert _names(image.parent) == ["42.png"]
 
 
+@pytest.mark.spec("ui:videos:a-damaged-record-marks-its-row")
+@pytest.mark.parametrize(
+    ("body", "said"),
+    [
+        ("{", "is not valid JSON"),
+        ('{"schema": {"name": "video", "version": 1}}', "records no `source`"),
+    ],
+)
+def test_listed_marks_a_damaged_record_and_keeps_the_others_whole(
+    body: str, said: str, tmp_path: Path
+) -> None:
+    image = _image(tmp_path)
+    _queue(image)
+    _queue(image, seed=6)
+    (image.parent / "42.video-1.json").write_text(body)
+
+    broken, whole = listed(image.parent, 42)
+
+    assert (broken.k, broken.state, broken.edit, broken.motion) == (
+        1,
+        "damaged",
+        None,
+        None,
+    )
+    assert broken.refusal is not None
+    assert broken.refusal.startswith("42.video-1.json: ")
+    assert said in broken.refusal
+    assert whole == Listed(2, "queued", None, "breathing", None)
+
+
+@pytest.mark.spec("ui:videos:a-damaged-record-marks-its-row")
+def test_listed_marks_a_video_with_no_record_damaged(tmp_path: Path) -> None:
+    image = _image(tmp_path)
+    (image.parent / "42.video-3.mp4").write_bytes(b"x")
+
+    (only,) = listed(image.parent, 42)
+
+    assert (only.k, only.state) == (3, "damaged")
+    assert str(only.refusal).startswith("42.video-3.json: cannot be read")
+
+
 @dataclasses.dataclass(frozen=True)
 class Served:
     """The app over one render of seed 42 and its bake, and the render's address."""
@@ -276,6 +322,76 @@ def test_queue_route_queues_the_bake_it_names_and_answers_its_number(
         18446744073709551615,
         True,
     )
+
+
+@pytest.mark.spec("ui:videos:the-detail-lists-the-videos")
+def test_listed_videos_are_in_the_renders_detail_each_with_its_bake(
+    served: Served,
+) -> None:
+    assert served.client.get(served.at).json()["videos"] == []
+    served.client.post(f"{served.at}/videos", json={**BODY, "edit": None})
+    served.client.post(f"{served.at}/videos", json=BODY)
+
+    row = {"state": "queued", "motion": "breathing", "refusal": None}
+    assert served.client.get(served.at).json()["videos"] == [
+        {**row, "k": 1, "edit": None},
+        {**row, "k": 2, "edit": 1},
+    ]
+
+
+@pytest.mark.spec("ui:videos:a-queued-video-shows-its-record")
+def test_read_video_answers_a_queued_videos_record(served: Served) -> None:
+    served.client.post(f"{served.at}/videos", json=BODY)
+    sent = read(served.group / "42.video-1.json", VIDEO_FILE)
+
+    answered = served.client.get(f"{served.at}/videos/1")
+
+    assert answered.json() == {
+        "state": "queued",
+        "motion": "breathing",
+        "prompt": PROMPT,
+        "edited": True,
+        "seed": "18446744073709551615",
+        "size": [320, 480],
+        "edit": 1,
+        "at": sent["at"],
+        "reason": None,
+    }
+
+
+@pytest.mark.spec_exempt("structural: a video there is no reading is refused by name")
+@pytest.mark.parametrize(
+    ("n", "said"),
+    [
+        ("2", "holds no video '2'"),
+        ("01", "holds no video '01'"),
+        ("x", "holds no video 'x'"),
+        ("1", "42.video-1.json: is not valid JSON"),
+    ],
+)
+def test_read_video_of_none_or_of_a_damaged_one_is_refused(
+    n: str, said: str, served: Served
+) -> None:
+    served.client.post(f"{served.at}/videos", json=BODY)
+    (served.group / "42.video-1.json").write_text("{")
+
+    refused = served.client.get(f"{served.at}/videos/{n}")
+
+    assert refused.status_code == 409
+    assert said in refused.json()["refusal"]
+
+
+@pytest.mark.spec("ui:video:take-back-deletes-a-queued-video")
+def test_take_back_route_deletes_the_video_it_names(served: Served) -> None:
+    served.client.post(f"{served.at}/videos", json=BODY)
+    before = _names(served.group)
+
+    taken = served.client.delete(f"{served.at}/videos/1")
+
+    assert (taken.status_code, taken.json()) == (200, {"deleted": True})
+    assert _names(served.group) == [
+        name for name in before if name != "42.video-1.json"
+    ]
 
 
 @pytest.mark.spec_exempt("structural: a malformed body is refused, never failed")

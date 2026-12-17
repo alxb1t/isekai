@@ -22,6 +22,7 @@ from isekai.interface.ui.routes.common import (
 )
 from isekai.interface.ui.routes.table import Route, register
 from isekai.interface.ui.surface import Surface, _version
+from isekai.interface.ui.videos import listed
 from isekai.pipeline.review import token_budget
 
 
@@ -77,8 +78,8 @@ class ImageRoutes:
         _, fields = _approved(approval)
         number = _version(version)
         suffix = self.surface.offered(flow).output_suffix
-        listed = library.versions(run, flow)
-        held = next((one for one in listed if one.version == number), None)
+        numbered = library.versions(run, flow)
+        held = next((one for one in numbered if one.version == number), None)
         if held is None:
             raise Refusal(
                 f"{approval.name}: it was gone when its version was listed; reload "
@@ -97,6 +98,8 @@ class ImageRoutes:
             "damaged": held.damaged,
             # The seed's edits by number, the chain the large view draws.
             "bakes": [asdict(one) for one in library.bakes(image.parent, seed)],
+            # The seed's videos by number, which the chain nests under their images.
+            "videos": [asdict(one) for one in listed(image.parent, seed)],
             # The newest older version that rendered this seed, or null.
             "compare": library.paired(run, flow, number, seed, suffix),
             # Every offered flow, this one first, assigned or not: a draft assigns.

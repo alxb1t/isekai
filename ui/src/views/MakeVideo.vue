@@ -89,9 +89,11 @@ async function queue(): Promise<void> {
   sending.value = true
   refused.value = null
   try {
-    await queueVideo(place.value, asked(held.value, edit.value))
+    const made = await queueVideo(place.value, asked(held.value, edit.value))
     queued = true
-    if (!gone) await router.push(source.value)
+    const { collection, digest, flow, version, seed } = props
+    const params = { collection, digest, flow, version, seed, n: String(made.k) }
+    if (!gone) await router.push({ name: 'video', params })
   } catch (reason) {
     refused.value = (reason as Error).message
   } finally {

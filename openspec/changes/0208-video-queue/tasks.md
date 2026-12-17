@@ -7,7 +7,7 @@ The phases of [design](design.md): the backend's offer, the CLI's child, the scr
 - [x] 1 — the motions, the sentence about the still, and the offer ① reads: motions, prompt, size line, a new seed · moderate
 - [x] 2 — the request through `isekai video` as the CLI's child, its refusals, and *Take back* through `isekai discard` · moderate
 - [x] 3 — ① make a video: its routes, the motion list, the prompt's edit and its way back, the seed, *Queue*, the Leave dialog, its keys · hard
-- [ ] 4 — ② the chain's video rows, `j k` on the chain, the queued video's view with *Take back* · moderate
+- [x] 4 — ② the chain's video rows, `j k` on the chain, the queued video's view with *Take back* · moderate
 - [ ] 5 — ⑥ the Hub's badge and the cell modal's count; `isekai show` lists videos; `0206·S3` proved and closed · moderate
 - [ ] 6 — the documents: J10's queue part in `ui/design/spec.md`, the decisions, the operator's pages · moderate
 
@@ -63,25 +63,25 @@ The phases of [design](design.md): the backend's offer, the CLI's child, the scr
 
 ## 4 — ② the chain's video rows, `j k` on the chain, the queued video's view with *Take back*
 
-- [ ] 4.1 Add `listed` to `isekai/interface/ui/videos.py`, and `videos` to the render's detail in `routes/images.py`
+- [x] 4.1 Add `listed` to `isekai/interface/ui/videos.py`, and `videos` to the render's detail in `routes/images.py`
   and `shapes.py`. Tests `test_listed_*` bind `ui:videos:the-detail-lists-the-videos` and
   `ui:videos:a-damaged-record-marks-its-row`. Verify: `uv run pytest tests/test_ui_videos.py -k listed` exits `0`.
-- [ ] 4.2 Add the read and *Take back* [routes](design.md#the-routes) to `routes/videos.py`, with their rows in
+- [x] 4.2 Add the read and *Take back* [routes](design.md#the-routes) to `routes/videos.py`, with their rows in
   `shapes.py` and `CALLS` of `tests/record.py`; rerun the record and wire derivers. A test `test_read_video_*` binds
   `ui:videos:a-queued-video-shows-its-record`. Verify: `uv run pytest tests/test_ui_videos.py -k read_video` exits `0`.
-- [ ] 4.3 Give `chainRows` (`ui/src/bakes.ts`) the videos and draw them in `BakeChain.vue` ([D24](design.md#d24)); a test
+- [x] 4.3 Give `chainRows` (`ui/src/bakes.ts`) the videos and draw them in `BakeChain.vue` ([D24](design.md#d24)); a test
   in `ui/src/bakes.test.ts` binds `ui:videos:the-chain-nests-each-video`.
   Verify: `git grep -q "ui:videos:the-chain-nests-each-video" -- ui/src/bakes.test.ts` exits `0`.
-- [ ] 4.4 Add the walk over the chain to `ui/src/video.ts`, and `j` `k` to `RenderLarge.vue`. A test in
+- [x] 4.4 Add the walk over the chain to `ui/src/video.ts`, and `j` `k` to `RenderLarge.vue`. A test in
   `ui/src/video.test.ts` binds `ui:videos:j-and-k-walk-the-views`.
   Verify: `git grep -q "ui:videos:j-and-k-walk-the-views" -- ui/src/video.test.ts` exits `0`.
-- [ ] 4.5 Add `videoDetail` and `takeBack` to `ui/src/api.ts`, and the route `video` to `routes.ts` and `HUB_SCREENS`.
+- [x] 4.5 Add `videoDetail` and `takeBack` to `ui/src/api.ts`, and the route `video` to `routes.ts` and `HUB_SCREENS`.
   `RenderLarge.vue` draws the queued video's view ([D24](design.md#d24)), and shows the chain for a video alone.
   Verify: `git grep -q "takeBack" -- ui/src/views/RenderLarge.vue` exits `0`.
-- [ ] 4.6 `offered` (`ui/src/bakes.ts`) requires the video number at every gate of `RenderLarge.vue`; *Make a video* there
+- [x] 4.6 `offered` (`ui/src/bakes.ts`) requires the video number at every gate of `RenderLarge.vue`; *Make a video* there
   opens its source. `bakes.test.ts` binds `ui:videos:a-videos-view-offers-no-writes`; `video.test.ts` adds a queued video.
   Verify: `git grep -q "ui:videos:a-videos-view-offers-no-writes" -- ui/src/bakes.test.ts` exits `0`.
-- [ ] 4.7 Make *Queue* in `MakeVideo.vue` open the queued video's view, the route `'video'`.
+- [x] 4.7 Make *Queue* in `MakeVideo.vue` open the queued video's view, the route `'video'`.
   Verify: `git grep -q "'video'" -- ui/src/views/MakeVideo.vue` exits `0`.
 
 ## 5 — ⑥ the Hub's badge and the cell modal's count; `isekai show` lists videos; `0206·S3` proved and closed

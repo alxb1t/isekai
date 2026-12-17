@@ -5,6 +5,12 @@
     },
     "status": 200
   },
+  "DELETE /api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos/{n}": {
+    "shape": {
+      "deleted": "bool"
+    },
+    "status": 200
+  },
   "DELETE /api/staging/{staged}": {
     "shape": {},
     "status": 200
@@ -186,7 +192,16 @@
       "targets": [
         "str"
       ],
-      "version": "int"
+      "version": "int",
+      "videos": [
+        {
+          "edit": "null",
+          "k": "int",
+          "motion": "str",
+          "refusal": "null",
+          "state": "str"
+        }
+      ]
     },
     "status": 200
   },
@@ -276,6 +291,22 @@
       "size": [
         "int"
       ]
+    },
+    "status": 200
+  },
+  "GET /api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos/{n}": {
+    "shape": {
+      "at": "str",
+      "edit": "null",
+      "edited": "bool",
+      "motion": "str",
+      "prompt": "str",
+      "reason": "null",
+      "seed": "str",
+      "size": [
+        "int"
+      ],
+      "state": "str"
     },
     "status": 200
   },

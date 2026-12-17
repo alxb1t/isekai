@@ -23,6 +23,7 @@ export const routes: RouteRecordRaw[] = [
   { path: RENDER, name: 'render', component: RenderLarge, props: true },
   { path: `${RENDER}/edit/:k`, name: 'bake', component: RenderLarge, props: true },
   { path: `${RENDER}/video`, name: 'make-video', component: MakeVideo, props: true },
+  { path: `${RENDER}/video/:n`, name: 'video', component: RenderLarge, props: true },
   { path: `${RENDER}/edit/:k/video`, name: 'make-video-bake', component: MakeVideo, props: true },
   { path: `${RENDER}/compare/photo`, name: 'compare-photo', component: Compare, props: true },
   {

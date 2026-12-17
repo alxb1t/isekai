@@ -1,4 +1,4 @@
-"""The video routes: what a video of an image can be asked with, and its queueing.
+"""The video routes: a video's offer and queueing, its record and its taking back.
 
 An image is a render, or its baked edit `edit`. Both take the render's approval.
 """
@@ -10,12 +10,12 @@ from typing import Any, TypeGuard
 from fastapi import FastAPI
 
 from isekai.foundation.refusal import Refusal
-from isekai.foundation.run import is_seed
+from isekai.foundation.run import VIDEO_CLIP, is_seed, video_file, video_numbers
 from isekai.interface.ui.routes.common import _approved, _needs, _whole
 from isekai.interface.ui.routes.keys import VIDEO_KEYS
 from isekai.interface.ui.routes.table import Route, register
 from isekai.interface.ui.surface import Surface
-from isekai.interface.ui.videos import queue
+from isekai.interface.ui.videos import held, queue, source_edit, take_back
 from isekai.pipeline.video import offer
 
 VIDEOS = "/api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos"
@@ -55,7 +55,7 @@ def _asked(payload: dict[str, Any]) -> tuple[str, str, bool, int, int | None]:
 
 
 class VideoRoutes:
-    """The routes of an image's videos: the offer and the queue."""
+    """The routes of an image's videos: the offer, the queue and each video."""
 
     def __init__(self, surface: Surface) -> None:
         """Hold the surface whose renders and bakes the routes read."""
@@ -113,10 +113,72 @@ class VideoRoutes:
         )
         return {"k": k}
 
+    def _video(
+        self,
+        collection: str,
+        digest: str,
+        flow: str,
+        version: str,
+        seed: int,
+        n: str,
+    ) -> tuple[Path, int]:
+        """Return the render's group and the number `n` spells, refusing one it lacks.
+
+        `n` is text, so no number a request spells is a 422.
+        """
+        _, image, _ = self.surface.rendered(collection, digest, flow, version, seed)
+        number = {str(k): k for k in video_numbers(image.parent, seed)}.get(n)
+        if number is None:
+            raise Refusal(
+                f"{flow} {version} · {seed} holds no video {n!r}; go back to its "
+                "large view to choose one"
+            )
+        return image.parent, number
+
+    def read_video(
+        self,
+        collection: str,
+        digest: str,
+        flow: str,
+        version: str,
+        seed: int,
+        n: str,
+    ) -> dict[str, Any]:
+        """Return video `n`'s record as its view shows it, refusing a damaged one."""
+        group, k = self._video(collection, digest, flow, version, seed, n)
+        body = held(group, seed, k)
+        return {
+            "state": body["outcome"],
+            "motion": body.get("motion"),
+            "prompt": body["prompt"],
+            "edited": body["edited"],
+            "seed": str(body["seed"]),
+            "size": body["size"],
+            "edit": source_edit(body["source"]),
+            "at": body["at"],
+            "reason": body.get("reason"),
+        }
+
+    def delete_video(
+        self,
+        collection: str,
+        digest: str,
+        flow: str,
+        version: str,
+        seed: int,
+        n: str,
+    ) -> dict[str, Any]:
+        """Take queued video `n` back, as `discard` does."""
+        group, k = self._video(collection, digest, flow, version, seed, n)
+        take_back(video_file(group, seed, k, VIDEO_CLIP))
+        return {"deleted": True}
+
 
 ROUTES = (
     Route("GET", f"{VIDEOS}/offer", "read_offer"),
     Route("POST", VIDEOS, "post_video"),
+    Route("GET", f"{VIDEOS}/{{n}}", "read_video"),
+    Route("DELETE", f"{VIDEOS}/{{n}}", "delete_video"),
 )
 
 

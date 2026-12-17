@@ -1,10 +1,12 @@
 import type { RouteLocationRaw } from 'vue-router'
+import type { ChainRow } from './bakes'
 import type { Ask } from './leave'
-import type { Bake, VideoAsk, VideoOffer } from './types'
+import type { Bake, ListedVideo, VideoAsk, VideoDetail, VideoOffer } from './types'
 import type { Offered } from './viewkey'
 
-/* The make-a-video screen as plain functions: what it holds, what each control makes of it,
-   what *Queue* sends, the question leaving it asks, and where *Make a video* goes. */
+/* The videos' screens as plain functions: what the make-a-video screen holds, what each control
+   makes of it, what *Queue* sends and the question leaving it asks; where *Make a video* goes;
+   and the chain's views, its rows' words and the walk over them. */
 
 /* What the screen holds: the offer, the motion chosen, each edited motion's prompt and the seed. */
 export interface Screen {
@@ -88,9 +90,55 @@ export function leaveGuard(ask: () => Ask | null, show: (ask: Ask | null) => voi
   return { leaving, answer }
 }
 
-/** Return whether the large view offers *Make a video*: on a render, and on a baked bake. */
-export const videoOffered = (k: string | undefined, bake: Bake | null): boolean =>
-  k === undefined || bake?.state === 'baked'
+/** Return whether the large view offers *Make a video*: on a render, a baked bake and a queued video. */
+export function videoOffered(k: string | undefined, bake: Bake | null, n?: string, video?: VideoDetail | null): boolean {
+  if (n !== undefined) return video?.state === 'queued'
+  return k === undefined || bake?.state === 'baked'
+}
+
+/** Return the image *Make a video* takes: the view's own, or the one a video is made from.
+    e.g. the view of a video of edit 2 -> the render's place with `k` "2" */
+export function videoFrom(place: Offered & { k?: string }, video: VideoDetail | null): Offered & { k?: string } {
+  if (video === null) return place
+  return { ...place, k: video.edit === null ? undefined : String(video.edit) }
+}
+
+/** Return the large view of a chain's row, the render's own for null, or null where a row has none:
+    a bake's opens once baked, a video's while queued. */
+export function viewTo(place: Offered, row: ChainRow | null): RouteLocationRaw | null {
+  const { collection, digest, flow, version, seed } = place
+  const params = { collection, digest, flow, version, seed }
+  if (row === null) return { name: 'render', params }
+  if (row.kind === 'bake') return row.state === 'baked' ? { name: 'bake', params: { ...params, k: String(row.k) } } : null
+  return row.state === 'queued' ? { name: 'video', params: { ...params, n: String(row.k) } } : null
+}
+
+/** Return the view `by` rows with a view away from the one shown, or null at either end.
+
+    `k` names the bake shown and `n` the video, neither for the render.
+    e.g. on the render, 1, with video 1 queued -> that video's view */
+export function chainStep(
+  place: Offered & { k?: string; n?: string },
+  rows: readonly ChainRow[],
+  by: -1 | 1,
+): RouteLocationRaw | null {
+  const all = [null, ...rows]
+  const [kind, number] = place.n === undefined ? ['bake', place.k] : ['video', place.n]
+  const at = number === undefined ? 0 : all.findIndex((row) => row?.kind === kind && String(row.k) === number)
+  if (at < 0) return null
+  for (let next = at + by; next >= 0 && next < all.length; next += by) {
+    const to = viewTo(place, all[next] ?? null)
+    if (to !== null) return to
+  }
+  return null
+}
+
+/** Return a video row's words, a missing motion left out.
+    e.g. "video 1 · breathing · queued", "video 2 · damaged · 42.video-2.json: …" */
+export function videoLabel(video: ListedVideo): string {
+  const last = video.state === 'damaged' ? video.refusal : null
+  return [`video ${video.k}`, video.motion, video.state, last].filter((part) => part !== null).join(' · ')
+}
 
 /** Return the make-a-video screen of a render, or of its bake `k`. */
 export function videoTo(place: Offered & { k?: string }): RouteLocationRaw {

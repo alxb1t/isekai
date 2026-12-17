@@ -745,7 +745,6 @@ CALLS: list[Call] = [
     Call("GET", "/api/fields", query=lambda done, seen: {"flow": FIRST_FLOW}),
     Call("GET", REVIEW, _render()),
     Call("GET", f"{REVIEW}/photo", _render()),
-    Call("GET", RENDER, _render()),
     Call(
         "GET",
         f"{RENDER}{COMPARE}",
@@ -790,6 +789,9 @@ CALLS += [
     Call("POST", "/api/jobs/{kind}/stop", lambda done, seen: {"kind": "render"}),
     Call("GET", f"{RENDER}/videos/offer", _render()),
     Call("POST", f"{RENDER}/videos", _render(), _video_body),
+    # After the queue, so the detail lists a video and its shape is recorded.
+    Call("GET", RENDER, _render()),
+    Call("GET", f"{RENDER}/videos/{{n}}", _render(n="1")),
 ]
 
 CALLS += [
@@ -835,6 +837,7 @@ CALLS += [
 ]
 
 CALLS += [
+    Call("DELETE", f"{RENDER}/videos/{{n}}", _render(n="1")),
     Call("DELETE", RENDER, _render(flow=OTHER_FLOW)),
     Call("DELETE", "/api/tattoos/{name}", _tattoo, query=_digest),
     Call(

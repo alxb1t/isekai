@@ -71,6 +71,9 @@ export type { BakeQueued as Baked } from './wire'
 
 export type { VideoOffer } from './wire'
 export type { VideoQueued } from './wire'
+export type { ListedVideo } from './wire'
+export type { VideoDetail } from './wire'
+export type { Deleted } from './wire'
 
 /* What *Queue* sends of an image: `edit` the baked edit's number, null for the render. */
 export interface VideoAsk {

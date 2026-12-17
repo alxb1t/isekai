@@ -1,16 +1,16 @@
-import type { Bake } from './types'
+import type { Bake, ListedVideo } from './types'
 import { noun } from './words'
 
-/** One row of a render's chain: a bake and the bakes it descends through. */
-export interface ChainRow extends Bake {
-  depth: number
-}
+/** One row of a render's chain, a bake or a video, `depth` levels under the render's first level. */
+export type ChainRow = (Bake & { kind: 'bake'; depth: number }) | (ListedVideo & { kind: 'video'; depth: number })
 
-/** Return the rows of a render's chain by number, each with the bakes its `placed_on` chain passes through.
+/** Return the rows of a render's chain: its own videos, then each bake by number with its videos.
 
-    A `placed_on` naming no row is depth 0, as is a damaged row, which has none.
-    e.g. 1 on the render, 2 on 1, 3 on 2 -> depths 0, 1, 2 */
-export function chainRows(bakes: readonly Bake[]): ChainRow[] {
+    A bake's depth is the number of bakes its `placed_on` chain passes through: a `placed_on`
+    naming no row is depth 0, as is a damaged row, which has none. A video is one level under its
+    bake; one whose edit is not listed stands with the render's own.
+    e.g. video 1 of the render, bake 1, video 2 of bake 1 -> depths 0, 0, 1 */
+export function chainRows(bakes: readonly Bake[], videos: readonly ListedVideo[] = []): ChainRow[] {
   const held = new Map(bakes.map((one) => [one.k, one]))
   const depth = (one: Bake): number => {
     let count = 0
@@ -22,14 +22,25 @@ export function chainRows(bakes: readonly Bake[]): ChainRow[] {
     }
     return count
   }
-  return [...bakes].sort((a, b) => a.k - b.k).map((one) => ({ ...one, depth: depth(one) }))
+  const made = [...videos].sort((a, b) => a.k - b.k)
+  const under = (edit: number | null, level: number): ChainRow[] =>
+    made
+      .filter((one) => (one.edit !== null && held.has(one.edit) ? one.edit : null) === edit)
+      .map((one) => ({ ...one, kind: 'video', depth: level }))
+  const baked = [...bakes]
+    .sort((a, b) => a.k - b.k)
+    .flatMap((one): ChainRow[] => {
+      const level = depth(one)
+      return [{ ...one, kind: 'bake', depth: level }, ...under(one.k, level + 1)]
+    })
+  return [...under(null, 0), ...baked]
 }
 
 /** Return whether the large view offers *Draft from this*, *Compare with…*, *Place a tattoo* and *Delete*: on a
-    render's address, `k` absent.
+    render's address, the bake's number `k` and the video's `n` absent.
 
-    e.g. undefined -> true, "1" -> false */
-export const offered = (k: string | undefined): boolean => k === undefined
+    e.g. (undefined, undefined) -> true, ("1", undefined) -> false */
+export const offered = (k: string | undefined, n: string | undefined): boolean => k === undefined && n === undefined
 
 /** Return the Render dialog's title for the images and bakes the quote holds.
 
