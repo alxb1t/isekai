@@ -18,6 +18,8 @@ its new digest.
   each motion's recipe (0211 D14, D19, D20, D21).
 - A one-way clip takes the still's colours and is not faded, while a loop's end still fades into its start: the recipe on
   the video's record decides (0211 D7, D22).
+- The make-a-video screen shows its motions in a *loop* group and a *one-way* group, so a person sees which kind of
+  clip they queue; `j` and `k` walk from one group into the other (0211 D1, D23).
 
 ## [0.93.0] - 2026-12-17
 

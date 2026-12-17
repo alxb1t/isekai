@@ -7,7 +7,7 @@ The one-way recipe, then the choice of recipe, its finish, the screen's groups a
 - [x] 1 — the recipe `oneway-wan`: graph, manifest, motions, its digest pinned and in the changelog · moderate
 - [x] 2 — recipes by motion: each motion names its recipe, `--recipe`, the offer groups both, the request records the chosen one · hard
 - [x] 3 — the finish by recipe, no fade for one-way; the session patches either graph by role · moderate
-- [ ] 4 — ① the loop and one-way groups of motion buttons, `j k` across them · moderate
+- [x] 4 — ① the loop and one-way groups of motion buttons, `j k` across them · moderate
 - [ ] 5 — the documents: D78, J10 in `ui/design/spec.md`, the operator's pages · moderate
 
 ## 1 — the recipe `oneway-wan`: graph, manifest, motions, its digest pinned and in the changelog
@@ -77,10 +77,10 @@ The one-way recipe, then the choice of recipe, its finish, the screen's groups a
 
 ## 4 — ① the loop and one-way groups of motion buttons, `j k` across them
 
-- [ ] 4.1 Add `motionGroups` to `ui/src/video.ts` ([D23](design.md#d23)), and draw each group with its label in
+- [x] 4.1 Add `motionGroups` to `ui/src/video.ts` ([D23](design.md#d23)), and draw each group with its label in
   `ui/src/views/MakeVideo.vue`, the `motions` label and its key hints standing once above them.
   Verify: `git grep -n "motionGroups" -- ui/src/views/MakeVideo.vue` prints a line.
-- [ ] 4.2 Add `spec('ui:make-video:the-motions-are-grouped', …)` to `ui/src/video.test.ts`, over motions of both recipes:
+- [x] 4.2 Add `spec('ui:make-video:the-motions-are-grouped', …)` to `ui/src/video.test.ts`, over motions of both recipes:
   the groups, `stepped` crossing them, the screen's use. Verify: `git grep -n "the-motions-are-grouped" -- ui/src`
   prints a line; `uv run python -m tools.test_ui ui/src/video.test.ts` passes.
 

@@ -34,6 +34,20 @@ export const shownPrompt = (held: Screen): string => held.edits[held.motion] ?? 
 
 export const chosen = (held: Screen, motion: string): Screen => ({ ...held, motion })
 
+/* What the screen calls each recipe's group of motions. */
+const GROUPS: Readonly<Record<string, string>> = { 'loop-wan': 'loop', 'oneway-wan': 'one-way' }
+
+/** Return the offer's motions in a labelled group for each recipe, in the offer's order.
+    e.g. breathing and walks away -> loop [breathing], one-way [walks away] */
+export function motionGroups(offer: VideoOffer): { label: string; motions: string[] }[] {
+  const groups = new Map<string, string[]>()
+  for (const motion of Object.keys(offer.prompts)) {
+    const recipe = offer.recipes[motion] ?? ''
+    groups.set(recipe, [...(groups.get(recipe) ?? []), motion])
+  }
+  return [...groups].map(([recipe, motions]) => ({ label: GROUPS[recipe] ?? recipe, motions }))
+}
+
 /** Return the screen `by` motions away in the offer's order, held at either end. */
 export function stepped(held: Screen, by: -1 | 1): Screen {
   const motions = Object.keys(held.offer.prompts)

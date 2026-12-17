@@ -14,6 +14,7 @@ import {
   composed,
   leaveAsk,
   leaveGuard,
+  motionGroups,
   opened,
   remadeFrom,
   removable,
@@ -169,6 +170,30 @@ spec('ui:make-video:each-motion-keeps-its-edit', () => {
   expect(stepped(edited, 1).motion).toBe('camera only')
   expect(stepped(stepped(edited, 1), 1).motion).toBe('camera only')
   expect(shownPrompt(stepped(stepped(edited, 1), -1))).toBe('She sighs.')
+})
+
+spec('ui:make-video:the-motions-are-grouped', () => {
+  const both: VideoOffer = {
+    ...offer,
+    prompts: { ...offer.prompts, 'walks away': 'She walks away.' },
+    recipes: { ...offer.recipes, 'walks away': 'oneway-wan' },
+  }
+  expect(motionGroups(both)).toEqual([
+    { label: 'loop', motions: ['breathing', 'camera only'] },
+    { label: 'one-way', motions: ['walks away'] },
+  ])
+  // A recipe with no motion has no group.
+  expect(motionGroups(offer).map((group) => group.label)).toEqual(['loop'])
+
+  // `j` and `k` cross from one group into the other.
+  const last = chosen(opened(both), 'camera only')
+  expect(stepped(last, 1).motion).toBe('walks away')
+  expect(stepped(stepped(last, 1), -1).motion).toBe('camera only')
+
+  // The screen draws each group under its label.
+  expect(screen).toContain('v-for="group in motionGroups(held.offer)"')
+  expect(screen).toContain('{{ group.label }}')
+  expect(screen).toContain('v-for="motion in group.motions"')
 })
 
 spec('ui:make-video:the-composed-prompt-comes-back', () => {

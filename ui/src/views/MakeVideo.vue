@@ -16,6 +16,7 @@ import {
   composed,
   leaveAsk,
   leaveGuard,
+  motionGroups,
   opened,
   reseeded,
   shownPrompt,
@@ -23,7 +24,7 @@ import {
   typed,
 } from '../video'
 
-/* The make-a-video screen of a render, or of its bake `k` (design spec J10): the still, the
+/* The make-a-video screen of a render, or of its bake `k` (design spec J10): the still, each
    recipe's motions, the chosen motion's prompt, the seed and the clip's shape. `j` `k` `↑` `↓`
    choose a motion, ⇧R brings its composed prompt back, ⇧N draws a seed, Mod+↵ queues and
    esc goes back to the still. Leaving with an edited prompt asks first.
@@ -157,17 +158,26 @@ onUnmounted(() => (gone = true))
       </span>
       <div class="video__motions" role="group" aria-label="motion">
         <span class="section-label">motions <KeyHint command="next-motion" /><KeyHint command="previous-motion" /></span>
-        <button
-          v-for="(_, motion) in held.offer.prompts"
-          :key="motion"
-          class="btn btn-secondary video__motion"
-          :class="{ 'video__motion--on': motion === held.motion }"
-          type="button"
-          :aria-pressed="motion === held.motion"
-          @click="change((screen) => chosen(screen, String(motion)))"
+        <div
+          v-for="group in motionGroups(held.offer)"
+          :key="group.label"
+          class="video__motions"
+          role="group"
+          :aria-label="group.label"
         >
-          {{ motion }}
-        </button>
+          <span class="section-label">{{ group.label }}</span>
+          <button
+            v-for="motion in group.motions"
+            :key="motion"
+            class="btn btn-secondary video__motion"
+            :class="{ 'video__motion--on': motion === held.motion }"
+            type="button"
+            :aria-pressed="motion === held.motion"
+            @click="change((screen) => chosen(screen, motion))"
+          >
+            {{ motion }}
+          </button>
+        </div>
       </div>
       <textarea
         class="input video__prompt"
