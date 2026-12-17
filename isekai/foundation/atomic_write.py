@@ -18,17 +18,21 @@ import tempfile
 from pathlib import Path
 
 
-def write_atomically(path: Path, body: bytes, *, exclusive: bool = False) -> None:
+def write_atomically(
+    path: Path, body: bytes, *, exclusive: bool = False, make_parent: bool = True
+) -> None:
     """Write `body` to `path` through a temporary file on the same filesystem.
 
     With `exclusive`, publish only if no destination exists, through an atomic link.
+    Without `make_parent`, a missing directory raises and is not made.
 
     The temporary file is created in the destination's own directory, so the
     replace is a rename within one filesystem and is atomic. It is also named
     outside the artifact patterns, so a crash between the write and the replace
     leaves something a listing does not mistake for an artifact.
     """
-    path.parent.mkdir(parents=True, exist_ok=True)
+    if make_parent:
+        path.parent.mkdir(parents=True, exist_ok=True)
     handle, temporary = tempfile.mkstemp(
         dir=path.parent, prefix=f".{path.name}.", suffix=".partial"
     )

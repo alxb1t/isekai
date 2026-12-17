@@ -50,6 +50,7 @@ drift:
 	uv run python -m tools.derive_vocabulary
 	uv run python -m tools.derive_reader
 	uv run python -m tools.derive_placement
+	uv run python -m tools.derive_video_models
 	uv run python -m tools.derive_image_project
 	git diff --exit-code --stat -- config/ evaluation/eval_models.json image/
 

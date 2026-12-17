@@ -205,8 +205,8 @@ class ImageRoutes:
     ) -> dict[str, Any]:
         """Delete the render, as `discard` does, while none runs.
 
-        The foundation's `delete_render` deletes the render, its edits, their
-        thumbnails and the approvals its last render leaves.
+        The foundation's `delete_render` deletes the render, its edits, its videos,
+        the images' thumbnails and the approvals its last render leaves.
         """
         _, image, _ = self.surface.rendered(collection, digest, flow, version, seed)
         with self.surface.draft_lock:

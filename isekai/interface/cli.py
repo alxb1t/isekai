@@ -18,7 +18,7 @@ into `photo/` (D17).
     review    (3) the machine's sheet copied somewhere a human may edit it
     approve   (3) validate the edited sheet and rename it
     draft     (3) a rendered image's approval copied into a flow's draft, its seed kept
-    discard   (4) a render's image, its record and its thumbnails deleted
+    discard   (4) a render, an edit or a video deleted, with what was made from it
     generate  (4) assemble every prompt locally, then render
     render    (4) one whole render session on a rented GPU, torn down on every exit
     show          print a run's artifacts, what produced each, and its failures
@@ -27,13 +27,14 @@ into `photo/` (D17).
     migrate       copy each run's per-flow description into photo/
     ink           cut a tattoo's photograph or image into a layer, free and local
     edit      (5) request an edit of a render from a composite, free and local
+    video         request a video of a render or an edit, or queue a failed one again
 
 **`import` fills a collection, `assign` ticks a flow, `show` inspects a run, `ui`
-serves a surface, `compare` writes a page, `migrate` copies a layout, and every
-other verb runs a stage.** The stage verbs on a flow and `assign` take `--flow`
-repeatably; `tag` and `caption` take no flow, since they describe the
-photograph every flow reads (D17), `prepare` names each flow in a cell, and
-`ui`, `show`, `compare` and `migrate` take none -- the surface serves every
+serves a surface, `compare` writes a page, `migrate` copies a layout, `video`
+queues a video, and every other verb runs a stage.** The stage verbs on a flow and
+`assign` take `--flow` repeatably; `tag` and `caption` take no flow, since they
+describe the photograph every flow reads (D17), `prepare` names each flow in a
+cell, and `ui`, `show`, `compare` and `migrate` take none -- the surface serves every
 flow it offers, and the others read every flow the runs already hold. `show`
 reads a run and decides nothing, and `ui` is the second front end rather than a
 client of the first -- it calls `wiring` and the stage functions directly,
@@ -93,6 +94,7 @@ from isekai.interface.verbs import (
     SHOW_ROW,
     TAG_ROW,
     UI_ROW,
+    VIDEO_ROW,
     Verb,
     _per_item,
     generate_batch,
@@ -274,6 +276,7 @@ ROWS: tuple[Verb, ...] = (
     ),
     INK_ROW,
     EDIT_ROW,
+    VIDEO_ROW,
 )
 
 # One line of prose per verb, used for both the subcommand list and its own help,

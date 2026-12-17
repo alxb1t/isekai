@@ -16,6 +16,7 @@ import pytest
 
 from isekai.boundary.provision import VOCABULARY_MANIFEST_PATH
 from isekai.foundation import edit as registry
+from isekai.foundation import video as videos
 from isekai.foundation.flow import (
     GRAPH_NAME,
     KNOWN,
@@ -76,6 +77,12 @@ PINNED: dict[str, str] = {
 # in `CHANGELOG.md`, which `test_edit_changelog_carries_each_digest` holds.
 EDIT_PINNED: dict[str, str] = {
     "tattoo-wai": "fcf0c974352632061e46e97e534ee83b0ca6cb21a25e7ff01857c7682b719348",
+}
+
+# The digest of every tracked video recipe's whole directory, committed here, on the
+# same terms; `test_video_changelog_carries_each_digest` holds the entry.
+VIDEO_PINNED: dict[str, str] = {
+    "loop-wan": "ced7a9f32ec24c857a565ad9d19358838feb949d3a205f852950de864c875b5d",
 }
 
 # A control flow and the subject it is held equal to; a second control is one line.
@@ -1110,7 +1117,7 @@ def _edit_scratch(tmp_path: Path, change: Callable[[dict[str, Any]], None]) -> P
 
 
 def _unrecorded(pinned: dict[str, str], changelog: str) -> list[str]:
-    """Return the edits whose pinned digest no changelog entry carries."""
+    """Return the names whose pinned digest no changelog entry carries."""
     return sorted(name for name, digest in pinned.items() if digest not in changelog)
 
 
@@ -1290,3 +1297,45 @@ def test_edit_changelog_carries_each_digest() -> None:
 def test_edit_changelog_twin_names_a_digest_no_entry_carries() -> None:
     assert _unrecorded({EDIT: "abc"}, "a changelog without it") == [EDIT]
     assert _unrecorded({EDIT: "abc"}, "a changelog carrying abc") == []
+
+
+# --- a video recipe -------------------------------------------------------------
+
+
+@pytest.mark.spec("video:recipe:a-changed-file-fails-the-pin")
+@pytest.mark.parametrize("name", sorted(VIDEO_PINNED))
+def test_video_pinned_every_tracked_recipe_matches_its_committed_digest(
+    name: str,
+) -> None:
+    assert videos.recipe_digest(name) == VIDEO_PINNED[name], (
+        f"video recipe {name} has changed. A changed manifest or graph means a new "
+        "recipe identifier, or a re-pin recorded in CHANGELOG.md."
+    )
+
+
+@pytest.mark.spec("video:recipe:a-changed-file-fails-the-pin")
+@pytest.mark.parametrize("file", [videos.MANIFEST_NAME, videos.GRAPH_NAME])
+def test_video_pinned_a_changed_byte_moves_the_digest(
+    file: str, tmp_path: Path
+) -> None:
+    name = "loop-wan"
+    shutil.copytree(videos.VIDEOS_DIR / name, tmp_path / name)
+    with (tmp_path / name / file).open("a") as changed:
+        changed.write(" ")
+
+    assert videos.recipe_digest(name, tmp_path) != VIDEO_PINNED[name]
+
+
+@pytest.mark.spec("video:recipe:a-changed-file-fails-the-pin")
+def test_video_pinned_every_tracked_recipe_is_pinned_at_all() -> None:
+    assert sorted(VIDEO_PINNED) == videos.tracked_recipes()
+
+
+@pytest.mark.spec("video:recipe:the-digest-is-recorded")
+def test_video_changelog_carries_each_digest() -> None:
+    changelog = (Path(__file__).resolve().parent.parent / "CHANGELOG.md").read_text()
+
+    assert _unrecorded(VIDEO_PINNED, changelog) == [], (
+        "a video recipe is pinned at a digest no CHANGELOG.md entry carries. A "
+        "re-pin owes a statement of what moved, and a new recipe what it is."
+    )

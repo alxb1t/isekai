@@ -24,8 +24,9 @@ module scope, and the UI imports no CLI module.
 | `verbs/runner.py` | the flow stages' runner: `_per_item` returns the work one identifier gets for a stage, `assign` or `show`, with a builder per stage and `assign`'s own work; the approve builder refuses a cancel beside a render session |
 | `verbs/common.py` | `Verb`, the argument types and shared arguments, the reporter, and the run helpers every family reads |
 | `verbs/library.py` | `import`, `compare` and `ui`: `import` composes `pipeline/importing.py`, `compare` writes the page, `ui` serves the library |
-| `verbs/drafts.py` | `draft` and `discard`: `discard` deletes a render or an edit and each image's thumbnail, refusing beside a render session |
+| `verbs/drafts.py` | `draft` and `discard`: `discard` deletes a render, an edit or a video, with the videos made from what goes, and each image's thumbnail, refusing beside a render session |
 | `verbs/edits.py` | `ink` and `edit`, with `--pending`'s run |
+| `verbs/videos.py` | `video`: a request from an image and its prompt, or with `--again` a failed video queued again, over `pipeline/video.py` |
 | `verbs/session.py` | `render`'s arguments and its row; the run is `render.py`'s, bound in `cli.py` |
 | `verbs/prepare.py` | `prepare` over cells, each photograph through `tag`, `caption` and its sheets in turn |
 | `verbs/generate.py` | `generate`: assembles every prompt locally, then renders |
@@ -57,7 +58,7 @@ module scope, and the UI imports no CLI module.
 | file | inside `isekai/` | outside |
 |---|---|---|
 | `cli.py` | `__main__.py` | — |
-| `wiring.py` | `cli.py`, `plan.py`, `render.py`, `requests.py`, `ui/__init__.py`, `ui/app.py`, `ui/library.py`, `ui/routes/place.py`, `ui/surface.py`, `verbs/common.py`, `verbs/drafts.py`, `verbs/edits.py`, `verbs/generate.py`, `verbs/library.py`, `verbs/prepare.py`, `verbs/runner.py` | `evaluation/record.py`, `tools/derive_field_map.py` |
+| `wiring.py` | `cli.py`, `plan.py`, `render.py`, `requests.py`, `ui/__init__.py`, `ui/app.py`, `ui/library.py`, `ui/routes/place.py`, `ui/surface.py`, `verbs/common.py`, `verbs/drafts.py`, `verbs/edits.py`, `verbs/generate.py`, `verbs/library.py`, `verbs/prepare.py`, `verbs/runner.py`, `verbs/videos.py` | `evaluation/record.py`, `tools/derive_field_map.py` |
 | `drafting.py` | `ui/routes/reviewing.py`, `verbs/drafts.py`, `verbs/runner.py` | — |
 | `render.py` | `cli.py`, `ui/jobs.py`, `ui/routes/rendering.py`, `verbs/edits.py` | — |
 | `requests.py` | `render.py` | — |

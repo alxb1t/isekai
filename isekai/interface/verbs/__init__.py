@@ -29,6 +29,7 @@ from isekai.interface.verbs.stages import (
     SHOW_ROW,
     TAG_ROW,
 )
+from isekai.interface.verbs.videos import VIDEO_ROW
 
 __all__ = [
     "APPROVE_ROW",
@@ -48,6 +49,7 @@ __all__ = [
     "SHOW_ROW",
     "TAG_ROW",
     "UI_ROW",
+    "VIDEO_ROW",
     "Reporter",
     "Verb",
     "_per_item",
