@@ -4,7 +4,7 @@ The one-way recipe, then the choice of recipe, its finish, the screen's groups a
 
 ## Progress
 
-- [ ] 1 — the recipe `oneway-wan`: graph, manifest, motions, its digest pinned and in the changelog · moderate
+- [x] 1 — the recipe `oneway-wan`: graph, manifest, motions, its digest pinned and in the changelog · moderate
 - [ ] 2 — recipes by motion: each motion names its recipe, `--recipe`, the offer groups both, the request records the chosen one · hard
 - [ ] 3 — the finish by recipe, no fade for one-way; the session patches either graph by role · moderate
 - [ ] 4 — ① the loop and one-way groups of motion buttons, `j k` across them · moderate
@@ -12,22 +12,22 @@ The one-way recipe, then the choice of recipe, its finish, the screen's groups a
 
 ## 1 — the recipe `oneway-wan`: graph, manifest, motions, its digest pinned and in the changelog
 
-- [ ] 1.1 Write `videos/oneway-wan/video.json`, `graph.json` and `motions.json` as
+- [x] 1.1 Write `videos/oneway-wan/video.json`, `graph.json` and `motions.json` as
   [The one-way recipe](design.md#the-one-way-recipe) states them.
   Verify: `test -f videos/oneway-wan/graph.json` exits `0`.
-- [ ] 1.2 Add `oneway-wan` to `VIDEO_PINNED` in `tests/test_flow.py`, at the digest `recipe_digest` of
+- [x] 1.2 Add `oneway-wan` to `VIDEO_PINNED` in `tests/test_flow.py`, at the digest `recipe_digest` of
   `isekai/foundation/video.py` gives; this phase's changelog bullet names it, which the pin's changelog test holds.
   Verify: `git grep -n "oneway-wan" -- tests/test_flow.py` prints a line; `uv run pytest tests/test_flow.py -k video_pinned` passes.
-- [ ] 1.3 In `tests/test_video.py`, run `test_video_recipe_reads_the_values_the_manifest_states` over
+- [x] 1.3 In `tests/test_video.py`, run `test_video_recipe_reads_the_values_the_manifest_states` over
   `registry.tracked_recipes()`, and make `_graph_files` the sorted set of every tracked recipe's graph files.
   Verify: `git grep -n "tracked_recipes()" -- tests/test_video.py` prints a line; `uv run pytest tests/test_video.py -k video_recipe` passes.
-- [ ] 1.4 Add `test_video_oneway_graph_starts_at_the_still_alone` to `tests/test_video.py`, keyed
+- [x] 1.4 Add `test_video_oneway_graph_starts_at_the_still_alone` to `tests/test_video.py`, keyed
   `video:oneway:the-graph-starts-at-the-still-alone`, holding the graph of [D7](design.md#d7).
   Verify: `uv run pytest tests/test_video.py -k oneway_graph` passes.
-- [ ] 1.5 Add `test_video_oneway_motions_load_in_the_files_order` to `tests/test_video.py`, keyed
+- [x] 1.5 Add `test_video_oneway_motions_load_in_the_files_order` to `tests/test_video.py`, keyed
   `video:motions:the-one-way-motions-load-in-order`, holding the prefix and the names.
   Verify: `uv run pytest tests/test_video.py -k oneway_motions` passes.
-- [ ] 1.6 Add `test_video_motions_each_name_belongs_to_one_recipe`, keyed `video:motions:a-name-belongs-to-one-recipe`;
+- [x] 1.6 Add `test_video_motions_each_name_belongs_to_one_recipe`, keyed `video:motions:a-name-belongs-to-one-recipe`;
   it also holds the size rule and the `kept` length equal across the tracked recipes ([D20](design.md#d20)).
   Verify: `uv run pytest tests/test_video.py -k belongs_to_one_recipe` passes.
 

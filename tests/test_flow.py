@@ -83,6 +83,7 @@ EDIT_PINNED: dict[str, str] = {
 # same terms; `test_video_changelog_carries_each_digest` holds the entry.
 VIDEO_PINNED: dict[str, str] = {
     "loop-wan": "ced7a9f32ec24c857a565ad9d19358838feb949d3a205f852950de864c875b5d",
+    "oneway-wan": "73310ce7938574712b7b4bdc8de68a3db59d4d296555e4afd8db880e1bda7875",
 }
 
 # A control flow and the subject it is held equal to; a second control is one line.

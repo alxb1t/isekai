@@ -84,6 +84,7 @@ from tools import derive_video_models
 from tools import manifest as shared
 
 RECIPE = "loop-wan"
+ONE_WAY = "oneway-wan"
 
 
 def _recipe_scratch(
@@ -103,16 +104,17 @@ def _recipe_scratch(
 
 
 @pytest.mark.spec("video:recipe:a-tracked-recipe-loads")
-def test_video_recipe_reads_the_values_the_manifest_states() -> None:
-    recipe = registry.load_recipe(RECIPE)
+@pytest.mark.parametrize("name", registry.tracked_recipes())
+def test_video_recipe_reads_the_values_the_manifest_states(name: str) -> None:
+    recipe = registry.load_recipe(name)
     document = json.loads((recipe.path / registry.MANIFEST_NAME).read_text())
     graph = recipe.graph()
 
-    assert recipe.id == document["video"] == RECIPE
+    assert recipe.id == document["video"] == name
     assert dict(recipe.size) == document["size"]
     assert dict(recipe.nodes) == document["nodes"]
     assert all(recipe.node(role) in graph for role in registry.REQUIRED_NODES)
-    assert recipe.digest == registry.recipe_digest(RECIPE)
+    assert recipe.digest == registry.recipe_digest(name)
 
 
 @pytest.mark.spec("video:recipe:a-tracked-recipe-loads")
@@ -222,6 +224,27 @@ def test_video_recipe_refuses_a_role_it_declares_no_node_for() -> None:
         registry.load_recipe(RECIPE).node("upscale")
 
 
+@pytest.mark.spec("video:oneway:the-graph-starts-at-the-still-alone")
+def test_video_oneway_graph_starts_at_the_still_alone() -> None:
+    recipe = registry.load_recipe(ONE_WAY)
+    graph = recipe.graph()
+    start = graph[recipe.node("loop")]
+
+    assert start["class_type"] == "WanImageToVideo"
+    assert start["inputs"]["start_image"] == [recipe.node("half"), 0]
+    assert "end_image" not in start["inputs"]
+    assert start["inputs"]["length"] == 81
+    for sampler in ("sample_high", "sample_low"):
+        inputs = graph[recipe.node(sampler)]["inputs"]
+        assert inputs["positive"] == [recipe.node("loop"), 0]
+        assert inputs["negative"] == [recipe.node("loop"), 1]
+    assert graph["sample_high"]["inputs"]["latent_image"] == [recipe.node("loop"), 2]
+    assert graph["double"]["inputs"]["images"] == ["decode", 0]
+    assert graph["kept"]["inputs"]["image"] == ["double", 0]
+    assert graph["kept"]["inputs"]["length"] == 160
+    assert graph["video"]["inputs"] == {"images": ["kept", 0], "fps": 32.0}
+
+
 # --- the motions ---------------------------------------------------------------
 
 
@@ -237,6 +260,37 @@ def test_video_motions_load_in_the_files_order() -> None:
         "a blink and a smile",
         "camera only",
     ]
+
+
+@pytest.mark.spec("video:motions:the-one-way-motions-load-in-order")
+def test_video_oneway_motions_load_in_the_files_order() -> None:
+    motions = registry.load_motions(ONE_WAY)
+
+    assert motions.prefix == "Anime illustration, smooth natural motion."
+    assert [motion.name for motion in motions.motions] == [
+        "walks away",
+        "turns around",
+        "raises both hands",
+        "hands on the head",
+        "waves",
+        "walks toward the camera",
+    ]
+
+
+@pytest.mark.spec("video:motions:a-name-belongs-to-one-recipe")
+def test_video_motions_each_name_belongs_to_one_recipe() -> None:
+    recipes = [registry.load_recipe(name) for name in registry.tracked_recipes()]
+    names = [
+        motion.name
+        for recipe in recipes
+        for motion in registry.load_motions(recipe.id).motions
+    ]
+    sizes = {tuple(sorted(recipe.size.items())) for recipe in recipes}
+    lengths = {recipe.graph()["kept"]["inputs"]["length"] for recipe in recipes}
+
+    assert len(set(names)) == len(names)
+    assert len(sizes) == 1
+    assert len(lengths) == 1
 
 
 def _motions_scratch(tmp_path: Path, change: Callable[[dict[str, Any]], None]) -> Path:
@@ -294,8 +348,14 @@ def test_video_motions_refuse_a_recipe_without_them(tmp_path: Path) -> None:
 
 
 def _graph_files() -> list[str]:
-    """Return every model file the recipe's graph names."""
-    return graph_model_files(registry.load_recipe(RECIPE).graph())
+    """Return every model file a tracked recipe's graph names, each once."""
+    return sorted(
+        {
+            file
+            for name in registry.tracked_recipes()
+            for file in graph_model_files(registry.load_recipe(name).graph())
+        }
+    )
 
 
 def _unnamed(manifest: Manifest, named: list[str]) -> list[str]:
