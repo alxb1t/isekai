@@ -10,6 +10,10 @@ its new digest.
 
 ## [Unreleased]
 
+## [0.93.0] - 2026-12-17
+
+Gate: local 1m43s · CI not read under mf-ship · 0.92.0: local 1m34s · CI not read under mf-ship
+
 - `render --videos --progress json` reports the models landing as a step of its own and names each video's number; a
   video left unmade gets a line saying why, so whoever watches does not take it for running (0210 D17, D18).
 - The app holds a third job slot, the video session's: `render --videos` as its child, between the video project's

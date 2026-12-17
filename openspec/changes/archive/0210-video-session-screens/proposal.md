@@ -1,5 +1,6 @@
 ---
 bump: minor
+version: v0.93
 after: [0209-video-view]
 ---
 
