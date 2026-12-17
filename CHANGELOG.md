@@ -10,6 +10,10 @@ its new digest.
 
 ## [Unreleased]
 
+## [0.94.0] - 2026-12-17
+
+Gate: local 1m34s · CI not read under mf-ship · 0.93.0: local 1m43s · CI not read under mf-ship
+
 - A new video recipe, `oneway-wan`, starts at the still and ends where its motion does, with motions of its own, so a
   clip may end in a new pose. Its digest is `73310ce7938574712b7b4bdc8de68a3db59d4d296555e4afd8db880e1bda7875`
   (0211 D6, D7, D8).
