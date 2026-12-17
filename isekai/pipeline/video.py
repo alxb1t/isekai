@@ -11,14 +11,19 @@ took is chosen again, the repeat and the image checked anew each time.
 A session samples a queued video on the endpoint, keeps the pod's clip as the raw file
 before anything reads it, then finishes it here and deletes the raw file (D78).
 
+An offer is what a person sees before a request: each motion's prompt, composed from
+the still's approved sheet with no model call, the clip's shape and a seed. It
+writes nothing.
+
 Stdlib only at module scope: numpy and Pillow are imported inside the functions.
 """
 
 import os
 import random
+import re
 import shlex
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -58,7 +63,7 @@ from isekai.foundation.run import (
     video_file,
     video_numbers,
 )
-from isekai.foundation.video import Recipe, load_recipe
+from isekai.foundation.video import Motions, Recipe, load_motions, load_recipe
 from isekai.shared.finish import FADE
 from isekai.shared.finish import finish as finished_frames
 from isekai.shared.image import dimensions_or_refuse, strip_metadata, upright_image
@@ -70,8 +75,19 @@ RECIPE = "loop-wan"
 VIDEO_DEADLINE = 1800.0
 # The frames a second a finished video plays at.
 FPS = 32
+# The frames a finished video holds, the length the recipe's graph keeps.
+FRAMES = 160
 # The fewest frames a clip is finished from: the loop's fade needs one past its own.
 FEWEST = FADE + 1
+
+# A subject of more than one: its noun, what each count tag of it names, and the
+# tags of which one says there are several.
+_SEVERAL = (
+    ("women", "girl", ("2girls", "multiple girls")),
+    ("men", "boy", ("2boys", "multiple boys")),
+)
+# A motion's pronoun token, `{Her}`, or its verb's two forms, `{breathes|breathe}`.
+_TOKEN = re.compile(r"\{([^{}]+)\}")
 
 
 @dataclass(frozen=True)
@@ -378,6 +394,142 @@ def again(video: Path, *, now: datetime) -> Path:
     queued.pop("duration", None)
     replace(path, VIDEO_FILE, queued)
     return path
+
+
+@dataclass(frozen=True)
+class Offer:
+    """What a request of an image can take: each motion's prompt, the clip, a seed."""
+
+    prompts: dict[str, str]
+    size: list[int]
+    fps: int
+    frames: int
+    seed: int
+
+
+def offer(
+    image: Path, fields: Mapping[str, Sequence[str]], rng: random.Random
+) -> Offer:
+    """Return the offer for a video of `image`, whose approved sheet holds `fields`.
+
+    The prompts are by motion name, in the recipe's order, and the seed is drawn
+    from `rng` as a request draws one. An image of a size no video takes is refused,
+    and nothing is written.
+    """
+    return Offer(
+        prompts=compose(fields, load_motions(RECIPE)),
+        size=_size(image, load_recipe(RECIPE)),
+        fps=FPS,
+        frames=FRAMES,
+        seed=rng.getrandbits(SEED_BITS),
+    )
+
+
+def compose(fields: Mapping[str, Sequence[str]], motions: Motions) -> dict[str, str]:
+    """Return each motion's prompt for a still whose sheet holds `fields`, by name.
+
+    e.g. count 1girl, motion "{She} {stays|stay} still."
+    -> "<prefix> A woman. She stays still."
+    """
+    _, pronouns = _subject(fields.get("count", ()))
+    opening = f"{motions.prefix} {sentence(fields)}"
+    return {
+        motion.name: f"{opening} {_voiced(motion.text, pronouns)}"
+        for motion in motions.motions
+    }
+
+
+def sentence(fields: Mapping[str, Sequence[str]]) -> str:
+    """Return one sentence saying what a still holds, from its sheet's `fields`.
+
+    e.g. count 1girl, clothes dress, background dark background
+    -> "A woman, in a dress, on a dark background."
+    """
+    subject, _ = _subject(fields.get("count", ()))
+    framing = ", ".join(fields.get("framing", ()))
+    said = f"{framing} of {subject}" if framing else subject
+
+    hair = [*fields.get("hair_silhouette", ()), *fields.get("hair_colour", ())]
+    adjectives, others = _split(hair, "hair")
+    if adjectives:
+        said += f" with {' '.join([*adjectives, 'hair'])}"
+        said += "".join(f", {tag}" for tag in others)
+    elif others:
+        said += f" with {', '.join(others)}"
+
+    if clothes := [_with_article(tag) for tag in fields.get("clothes", ())]:
+        said += f", in {_listed(clothes)}"
+    said += "".join(f", {tag}" for tag in fields.get("pose", ()))
+
+    adjectives, others = _split(fields.get("background", ()), "background")
+    if adjectives:
+        said += f", on a {' '.join([*adjectives, 'background'])}"
+    said += "".join(f", {tag}" for tag in others)
+    return f"{said[0].upper()}{said[1:]}."
+
+
+def _subject(count: Sequence[str]) -> tuple[str, tuple[str, str]]:
+    """Return who a `count` field holds, with the subject and possessive pronouns.
+
+    e.g. ["1boy", "solo"] -> ("a man", ("he", "his"))
+    """
+    held = [tag for tag in count if tag != "solo"]
+    if held == ["1girl"]:
+        return "a woman", ("she", "her")
+    if held == ["1boy"]:
+        return "a man", ("he", "his")
+    for noun, kind, several in _SEVERAL:
+        if set(held) & set(several) and all(
+            tag.removesuffix("s").endswith(kind) for tag in held
+        ):
+            return noun, ("they", "their")
+    return "a person", ("they", "their")
+
+
+def _voiced(text: str, pronouns: tuple[str, str]) -> str:
+    """Return a motion's `text` with each token written for these pronouns.
+
+    e.g. "{She} {tilts|tilt} {her} head", ("he", "his") -> "He tilts his head"
+    """
+    subject, possessive = pronouns
+
+    def written(token: re.Match[str]) -> str:
+        word = token[1]
+        if "|" in word:
+            singular, plural = word.split("|", 1)
+            return plural if subject == "they" else singular
+        chosen = {"she": subject, "her": possessive}[word.lower()]
+        return chosen.capitalize() if word[0].isupper() else chosen
+
+    return _TOKEN.sub(written, text)
+
+
+def _split(tags: Sequence[str], noun: str) -> tuple[list[str], list[str]]:
+    """Return the adjectives of `noun` among `tags`, and the tags that are none.
+
+    e.g. ["long hair", "ponytail"], "hair" -> (["long"], ["ponytail"])
+    """
+    end = f" {noun}"
+    return (
+        [tag.removesuffix(end) for tag in tags if tag.endswith(end)],
+        [tag for tag in tags if not tag.endswith(end)],
+    )
+
+
+def _with_article(tag: str) -> str:
+    """Return a garment with its article, a plural with none.
+
+    e.g. "apron" -> "an apron"; "jeans" -> "jeans"; "dress" -> "a dress"
+    """
+    if tag.endswith("s") and not tag.endswith("ss"):
+        return tag
+    return f"{'an' if tag.startswith(tuple('aeiou')) else 'a'} {tag}"
+
+
+def _listed(words: Sequence[str]) -> str:
+    """Return `words` as a sentence lists them, e.g. "x, y and z"."""
+    *before, last = words
+    return f"{', '.join(before)} and {last}" if before else last
 
 
 def _stamp(moment: datetime) -> str:

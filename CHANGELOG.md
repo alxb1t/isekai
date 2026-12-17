@@ -10,6 +10,10 @@ its new digest.
 
 ## [Unreleased]
 
+- A video's offer composes each motion's prompt from the approved sheet, in its own field order and with no model
+  call; the motions, `videos/loop-wan/motions.json`, are outside the recipe's digest, so a retuned one makes no
+  queued video stale (0208 D2, D17, D19, D27).
+
 ## [0.90.0] - 2026-12-17
 
 Gate: local 1m18s · CI not read under mf-ship · 0.89.0: local 1m16s · CI not read under mf-ship

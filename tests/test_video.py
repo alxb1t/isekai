@@ -67,7 +67,17 @@ from isekai.foundation.run import (
 )
 from isekai.interface.cli import build_parser, dispatch
 from isekai.interface.wiring import wiring_from
-from isekai.pipeline.video import Queued, again, publish, request
+from isekai.pipeline.video import (
+    FRAMES,
+    Offer,
+    Queued,
+    again,
+    compose,
+    offer,
+    publish,
+    request,
+    sentence,
+)
 from tests.conftest import tree
 from tests.images import png_bytes
 from tools import derive_video_models
@@ -210,6 +220,74 @@ def test_video_recipe_refuses_an_untracked_name_naming_the_tracked_ones() -> Non
 def test_video_recipe_refuses_a_role_it_declares_no_node_for() -> None:
     with pytest.raises(Refusal, match="'upscale'"):
         registry.load_recipe(RECIPE).node("upscale")
+
+
+# --- the motions ---------------------------------------------------------------
+
+
+@pytest.mark.spec("video:motions:the-motions-load-in-order")
+def test_video_motions_load_in_the_files_order() -> None:
+    motions = registry.load_motions(RECIPE)
+
+    assert motions.prefix == "Anime illustration, Live2D style, very limited motion."
+    assert [motion.name for motion in motions.motions] == [
+        "breathing",
+        "hair in a breeze",
+        "a slight head tilt",
+        "a blink and a smile",
+        "camera only",
+    ]
+
+
+def _motions_scratch(tmp_path: Path, change: Callable[[dict[str, Any]], None]) -> Path:
+    """Copy `loop-wan` into a scratch videos root, its motions changed by `change`."""
+    root = _recipe_scratch(tmp_path)
+    motions = root / RECIPE / registry.MOTIONS_NAME
+    document: dict[str, Any] = json.loads(motions.read_text())
+    change(document)
+    motions.write_text(json.dumps(document))
+    return root
+
+
+@pytest.mark.spec("video:motions:a-wrong-key-is-refused")
+@pytest.mark.parametrize(
+    ("change", "named"),
+    [
+        (lambda document: document.update(prefx="x"), "declares prefx"),
+        (lambda document: document.pop("prefix"), "declares no prefix"),
+        (lambda document: document.pop("motions"), "declares no motions"),
+        (lambda document: document["motions"][1].update(txt="x"), "declares txt"),
+        (lambda document: document["motions"][1].pop("name"), "declares no name"),
+        (lambda document: document["motions"][1].pop("text"), "declares no text"),
+    ],
+)
+def test_video_motions_refuse_a_wrong_key_naming_it(
+    change: Callable[[dict[str, Any]], None], named: str, tmp_path: Path
+) -> None:
+    root = _motions_scratch(tmp_path, change)
+
+    with pytest.raises(Refusal, match=named):
+        registry.load_motions(RECIPE, root)
+
+
+@pytest.mark.spec_exempt("structural: motions of another version are refused")
+def test_video_motions_refuse_a_version_it_does_not_read(tmp_path: Path) -> None:
+    root = _motions_scratch(
+        tmp_path,
+        lambda document: document.update(motions_version=registry.MOTIONS_VERSION + 1),
+    )
+
+    with pytest.raises(Refusal, match="motions version"):
+        registry.load_motions(RECIPE, root)
+
+
+@pytest.mark.spec_exempt("structural: a recipe with no motions file is refused")
+def test_video_motions_refuse_a_recipe_without_them(tmp_path: Path) -> None:
+    root = _recipe_scratch(tmp_path)
+    (root / RECIPE / registry.MOTIONS_NAME).unlink()
+
+    with pytest.raises(Refusal, match=registry.MOTIONS_NAME):
+        registry.load_motions(RECIPE, root)
 
 
 # --- the models ----------------------------------------------------------------
@@ -665,6 +743,153 @@ def test_video_request_takes_one_that_differs_in_image_prompt_or_seed(
     _ask(_image(group, "42.png"))
 
     assert _ask(_image(group, name), prompt, seed=seed).number == 2
+
+
+# --- the composed prompt ---------------------------------------------------------
+
+
+@pytest.mark.spec("video:prompt:the-sentence-follows-the-sheet")
+def test_video_sentence_follows_the_sheet_whatever_the_order_of_its_fields() -> None:
+    fields = {
+        "background": ["dark background"],
+        "pose": ["leaning against a wall"],
+        "clothes": ["black leather jacket"],
+        "hair_colour": ["blonde hair"],
+        "hair_silhouette": ["long hair", "wavy hair"],
+        "count": ["1girl", "solo"],
+        "framing": ["close portrait"],
+        "eye_colour": ["blue eyes"],
+        "expression": ["smile"],
+    }
+
+    assert sentence(fields) == (
+        "Close portrait of a woman with long wavy blonde hair, in a black leather "
+        "jacket, leaning against a wall, on a dark background."
+    )
+
+
+@pytest.mark.spec("video:prompt:the-sentence-follows-the-sheet")
+@pytest.mark.parametrize(
+    ("fields", "written"),
+    [
+        (
+            {"framing": ["upper body", "from side"]},
+            "Upper body, from side of a person.",
+        ),
+        (
+            {"hair_silhouette": ["ponytail", "long hair", "bangs"]},
+            "A person with long hair, ponytail, bangs.",
+        ),
+        ({"hair_silhouette": ["ponytail", "bangs"]}, "A person with ponytail, bangs."),
+        ({"clothes": ["apron"]}, "A person, in an apron."),
+        ({"clothes": ["dress"]}, "A person, in a dress."),
+        ({"clothes": ["jeans"]}, "A person, in jeans."),
+        (
+            {"clothes": ["shirt", "jeans", "open jacket"]},
+            "A person, in a shirt, jeans and an open jacket.",
+        ),
+        ({"clothes": ["hat", "scarf"]}, "A person, in a hat and a scarf."),
+        ({"pose": ["sitting", "arms up"]}, "A person, sitting, arms up."),
+        (
+            {"background": ["simple background", "outdoors", "white background"]},
+            "A person, on a simple white background, outdoors.",
+        ),
+        ({"background": ["outdoors", "night"]}, "A person, outdoors, night."),
+    ],
+)
+def test_video_sentence_writes_each_part_as_words(
+    fields: dict[str, list[str]], written: str
+) -> None:
+    assert sentence(fields) == written
+
+
+@pytest.mark.spec("video:prompt:an-empty-field-is-skipped")
+def test_video_sentence_skips_an_empty_field() -> None:
+    empty: dict[str, list[str]] = {
+        "framing": [],
+        "hair_colour": [],
+        "hair_silhouette": [],
+        "clothes": [],
+        "pose": [],
+        "background": [],
+    }
+
+    assert sentence({"count": ["1girl"], **empty}) == "A woman."
+    assert sentence({"count": ["1girl"]}) == "A woman."
+
+
+@pytest.mark.spec("video:prompt:the-pronoun-follows-the-subject")
+@pytest.mark.parametrize(
+    ("count", "head", "begins"),
+    [
+        (["1girl", "solo"], "A woman.", "She breathes slowly and blinks once"),
+        (["1boy"], "A man.", "He breathes slowly and blinks once"),
+        (["2girls"], "Women.", "They breathe slowly and blink once"),
+        (["multiple girls", "3girls"], "Women.", "They breathe"),
+        (["2boys"], "Men.", "They breathe"),
+        (["multiple boys"], "Men.", "They breathe"),
+        (["1girl", "1boy"], "A person.", "They breathe"),
+        (["1girl", "multiple boys"], "A person.", "They breathe"),
+        (["solo"], "A person.", "They breathe"),
+        ([], "A person.", "They breathe"),
+    ],
+)
+def test_video_sentence_and_motion_take_the_subjects_pronoun(
+    count: list[str], head: str, begins: str
+) -> None:
+    motions = registry.load_motions(RECIPE)
+
+    breathing = compose({"count": count}, motions)["breathing"]
+
+    assert breathing.startswith(f"{motions.prefix} {head} {begins}")
+
+
+@pytest.mark.spec("video:prompt:the-pronoun-follows-the-subject")
+@pytest.mark.parametrize(
+    ("count", "text"),
+    [
+        ("1girl", "She tilts her head very slightly, then returns to her first pose."),
+        ("1boy", "He tilts his head very slightly, then returns to his first pose."),
+        (
+            "2girls",
+            "They tilt their head very slightly, then return to their first pose.",
+        ),
+    ],
+)
+def test_video_sentence_and_motion_take_the_subjects_possessive(
+    count: str, text: str
+) -> None:
+    motions = registry.load_motions(RECIPE)
+
+    composed = compose({"count": [count]}, motions)
+
+    assert list(composed) == [motion.name for motion in motions.motions]
+    assert text in composed["a slight head tilt"]
+    assert not any("{" in prompt for prompt in composed.values())
+
+
+# --- the offer -------------------------------------------------------------------
+
+
+@pytest.mark.spec("video:offer:an-offer-carries-a-request")
+def test_video_offer_holds_what_a_request_takes_and_writes_nothing(
+    tmp_path: Path,
+) -> None:
+    group = _group(tmp_path)
+    image = _image(group, "42.png")
+    fields = {"count": ["1girl"], "clothes": ["dress"]}
+
+    offered = offer(image, fields, random.Random(7))
+
+    assert offered == Offer(
+        prompts=compose(fields, registry.load_motions(RECIPE)),
+        size=[416, 608],
+        fps=32,
+        frames=160,
+        seed=random.Random(7).getrandbits(SEED_BITS),
+    )
+    assert _names(group) == ["42.png"]
+    assert FRAMES == registry.load_recipe(RECIPE).graph()["kept"]["inputs"]["length"]
 
 
 # --- again -----------------------------------------------------------------------

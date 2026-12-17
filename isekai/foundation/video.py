@@ -3,10 +3,12 @@
 A recipe shapes the clip made from a finished image. It is no flow and no edit: it
 takes one image and a prompt.
 
-**A recipe is flat, and its files are the manifest and its graph.** The manifest
-names neither, and both sit directly in the directory, because the digest that
-freezes a recipe covers regular files alone. The suite holds each tracked
-directory against a committed digest, as it does an edit's.
+**A recipe is flat, and its files are the manifest, its graph and its motions.**
+The manifest names no other file, and each sits directly in the directory, because
+the digest that freezes a recipe covers regular files alone. The suite holds each
+tracked directory against a committed digest, as it does an edit's. The digest
+leaves the motions out: each is words for a prompt, which a record keeps whole, so
+a retuned motion makes no queued video stale.
 
 Stdlib only.
 """
@@ -18,6 +20,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import Any
 
+from isekai.foundation.config import keyed
 from isekai.foundation.flow import Workflow, manifest_digest
 from isekai.foundation.refusal import Refusal
 
@@ -28,6 +31,13 @@ MANIFEST_VERSION = 1
 
 MANIFEST_NAME = "video.json"
 GRAPH_NAME = "graph.json"
+MOTIONS_NAME = "motions.json"
+
+# The only version of `motions.json`'s own format this build reads, its keys and
+# each motion's.
+MOTIONS_VERSION = 1
+MOTIONS_KEYS = ("motions_version", "prefix", "motions")
+MOTION_KEYS = ("name", "text")
 
 # Every key a recipe must declare, checked as a set so one missing is named.
 REQUIRED = ("video", "manifest_version", "size", "nodes")
@@ -79,6 +89,22 @@ class Recipe:
         return self.nodes[role]
 
 
+@dataclass(frozen=True)
+class Motion:
+    """One motion: its name, and its text with the still's pronouns left open."""
+
+    name: str
+    text: str
+
+
+@dataclass(frozen=True)
+class Motions:
+    """A recipe's motions in order, and the words each composed prompt opens with."""
+
+    prefix: str
+    motions: tuple[Motion, ...]
+
+
 def tracked_recipes(videos_dir: Path = VIDEOS_DIR) -> list[str]:
     """Return every recipe this repository tracks, by identifier."""
     if not videos_dir.is_dir():
@@ -89,8 +115,35 @@ def tracked_recipes(videos_dir: Path = VIDEOS_DIR) -> list[str]:
 
 
 def recipe_digest(name: str, videos_dir: Path = VIDEOS_DIR) -> str:
-    """Return the digest of every file in a recipe's directory, as bytes on disk."""
-    return manifest_digest(name, videos_dir)
+    """Return the digest of a recipe's files but its motions, as bytes on disk."""
+    return manifest_digest(name, videos_dir, skip=MOTIONS_NAME)
+
+
+def load_motions(name: str, videos_dir: Path = VIDEOS_DIR) -> Motions:
+    """Read one recipe's motions in order, refusing naming the key that is wrong."""
+    path = videos_dir / name / MOTIONS_NAME
+    where = f"{name}/{MOTIONS_NAME}"
+    if not path.is_file():
+        raise Refusal(
+            f"video recipe {name} has no {MOTIONS_NAME}; add the file, or point at "
+            "a recipe that is complete"
+        )
+    document: Any = keyed(json.loads(path.read_text()), MOTIONS_KEYS, where)
+    declared = document["motions_version"]
+    if declared != MOTIONS_VERSION:
+        raise Refusal(
+            f"{where}: declares motions version {declared!r} and this build reads "
+            f"version {MOTIONS_VERSION}; upgrade isekai, or point at a recipe this "
+            "build reads"
+        )
+    motions = [
+        keyed(motion, MOTION_KEYS, f"{where}: motion {number}")
+        for number, motion in enumerate(document["motions"], start=1)
+    ]
+    return Motions(
+        prefix=str(document["prefix"]),
+        motions=tuple(Motion(str(m["name"]), str(m["text"])) for m in motions),
+    )
 
 
 def load_recipe(name: str, videos_dir: Path = VIDEOS_DIR) -> Recipe:

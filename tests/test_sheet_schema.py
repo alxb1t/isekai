@@ -105,13 +105,14 @@ def field_name_literals(root: Path) -> list[str]:
 
 @pytest.mark.spec("sheet:schema:field-order-is-declared-once")
 def test_no_second_ordering_is_defined_anywhere_else() -> None:
-    # The field list appears in the schema document and in this test, which pins
-    # it. No module carries a list of field names at all.
+    # No module lists the field names. The video sentence's module names fields to
+    # keep an order of its own, since it writes prose and orders no render prompt.
     root = Path(__file__).resolve().parent.parent
+    sentence = root / "isekai" / "pipeline" / "video.py"
     carriers = [
         path
         for path in (root / "isekai").rglob("*.py")
-        if "hair_silhouette" in path.read_text()
+        if path != sentence and "hair_silhouette" in path.read_text()
     ]
     assert carriers == []
     assert field_name_literals(root) == []

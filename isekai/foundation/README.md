@@ -18,7 +18,7 @@ endpoint or a score; everything here is imported by something that does.
 | `failures.py` | the failure shape the stages share: `Kind`, the budgets, read from the stage record, the attempts a directory records, `across` and `StageFailure`, here and not in `refusal.py` because `refusal.py` imports nothing by design and the class needs `Kind` |
 | `migrate.py` | `migrate(run)`: copies a run's per-flow caption and tag lists into `photo/`, each kind whole or not at all, never deleting a source |
 | `flow.py` | reads and validates a frozen flow directory — flat, its files named rather than counted — lists what is tracked, and owns the `Workflow` graph type, the `Schema` type, its reader and prompt assembly |
-| `video.py` | reads and validates a video recipe's directory under `videos/`: `Recipe`, `load_recipe`, the tracked listing and the recipe's digest |
+| `video.py` | reads and validates a video recipe's directory under `videos/`: `Recipe`, `load_recipe`, the tracked listing, the recipe's digest, and its motions through `load_motions`, which the digest leaves out |
 | `caption_config.py` | reads `config/caption.json` — the model the reader and the hosted tagger run, and the briefing beside it — the library's, not a flow's |
 | `config.py` | reads a JSON config by the keys a build reads, refusing a key it does not read and a key it lacks |
 | `atomic_write.py` | writes bytes to a path, or writes nothing — temp-then-replace on one filesystem |
@@ -43,7 +43,7 @@ endpoint or a score; everything here is imported by something that does.
 | `migrate.py` | `interface/cli.py` | — |
 | `video.py` | `interface/video_session.py`, `pipeline/video.py` | — |
 | `caption_config.py` | `interface/verbs/runner.py`, `interface/wiring.py` | — |
-| `config.py` | `caption_config.py`, `pipeline/tattoos.py`, `shared/ink.py` | — |
+| `config.py` | `caption_config.py`, `video.py`, `pipeline/tattoos.py`, `shared/ink.py` | — |
 | `atomic_write.py` | `artifacts.py`, `run.py`, `interface/compare_view.py`, `interface/ui/library.py`, `pipeline/edit.py`, `pipeline/generate.py`, `pipeline/importing.py`, `pipeline/review/drafts.py`, `pipeline/tattoos.py`, `pipeline/video.py`, `shared/ink.py` | — |
 | `library.py` | `discard.py`, `interface/compare_view.py`, `interface/render.py`, `interface/ui/library.py`, `interface/ui/surface.py`, `interface/verbs/drafts.py`, `interface/verbs/runner.py`, `interface/video_session.py`, `pipeline/importing.py` | — |
 | `discard.py` | `interface/ui/routes/images.py`, `interface/verbs/drafts.py`, `pipeline/edit.py`, `pipeline/generate.py`, `pipeline/review/__init__.py`, `pipeline/video.py` | — |
