@@ -10,6 +10,9 @@ its new digest.
 
 ## [Unreleased]
 
+- A made video's clip is served whole and by byte range, checked again before a reuse, so a player can seek and
+  loop it; a video that is not made, or whose clip is gone, is refused (0209 D17).
+
 ## [0.91.0] - 2026-12-17
 
 Gate: local 1m40s · CI not read under mf-ship · 0.90.0: local 1m18s · CI not read under mf-ship

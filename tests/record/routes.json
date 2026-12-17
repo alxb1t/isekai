@@ -322,6 +322,10 @@
     },
     "status": 200
   },
+  "GET /api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos/{n}/clip": {
+    "media_type": "video/mp4",
+    "status": 200
+  },
   "GET /api/c/{collection}/review/{digest}/{flow}": {
     "shape": {
       "approved": "str",

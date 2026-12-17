@@ -4,7 +4,7 @@ The phases of [design](design.md): the clip, the view, the writes, *Make another
 
 ## Progress
 
-- [ ] 1 — a made video's clip served, MP4 with byte ranges · moderate
+- [x] 1 — a made video's clip served, MP4 with byte ranges · moderate
 - [ ] 2 — ⑤ a video's view: playback, the chip, `space`, reduced motion, the record · moderate
 - [ ] 3 — *Delete this video?*, *Delete this render?* naming bakes and videos, the failed view and *Queue again*, the missing state · moderate
 - [ ] 4 — *Make another*: ① prefilled from a video · moderate
@@ -13,12 +13,12 @@ The phases of [design](design.md): the clip, the view, the writes, *Make another
 
 ## 1 — a made video's clip served, MP4 with byte ranges
 
-- [ ] 1.1 Add `playable` of [D17](design.md#d17) to `isekai/interface/ui/videos.py`.
+- [x] 1.1 Add `playable` of [D17](design.md#d17) to `isekai/interface/ui/videos.py`.
   Verify: `git grep -c "def playable" -- isekai/interface/ui/videos.py` prints a line.
-- [ ] 1.2 Add [D17](design.md#d17)'s route to `routes/videos.py` and `app.py`'s list, with `test_video_clip_*` in
+- [x] 1.2 Add [D17](design.md#d17)'s route to `routes/videos.py` and `app.py`'s list, with `test_video_clip_*` in
   `tests/test_ui_api.py` bound to the keys of *A made video's clip is served*.
   Verify: `uv run pytest tests/test_ui_api.py -k video_clip` exits `0`.
-- [ ] 1.3 Record it in `tests/record.py` as [D17](design.md#d17) says; `uv run python -m tests.record` rewrites `tests/record/`.
+- [x] 1.3 Record it in `tests/record.py` as [D17](design.md#d17) says; `uv run python -m tests.record` rewrites `tests/record/`.
   Verify: `uv run pytest tests/test_record.py tests/test_ui_shapes.py` exits `0`.
 
 ## 2 — ⑤ a video's view: playback, the chip, `space`, reduced motion, the record

@@ -1,4 +1,4 @@
-"""The video routes: a video's offer and queueing, its record and its taking back.
+"""The video routes: a video's offer, queueing, record, clip and taking back.
 
 An image is a render, or its baked edit `edit`. Both take the render's approval.
 """
@@ -7,7 +7,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, TypeGuard
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import VIDEO_CLIP, is_seed, video_file, video_numbers
@@ -15,7 +15,7 @@ from isekai.interface.ui.routes.common import _approved, _needs, _whole
 from isekai.interface.ui.routes.keys import TAKE_BACK_KEYS, VIDEO_KEYS
 from isekai.interface.ui.routes.table import Route, register
 from isekai.interface.ui.surface import Surface
-from isekai.interface.ui.videos import queue, source_edit, take_back
+from isekai.interface.ui.videos import playable, queue, source_edit, take_back
 from isekai.pipeline.video import offer, whole_record
 
 VIDEOS = "/api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos"
@@ -169,6 +169,27 @@ class VideoRoutes:
             "reason": body.get("reason"),
         }
 
+    def read_video_clip(
+        self,
+        collection: str,
+        digest: str,
+        flow: str,
+        version: str,
+        seed: int,
+        n: str,
+    ) -> Response:
+        """Serve video `n`'s clip, whole or the byte range asked for.
+
+        A freed number goes to the next video, so the browser checks the clip again
+        before it reuses one.
+        """
+        group, k = self._video(collection, digest, flow, version, seed, n)
+        return self.surface.file_response(
+            playable(group, seed, k),
+            media_type="video/mp4",
+            headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"},
+        )
+
     def delete_video(
         self,
         collection: str,
@@ -199,6 +220,7 @@ ROUTES = (
     Route("GET", f"{VIDEOS}/offer", "read_offer"),
     Route("POST", VIDEOS, "post_video"),
     Route("GET", f"{VIDEOS}/{{n}}", "read_video"),
+    Route("GET", f"{VIDEOS}/{{n}}/clip", "read_video_clip"),
     Route("DELETE", f"{VIDEOS}/{{n}}", "delete_video"),
 )
 

@@ -30,10 +30,24 @@ from httpx2 import Response
 from PIL import Image
 
 from isekai.boundary.comfy import ComfyTransport
-from isekai.foundation.artifacts import RENDER_FILE, read
+from isekai.foundation.artifacts import (
+    RENDER_FILE,
+    VIDEO_FILE,
+    VideoRecord,
+    create,
+    read,
+)
 from isekai.foundation.edit import load_edit
 from isekai.foundation.flow import Workflow, graph_digest
-from isekai.foundation.run import Run, open_run
+from isekai.foundation.run import (
+    VIDEO_CLIP,
+    VIDEO_RECORD,
+    Run,
+    digest_of,
+    open_run,
+    video_file,
+)
+from isekai.foundation.video import load_recipe
 from isekai.interface.cli import build_parser
 from isekai.interface.cli import main as cli
 from isekai.interface.ui import HOST
@@ -484,15 +498,43 @@ CHILD_ROUTES = frozenset(
 )
 
 
+def _made_video(library: Path, done: Done) -> None:
+    """Write a made video, record and clip, of the other flow's render in `library`.
+
+    No verb of the pass makes a clip, so the routes that read one are given it here.
+    """
+    run = library / done.collection.name / "runs" / done.run.path.name
+    group = run / OTHER_FLOW / "outputs" / "001"
+    recipe = load_recipe("loop-wan")
+    record: VideoRecord = {
+        "schema": VIDEO_FILE.schema,
+        "recipe": recipe.id,
+        "recipe_digest": recipe.digest,
+        "source": f"{SEED}.png",
+        "source_sha256": digest_of((group / f"{SEED}.png").read_bytes()),
+        "size": [SIDE, SIDE],
+        "prompt": "she breathes",
+        "motion": "breathing",
+        "edited": False,
+        "seed": SEED,
+        "outcome": "made",
+        "at": "2026-12-16T09:12:00Z",
+    }
+    create(video_file(group, SEED, 1, VIDEO_RECORD), VIDEO_FILE, record)
+    video_file(group, SEED, 1, VIDEO_CLIP).write_bytes(b"clip")
+
+
 def served(done: Done) -> TestClient:
     """Return a client over the app, serving a copy of the pass's library.
 
     The copy lives under the pass's directory, so no call changes what the run's
-    record reads. The wiring is the browser tests', the bundle a one-line page.
+    record reads; a made video is written into it. The wiring is the browser
+    tests', the bundle a one-line page.
     """
     held = Path(tempfile.mkdtemp(prefix="served-", dir=done.root))
     library = held / "lib"
     shutil.copytree(done.library, library)
+    _made_video(library, done)
     bundle = held / "bundle"
     bundle.mkdir()
     (bundle / "index.html").write_text(BUNDLE_PAGE)
@@ -797,6 +839,8 @@ CALLS += [
     # After the queue, so the detail lists a video and its shape is recorded.
     Call("GET", RENDER, _render()),
     Call("GET", f"{RENDER}/videos/{{n}}", _render(n="1")),
+    # The made video `served` writes, before its render is deleted.
+    Call("GET", f"{RENDER}/videos/{{n}}/clip", _render(flow=OTHER_FLOW, n="1")),
 ]
 
 CALLS += [

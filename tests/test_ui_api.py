@@ -60,9 +60,12 @@ from isekai.foundation.artifacts import (
     SESSION_FILE,
     SHEET_FILE,
     TAGS_FILE,
+    VIDEO_FILE,
     Artifact,
     Renders,
     SessionRecord,
+    VideoOutcome,
+    VideoRecord,
     read,
 )
 from isekai.foundation.artifacts import replace as replace_record
@@ -2204,6 +2207,98 @@ def test_the_app_refuses_beside_a_video_session(
     with video_hold(made.path.parents[1]):
         assert client.delete(f"{at}/v2/22").status_code == 200
     assert client.get(_at(made)).json()["cancel"] != held
+
+
+CLIP = b"0123456789"
+
+
+def _video(
+    made: Run, k: int, outcome: VideoOutcome, *, clip: bytes | None = None
+) -> Path:
+    """Write video `k` of seed 11 under version 1, with `clip` when given.
+
+    Return its clip's path.
+    """
+    group = made.directory(FLOW, "outputs", "001")
+    body: VideoRecord = {
+        "schema": VIDEO_FILE.schema,
+        "recipe": "loop-wan",
+        "recipe_digest": "0" * 64,
+        "source": "11.png",
+        "source_sha256": "0" * 64,
+        "size": [416, 608],
+        "prompt": "she breathes",
+        "motion": "breathing",
+        "edited": False,
+        "seed": k,
+        "outcome": outcome,
+        "at": "2026-12-16T09:12:00Z",
+    }
+    record = run_module.video_file(group, 11, k, run_module.VIDEO_RECORD)
+    replace_record(record, VIDEO_FILE, body)
+    path = run_module.video_file(group, 11, k, run_module.VIDEO_CLIP)
+    if clip is not None:
+        path.write_bytes(clip)
+    return path
+
+
+@pytest.mark.spec("ui:video:the-clip-is-served-by-range")
+def test_video_clip_is_served_whole_and_by_byte_range(
+    wired: Wiring,
+    made: Run,
+    tmp_path: Path,
+    schema: Schema,
+    vocabulary: Vocabulary,
+) -> None:
+    _source(made)
+    _rendered_twice(made, schema, vocabulary)
+    _video(made, 1, "made", clip=CLIP)
+    client = _client(wired, made, tmp_path, drafted=False)
+    clip = f"/api/c/{COLLECTION}/renders/{made.digest}/{FLOW}/v1/11/videos/1/clip"
+
+    whole = client.get(clip)
+    part = client.get(clip, headers={"Range": "bytes=2-5"})
+
+    assert (whole.status_code, whole.content) == (200, CLIP)
+    assert (part.status_code, part.content) == (206, CLIP[2:6])
+    assert part.headers["content-range"] == f"bytes 2-5/{len(CLIP)}"
+    for answered in (whole, part):
+        assert answered.headers["content-type"] == "video/mp4"
+        assert answered.headers["cache-control"] == "no-cache"
+        assert answered.headers["x-content-type-options"] == "nosniff"
+
+
+@pytest.mark.spec("ui:video:a-clip-of-no-made-video-is-refused")
+def test_video_clip_of_no_made_video_is_refused(
+    wired: Wiring,
+    made: Run,
+    tmp_path: Path,
+    schema: Schema,
+    vocabulary: Vocabulary,
+) -> None:
+    _source(made)
+    _rendered_twice(made, schema, vocabulary)
+    # A clip beside the queued and the failed one, so only the outcome refuses them.
+    _video(made, 1, "queued", clip=CLIP)
+    _video(made, 2, "failed", clip=CLIP)
+    gone = _video(made, 3, "made")
+    client = _client(wired, made, tmp_path, drafted=False)
+    at = f"/api/c/{COLLECTION}/renders/{made.digest}/{FLOW}/v1/11/videos"
+    discarding = run_module.command("discard", shlex.quote(str(gone.absolute())))
+
+    for k, said in (
+        (1, "11.video-1.mp4: the video is queued; it has no clip to play"),
+        (2, "11.video-2.mp4: the video is failed; it has no clip to play"),
+        (
+            3,
+            "11.video-3.mp4: its record is there, its clip is gone; "
+            f"run `{discarding}` to delete it",
+        ),
+    ):
+        refused = client.get(f"{at}/{k}/clip")
+
+        assert refused.status_code == 409
+        assert refused.json()["refusal"] == said
 
 
 def _bake(

@@ -1,7 +1,7 @@
-"""The app's videos: listed from their records, queued and taken back by the CLI (D4).
+"""The app's videos: listed and played from their records, queued and taken back (D4).
 
-Neither verb rents anything, so each runs as a short child the server waits for,
-apart from the job slots. **Imports no web framework.**
+The CLI queues and takes back. Neither verb rents anything, so each runs as a short
+child the server waits for, apart from the job slots. **Imports no web framework.**
 """
 
 import shlex
@@ -15,6 +15,7 @@ from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
     EDIT_STEM,
     REPOSITORY,
+    VIDEO_CLIP,
     VIDEO_RAW,
     VIDEO_STEM,
     command,
@@ -70,6 +71,28 @@ def listed(group: Path, seed: int) -> list[Listed]:
         motion = body.get("motion")
         found.append(Listed(k, body["outcome"], edit, motion, None))
     return found
+
+
+def playable(group: Path, seed: int, k: int) -> Path:
+    """Return the clip of video `k` of `seed`, refusing a video with none to play.
+
+    A video that is not made, one whose clip is gone and one whose record cannot
+    be read are refused.
+    e.g. (outputs/001, 42, 1), made -> outputs/001/42.video-1.mp4
+    """
+    body = whole_record(group, seed, k)
+    clip = video_file(group, seed, k, VIDEO_CLIP)
+    if body["outcome"] != "made":
+        raise Refusal(
+            f"{clip.name}: the video is {body['outcome']}; it has no clip to play"
+        )
+    if not clip.is_file():
+        discarding = command("discard", shlex.quote(str(clip.absolute())))
+        raise Refusal(
+            f"{clip.name}: its record is there, its clip is gone; "
+            f"run `{discarding}` to delete it"
+        )
+    return clip
 
 
 def queue(image: Path, *, motion: str, prompt: str, edited: bool, seed: int) -> int:

@@ -210,15 +210,15 @@ The system SHALL head each image's large view with its approval version, the ver
 producer, naming it a revision when its fields differ from that version's and a re-roll when only its count or seeds
 do, and the approval's time, count and seeds. `⇧C` on a large view SHALL open a pick of its source's images: the
 photograph's row on top, then a row per flow holding images of the source, each row its images oldest to newest, each
-captioned by its version and followed by its seed's videos, the image compare started from marked, the pick's head naming the focused image's flow,
-version and seed on two lines, `Compare <the image started from>` and `with <the focused image>`, each cut at its end;
-the pick SHALL be as wide as its longest row, its images 20 px apart, at least 480 px and at most the window less 96
-px, a longer row scrolling inside it, whatever is focused; from an image the focus SHALL start on the newest older version of its
-seed, else the image before it, else the photograph; `h j k l` and the arrows SHALL move it, keeping the column, held
-at a shorter row's end, `↵` SHALL compare the image picked and `Esc` close the pick. Compare SHALL set the image
-picked on the left and the image compare started from on the right, at equal size, each headed by its flow, version
-and seed, a video's with its number, and nothing else: the pair as tall as the window less the app bar and the heads, centred. The large view
-SHALL offer no *Side by side*.
+captioned by its version and followed by its seed's videos, the image compare started from marked, the pick's head
+naming the focused image's flow, version and seed on two lines, `Compare <the image started from>` and
+`with <the focused image>`, each cut at its end; the pick SHALL be as wide as its longest row, its images 20 px apart,
+at least 480 px and at most the window less 96 px, a longer row scrolling inside it, whatever is focused; from an image
+the focus SHALL start on the newest older version of its seed, else the image before it, else the photograph;
+`h j k l` and the arrows SHALL move it, keeping the column, held at a shorter row's end, `↵` SHALL compare the image
+picked and `Esc` close the pick. Compare SHALL set the image picked on the left and the image compare started from on
+the right, at equal size, each headed by its flow, version and seed, a video's with its number, and nothing else: the
+pair as tall as the window less the app bar and the heads, centred. The large view SHALL offer no *Side by side*.
 
 ```
 large view · summon v2 · seed 9423  ⇧C ─▶  photo                  [▣]
@@ -378,13 +378,14 @@ command SHALL fire but `Esc`, `Mod+↵`, `Mod+Z`, `⇧Mod+Z`, `Mod+K`, `⌃/` an
 `⌃H` and `⌃L`, which move between its panes, and `⌃J` and `⌃K`, which move between its fields as `↓` and `↑` do, and
 in ④'s seed slots `j` `k` `↓` `↑`, which move between the slots; the field SHALL keep its own editing keys. On a grid,
 a move between rows SHALL keep the column it is in, held at a shorter row's end. On the hub, in the session drawer and
-where a video plays, a focused button or link SHALL keep `↵` and `Space`. An `Esc` that ends an input method's composition SHALL be the
-input method's, closing nothing. `Esc` SHALL close an open suggestion list first, then leave the field, then close the
-top overlay, then go back on the screen, and SHALL never close a billing alert. On macOS Review's panes SHALL move by
-`⌃H` and `⌃L` alone, from a field or not, and `h` `l` and `←` `→` SHALL move within a pane; elsewhere `h` `l` and `←`
-`→` SHALL move between the panes. A plain letter SHALL move the focus, and a command SHALL take `⇧` and a letter, but
-for `⌫` on a chosen file, which removes it before anything is committed, and `⇧⌫` on a large view, which asks before
-it deletes the render or the video shown. No key SHALL spend money but the Render dialog's `Mod+↵`, which confirms the price it quotes.
+where a video plays, a focused button or link SHALL keep `↵` and `Space`. An `Esc` that ends an input method's
+composition SHALL be the input method's, closing nothing. `Esc` SHALL close an open suggestion list first, then leave
+the field, then close the top overlay, then go back on the screen, and SHALL never close a billing alert. On macOS
+Review's panes SHALL move by `⌃H` and `⌃L` alone, from a field or not, and `h` `l` and `←` `→` SHALL move within a
+pane; elsewhere `h` `l` and `←` `→` SHALL move between the panes. A plain letter SHALL move the focus, and a command
+SHALL take `⇧` and a letter, but for `⌫` on a chosen file, which removes it before anything is committed, and `⇧⌫` on a
+large view, which asks before it deletes the render or the video shown. No key SHALL spend money but the Render
+dialog's `Mod+↵`, which confirms the price it quotes.
 
 A key typed into a field is text, never a command; a list drawn from the declarations cannot disagree with the keys.
 Option is the window manager's on Linux and types characters on macOS, and a layout moves letters but not keys.
@@ -557,9 +558,9 @@ question; a paid clip is money, so it goes only after one.
 The system SHALL show in a render's chain each video of its seed by its number, one level in from the image it was made
 from, with its motion and state, and SHALL show the chain when the render has a bake or a video. Each video's row but a
 damaged one SHALL open its view at `…/<seed>/video/<n>`, showing the still, motion, prompt, marked where it was edited,
-seed, size, state and time, and none of the render's writes; a queued one's SHALL offer *Take back*. A video whose record
-cannot be read SHALL be listed damaged, naming its file, and open no view. On the large view `j` and `k` SHALL walk the
-chain's rows that have a view, held at its ends.
+seed, size, state and time, and none of the render's writes; a queued one's SHALL offer *Take back*. A video whose
+record cannot be read SHALL be listed damaged, naming its file, and open no view. On the large view `j` and `k` SHALL
+walk the chain's rows that have a view, held at its ends.
 
 A video is made from one image, so it is listed under it, and its own view is where it is watched, queued again or
 deleted.

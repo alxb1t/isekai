@@ -60,6 +60,7 @@ GET  …/renders/{digest}/{flow}/{version}/{seed}/videos/offer[?edit=k]
 POST …/renders/{digest}/{flow}/{version}/{seed}/videos
      {motion, prompt, edited, seed, edit}      {k}
 GET  …/renders/{digest}/{flow}/{version}/{seed}/videos/{n}
+GET  …/renders/{digest}/{flow}/{version}/{seed}/videos/{n}/clip   byte ranges, no-cache
 DELETE …/renders/{digest}/{flow}/{version}/{seed}/videos/{n}
      {prompt, seed, edit}
 GET  /api/c/{collection}/sources/{name}   and its /thumb
