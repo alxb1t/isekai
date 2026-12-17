@@ -17,11 +17,14 @@ import {
   shownPrompt,
   stepped,
   typed,
+  videoCount,
   videoFrom,
   videoLabel,
   videoOffered,
   videoTo,
 } from './video'
+import modal from './components/CellModal.vue?raw'
+import hub from './views/Hub.vue?raw'
 import screen from './views/MakeVideo.vue?raw'
 import large from './views/RenderLarge.vue?raw'
 
@@ -198,4 +201,11 @@ spec('ui:make-video:leaving-with-an-edit-asks', async () => {
   expect(screen).toContain('onBeforeRouteUpdate(guard.leaving)')
   expect(screen).toContain('heading="Leave the video?"')
   expect(screen).toContain('const free = () => asking.value === null')
+})
+
+spec('ui:videos:the-badge-reads-the-count', () => {
+  expect([0, 1, 2].map(videoCount)).toEqual([null, '1 video', '2 videos'])
+  // The Hub's tile and the cell modal's draw it.
+  expect(hub).toContain('{{ videoCount(one.videos) }}')
+  expect(modal).toContain('{{ videoCount(tile.videos) }}')
 })

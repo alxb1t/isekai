@@ -74,7 +74,7 @@ def _cell_out(cell: library.Cell) -> dict[str, Any]:
     """Describe a hub cell, each of its images' seeds a decimal string."""
 
     def image(one: library.Rendered) -> dict[str, Any]:
-        return {"version": one.version, "seed": str(one.seed)}
+        return {"version": one.version, "seed": str(one.seed), "videos": one.videos}
 
     return {
         **asdict(cell),

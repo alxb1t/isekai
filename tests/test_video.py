@@ -562,6 +562,49 @@ def test_video_request_of_an_image_deleted_meanwhile_writes_nothing(
 
     assert not group.exists()
 
+    # The group goes right after the image is seen, before anything is written.
+    monkeypatch.undo()
+    group.mkdir()
+    _held(group, "42.png")
+    is_file = Path.is_file
+
+    def gone_once_seen(path: Path) -> bool:
+        found = is_file(path)
+        if found and path == group / "42.png":
+            shutil.rmtree(group)
+        return found
+
+    monkeypatch.setattr(Path, "is_file", gone_once_seen)
+
+    with pytest.raises(Refusal, match=r"42\.png is gone"):
+        publish(group, 42, _record())
+
+    assert not group.exists()
+
+
+@pytest.mark.spec("video:refusals:an-image-deleted-as-the-record-lands")
+@pytest.mark.parametrize("taken", [False, True], ids=["record-left", "record-taken"])
+def test_video_request_of_an_image_deleted_as_the_record_lands(
+    taken: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    group = _group(tmp_path)
+    _held(group, "42.png")
+    link = os.link
+
+    def deleted(source: str, destination: Path) -> None:
+        (group / "42.png").unlink()
+        link(source, destination)
+        # A delete may take the record first.
+        if taken:
+            destination.unlink()
+
+    monkeypatch.setattr(os, "link", deleted)
+
+    with pytest.raises(Refusal, match=r"42\.png is gone"):
+        publish(group, 42, _record())
+
+    assert _names(group) == []
+
 
 # --- the request ----------------------------------------------------------------
 

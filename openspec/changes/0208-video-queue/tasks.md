@@ -8,7 +8,7 @@ The phases of [design](design.md): the backend's offer, the CLI's child, the scr
 - [x] 2 — the request through `isekai video` as the CLI's child, its refusals, and *Take back* through `isekai discard` · moderate
 - [x] 3 — ① make a video: its routes, the motion list, the prompt's edit and its way back, the seed, *Queue*, the Leave dialog, its keys · hard
 - [x] 4 — ② the chain's video rows, `j k` on the chain, the queued video's view with *Take back* · moderate
-- [ ] 5 — ⑥ the Hub's badge and the cell modal's count; `isekai show` lists videos; `0206·S3` proved and closed · moderate
+- [x] 5 — ⑥ the Hub's badge and the cell modal's count; `isekai show` lists videos; `0206·S3` proved and closed · moderate
 - [ ] 6 — the documents: J10's queue part in `ui/design/spec.md`, the decisions, the operator's pages · moderate
 
 ## 1 — the motions, the sentence about the still, and the offer ① reads: motions, prompt, size line, a new seed
@@ -86,16 +86,16 @@ The phases of [design](design.md): the backend's offer, the CLI's child, the scr
 
 ## 5 — ⑥ the Hub's badge and the cell modal's count; `isekai show` lists videos; `0206·S3` proved and closed
 
-- [ ] 5.1 Add `videos` to `Rendered` in `ui/library.py`, carry it in `routes/common.py` and `shapes.py`, and rerun the
+- [x] 5.1 Add `videos` to `Rendered` in `ui/library.py`, carry it in `routes/common.py` and `shapes.py`, and rerun the
   record and wire derivers. A test `test_videos_*` in `tests/test_ui_library.py` binds
   `ui:videos:a-render-carries-its-count`. Verify: `uv run pytest tests/test_ui_library.py -k test_videos` exits `0`.
-- [ ] 5.2 Add `videoCount` to `ui/src/video.ts`, its test binding `ui:videos:the-badge-reads-the-count`, and draw it in
+- [x] 5.2 Add `videoCount` to `ui/src/video.ts`, its test binding `ui:videos:the-badge-reads-the-count`, and draw it in
   `Hub.vue` and `CellModal.vue`. `Hub.vue` stays within its 600 lines.
   Verify: `git grep -q "videoCount" -- ui/src/views/Hub.vue` exits `0`.
-- [ ] 5.3 Move `_numbered` to `numbered_videos` in `isekai/foundation/layout.py`; print videos in
+- [x] 5.3 Move `_numbered` to `numbered_videos` in `isekai/foundation/layout.py`; print videos in
   `isekai/interface/run_view.py`. Its `test_show_lists_each_video` binds `video:files:show-lists-each-video`, and `test_show_reads_a_videos_files` gains a line.
   Verify: `uv run pytest tests/test_run_view.py -k lists_each_video` exits `0`.
-- [ ] 5.4 Make `publish` look for the image again after the link ([D26](design.md#d26)). Add
+- [x] 5.4 Make `publish` look for the image again after the link ([D26](design.md#d26)). Add
   `test_video_request_of_an_image_deleted_as_the_record_lands` in `tests/test_video.py`, bound to its key.
   Verify: `uv run pytest tests/test_video.py -k the_record_lands` exits `0`.
 

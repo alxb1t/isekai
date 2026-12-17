@@ -19,6 +19,8 @@ its new digest.
   prompt, draw a seed and queue it free; leaving with an edited prompt asks first (0208 D21, D23).
 - A render's chain lists its videos, walked by `j` `k`, and *Queue* opens the queued one's view, where
   *Take back* deletes it free, so a queued video is seen and undone without the terminal (0208 D8, D22, D24).
+- A render's tile on the Hub and in the cell modal counts its videos, and `isekai show` lists each under its seed;
+  a request whose image is deleted as its record lands is refused and leaves no record (0208 D7, D25, D26).
 
 ## [0.90.0] - 2026-12-17
 

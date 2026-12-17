@@ -57,7 +57,7 @@ spec('ui:prepare:prepare-takes-the-cells-with-no-sheet', () => {
 })
 
 spec('ui:hub:a-click-follows-the-cells-stage', () => {
-  const image = { version: 1, seed: '7' }
+  const image = { version: 1, seed: '7', videos: 0 }
   const cases: [HubCell, string, string | null][] = [
     [cell(null), 'tick', null],
     [cell('assigned'), 'tick', null],

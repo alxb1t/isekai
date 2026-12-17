@@ -76,6 +76,7 @@ from isekai.foundation.run import (
     photo_of,
     rendered_seeds,
     runs_in,
+    video_numbers,
 )
 from isekai.interface.wiring import trackable
 from isekai.pipeline.generate import lacks
@@ -168,10 +169,15 @@ class Row:
 
 @dataclass(frozen=True)
 class Rendered:
-    """One rendered image of a cell: its approval's number and its seed."""
+    """One rendered image of a cell: its approval's number, its seed and its videos.
+
+    `videos` counts the videos of the seed in its group, whatever their state or
+    the image of the seed each is made from.
+    """
 
     version: int
     seed: int
+    videos: int = 0
 
 
 # The stages a cell holds, from `assigned` to `rendered`; `unreadable` marks a cell
@@ -615,17 +621,18 @@ def stage(run: Run, loaded: Flow, *, newest: bool = True) -> Cell:
 def _images(
     run: Run, flow: str, approved: Sequence[int], suffix: str
 ) -> tuple[Rendered, ...]:
-    """Return the images of every version in `approved`, each group listed once.
+    """Return the images of every version in `approved`, each with its video count.
 
     Oldest version first, each version's by the time written, then by seed, so
     the last is the last-written image of the newest version holding any.
-    e.g. v1 holds 9 then 2, v2 holds 4 -> Rendered (1, 9), (1, 2), (2, 4)
+    e.g. v1 holds 9 then 2, v2 holds 4 -> the images (1, 9), (1, 2), (2, 4)
     """
     images: list[Rendered] = []
     for version in approved:
-        written = _written(group_of(run, flow, version), suffix)
+        group = group_of(run, flow, version)
+        written = _written(group, suffix)
         images += (
-            Rendered(version, seed)
+            Rendered(version, seed, len(video_numbers(group, seed)))
             for seed in sorted(written, key=lambda seed: (written[seed], seed))
         )
     return tuple(images)

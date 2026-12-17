@@ -11,6 +11,13 @@
   border-radius: 3px;
 }
 
+/* A render's videos, above its version so the two never overlap. */
+.tile__badge--videos {
+  top: 4px;
+  bottom: auto;
+  white-space: nowrap;
+}
+
 .tile--ready {
   display: flex;
   align-items: center;

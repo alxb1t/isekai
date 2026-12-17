@@ -69,6 +69,7 @@ export interface LibraryInfo {
 export interface CellImage {
   version: number
   seed: string
+  videos: number
 }
 
 export interface HubCell {
@@ -162,9 +163,14 @@ export interface ListedVideo {
   refusal: string | null
 }
 
+export interface SourceImage {
+  version: number
+  seed: string
+}
+
 export interface SourceImages {
   flow: string
-  images: CellImage[]
+  images: SourceImage[]
 }
 
 export interface RenderDetail {

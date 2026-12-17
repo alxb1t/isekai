@@ -393,6 +393,22 @@ def video_numbers(group: Path, seed: int) -> list[int]:
     return sorted(found)
 
 
+def numbered_videos(group: Path) -> list[tuple[int, int]]:
+    """Return the seed and number of each video holding a file in `group`, ascending.
+
+    e.g. a group holding 42.video-1.json and 7.video-3.mp4 -> [(7, 3), (42, 1)]
+    """
+    found: set[tuple[int, int]] = set()
+    for name in os.listdir(group):
+        if not is_video_file(name):
+            continue
+        for suffix in VIDEO_SUFFIXES:
+            named = VIDEO_STEM.fullmatch(name.removesuffix(suffix))
+            if name.endswith(suffix) and named:
+                found.add((int(named["seed"]), int(named["k"])))
+    return sorted(found)
+
+
 def next_video(group: Path, seed: int) -> int:
     """Return the number the next video of `seed` takes in `group`."""
     numbered = video_numbers(group, seed)

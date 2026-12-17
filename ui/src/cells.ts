@@ -178,6 +178,9 @@ export function clicks(
 /** A tile of the pick: an image of a flow, or null for the photograph. */
 export type PickTile = { flow: string; version: number; seed: string } | null
 
+/** A tile of the cell modal: an image, and how many videos its seed has. */
+export type CellTile = NonNullable<PickTile> & { videos?: number }
+
 /** The pick of a source's images: the photograph's row, then a row per flow holding images. */
 export interface SourceGrid {
   rows: { flow: string | null; tiles: PickTile[] }[]
@@ -232,7 +235,7 @@ export function pickHead(
 
 /** The cell modal's grid: a cell's images in one order, cut into balanced rows. */
 export interface CellGrid {
-  rows: { tiles: NonNullable<PickTile>[] }[]
+  rows: { tiles: CellTile[] }[]
   /* The seeds rendered under more than one version, each marked ⇄. */
   shared: ReadonlySet<string>
   /* Where the focus opens. */
@@ -251,7 +254,7 @@ export function gridColumns(count: number): number {
     e.g. v1 [7, 2], v2 [7] at v1·7 -> rows [v1·2, v1·7, v2·7], shared {7}, start {row 0, column 1} */
 export function cellGrid(
   flow: string,
-  images: readonly { version: number; seed: string }[],
+  images: readonly { version: number; seed: string; videos?: number }[],
   at: { version: number; seed: string },
 ): CellGrid {
   const tiles = cellOrder(images).map((one) => ({ flow, ...one }))

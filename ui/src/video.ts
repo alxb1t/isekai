@@ -3,6 +3,7 @@ import type { ChainRow } from './bakes'
 import type { Ask } from './leave'
 import type { Bake, ListedVideo, VideoAsk, VideoDetail, VideoOffer } from './types'
 import type { Offered } from './viewkey'
+import { noun } from './words'
 
 /* The videos' screens as plain functions: what the make-a-video screen holds, what each control
    makes of it, what *Queue* sends and the question leaving it asks; where *Make a video* goes;
@@ -132,6 +133,11 @@ export function chainStep(
   }
   return null
 }
+
+/** Return the words of a render's badge for its `count` of videos, null for none.
+    e.g. 0 -> null, 2 -> "2 videos" */
+export const videoCount = (count: number | undefined): string | null =>
+  count ? `${count} ${noun(count, 'video')}` : null
 
 /** Return a video row's words, a missing motion left out.
     e.g. "video 1 · breathing · queued", "video 2 · damaged · 42.video-2.json: …" */

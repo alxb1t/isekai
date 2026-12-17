@@ -15,8 +15,8 @@ from isekai.interface.ui.routes.common import _approved, _needs, _whole
 from isekai.interface.ui.routes.keys import VIDEO_KEYS
 from isekai.interface.ui.routes.table import Route, register
 from isekai.interface.ui.surface import Surface
-from isekai.interface.ui.videos import held, queue, source_edit, take_back
-from isekai.pipeline.video import offer
+from isekai.interface.ui.videos import queue, source_edit, take_back
+from isekai.pipeline.video import offer, whole_record
 
 VIDEOS = "/api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos"
 
@@ -146,7 +146,7 @@ class VideoRoutes:
     ) -> dict[str, Any]:
         """Return video `n`'s record as its view shows it, refusing a damaged one."""
         group, k = self._video(collection, digest, flow, version, seed, n)
-        body = held(group, seed, k)
+        body = whole_record(group, seed, k)
         return {
             "state": body["outcome"],
             "motion": body.get("motion"),

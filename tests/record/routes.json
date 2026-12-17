@@ -37,12 +37,14 @@
               "images": [
                 {
                   "seed": "str",
-                  "version": "int"
+                  "version": "int",
+                  "videos": "int"
                 }
               ],
               "newest": {
                 "seed": "str",
-                "version": "int"
+                "version": "int",
+                "videos": "int"
               },
               "refusal": "null",
               "renders": "int",
@@ -54,12 +56,14 @@
               "images": [
                 {
                   "seed": "str",
-                  "version": "int"
+                  "version": "int",
+                  "videos": "int"
                 }
               ],
               "newest": {
                 "seed": "str",
-                "version": "int"
+                "version": "int",
+                "videos": "int"
               },
               "refusal": "null",
               "renders": "int",
@@ -71,12 +75,14 @@
               "images": [
                 {
                   "seed": "str",
-                  "version": "int"
+                  "version": "int",
+                  "videos": "int"
                 }
               ],
               "newest": {
                 "seed": "str",
-                "version": "int"
+                "version": "int",
+                "videos": "int"
               },
               "refusal": "null",
               "renders": "int",
@@ -88,12 +94,14 @@
               "images": [
                 {
                   "seed": "str",
-                  "version": "int"
+                  "version": "int",
+                  "videos": "int"
                 }
               ],
               "newest": {
                 "seed": "str",
-                "version": "int"
+                "version": "int",
+                "videos": "int"
               },
               "refusal": "null",
               "renders": "int",
@@ -105,12 +113,14 @@
               "images": [
                 {
                   "seed": "str",
-                  "version": "int"
+                  "version": "int",
+                  "videos": "int"
                 }
               ],
               "newest": {
                 "seed": "str",
-                "version": "int"
+                "version": "int",
+                "videos": "int"
               },
               "refusal": "null",
               "renders": "int",
@@ -122,12 +132,14 @@
               "images": [
                 {
                   "seed": "str",
-                  "version": "int"
+                  "version": "int",
+                  "videos": "int"
                 }
               ],
               "newest": {
                 "seed": "str",
-                "version": "int"
+                "version": "int",
+                "videos": "int"
               },
               "refusal": "null",
               "renders": "int",
@@ -621,12 +633,14 @@
           "images": [
             {
               "seed": "str",
-              "version": "int"
+              "version": "int",
+              "videos": "int"
             }
           ],
           "newest": {
             "seed": "str",
-            "version": "int"
+            "version": "int",
+            "videos": "int"
           },
           "refusal": "null",
           "renders": "int",

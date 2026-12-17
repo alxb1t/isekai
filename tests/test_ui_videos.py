@@ -176,6 +176,17 @@ def test_take_back_of_no_video_is_refused_naming_its_path(tmp_path: Path) -> Non
     [
         ("{", "is not valid JSON"),
         ('{"schema": {"name": "video", "version": 1}}', "records no `source`"),
+        (
+            '{"schema": {"name": "video", "version": 1}, "source": "42.png", '
+            '"prompt": "p", "edited": false, "seed": 5, "size": [416, 608]}',
+            "records no `at`",
+        ),
+        (
+            '{"schema": {"name": "video", "version": 1}, "source": "42.png", '
+            '"prompt": "p", "edited": false, "seed": 5, "size": [416, 608], '
+            '"at": "2026-12-16T09:12:00Z", "outcome": "lost"}',
+            "records no `outcome` it can have",
+        ),
     ],
 )
 def test_listed_marks_a_damaged_record_and_keeps_the_others_whole(
@@ -336,6 +347,21 @@ def test_listed_videos_are_in_the_renders_detail_each_with_its_bake(
     assert served.client.get(served.at).json()["videos"] == [
         {**row, "k": 1, "edit": None},
         {**row, "k": 2, "edit": 1},
+    ]
+
+
+@pytest.mark.spec("ui:videos:a-render-carries-its-count")
+def test_videos_of_a_render_are_counted_in_the_served_hub(served: Served) -> None:
+    served.client.post(f"{served.at}/videos", json={**BODY, "edit": None})
+    served.client.post(f"{served.at}/videos", json=BODY)
+    # The hub lists a source by its file, the photograph the run was opened from.
+    sources = served.run.path.parent.parent / "sources"
+    (sources / "ada.jpg").write_bytes(jpeg_bytes(1200, 900))
+
+    (source,) = served.client.get("/api/c/b/hub").json()["sources"]
+
+    assert source["cells"][FLOW]["images"] == [
+        {"version": 1, "seed": "42", "videos": 2}
     ]
 
 

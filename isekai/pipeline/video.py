@@ -18,7 +18,6 @@ writes nothing.
 Stdlib only at module scope: numpy and Pillow are imported inside the functions.
 """
 
-import os
 import random
 import re
 import shlex
@@ -27,6 +26,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import get_args
 
 from isekai.boundary.comfy import ComfyTransport, submit_and_wait
 from isekai.boundary.ffmpeg import Codec, UnfinishableClip
@@ -34,10 +34,12 @@ from isekai.foundation.artifacts import (
     SEED_BITS,
     VIDEO_FILE,
     Runtime,
+    VideoOutcome,
     VideoRecord,
     create,
     read,
     replace,
+    require,
 )
 from isekai.foundation.atomic_write import write_atomically
 from isekai.foundation.discard import discard_remedy
@@ -48,14 +50,12 @@ from isekai.foundation.run import (
     VIDEO_CLIP,
     VIDEO_RAW,
     VIDEO_RECORD,
-    VIDEO_STEM,
-    VIDEO_SUFFIXES,
     Run,
     command,
     digest_of,
     edit_at,
-    is_video_file,
     next_video,
+    numbered_videos,
     render_groups,
     rendered_at,
     runs_in,
@@ -88,6 +88,8 @@ _SEVERAL = (
 )
 # A motion's pronoun token, `{Her}`, or its verb's two forms, `{breathes|breathe}`.
 _TOKEN = re.compile(r"\{([^{}]+)\}")
+# The keys a record holds whatever its outcome, each of its shape.
+_HELD = {"source": str, "prompt": str, "edited": bool, "seed": int, "size": list}
 
 
 @dataclass(frozen=True)
@@ -131,24 +133,29 @@ def videos_of(runs: Path) -> list[Video]:
         for run in runs_in(runs)
         for flow in run.flows
         for group in render_groups(run, flow)
-        for seed, k in _numbered(group)
+        for seed, k in numbered_videos(group)
     ]
 
 
-def _numbered(group: Path) -> list[tuple[int, int]]:
-    """Return the seed and number of each video holding a file in `group`, ascending.
+def whole_record(group: Path, seed: int, k: int) -> VideoRecord:
+    """Return video `k` of `seed`'s record, refusing one that cannot be read whole.
 
-    e.g. a group holding 42.video-1.json and 7.video-3.mp4 -> [(7, 3), (42, 1)]
+    e.g. a record with no `source` -> "42.video-1.json: records no `source` ..."
     """
-    found: set[tuple[int, int]] = set()
-    for name in os.listdir(group):
-        if not is_video_file(name):
-            continue
-        for suffix in VIDEO_SUFFIXES:
-            named = VIDEO_STEM.fullmatch(name.removesuffix(suffix))
-            if name.endswith(suffix) and named:
-                found.add((int(named["seed"]), int(named["k"])))
-    return sorted(found)
+    record = video_file(group, seed, k, VIDEO_RECORD)
+    clip = video_file(group, seed, k, VIDEO_CLIP)
+    # A pod's clip alone is no video's path, so `discard` cannot take it.
+    if record.is_file() or clip.is_file():
+        remedy = discard_remedy(clip)
+    else:
+        remedy = f"delete {video_file(group, seed, k, VIDEO_RAW)}"
+    body = read(record, VIDEO_FILE, remedy=remedy)
+    for key, shape in _HELD.items():
+        require(record, body, key, shape, remedy)
+    require(record, body, "at", str, remedy)
+    if body.get("outcome") not in get_args(VideoOutcome):
+        raise Refusal(f"{record.name}: records no `outcome` it can have; {remedy}")
+    return body
 
 
 def source_of(video: Video, body: VideoRecord) -> Path:
@@ -301,7 +308,8 @@ def publish(group: Path, seed: int, record: VideoRecord) -> tuple[int, Path]:
     """Create `record` as the next free video of `seed`; return its number and path.
 
     Before each try, a video already holding the record's image, prompt and seed is
-    refused, as is an image deleted meanwhile; no directory is made.
+    refused, as is an image deleted meanwhile; no directory is made. An image gone
+    once the record is linked is refused too, and the record unlinked.
     e.g. 42.video-1.json taken since it was chosen -> (2, 42.video-2.json)
     """
     image = group / record["source"]
@@ -320,6 +328,10 @@ def publish(group: Path, seed: int, record: VideoRecord) -> tuple[int, Path]:
             continue
         except FileNotFoundError as deleted:
             raise Refusal(gone) from deleted
+        # A delete may land between the check and the link, and takes the image first.
+        if not image.is_file():
+            path.unlink(missing_ok=True)
+            raise Refusal(gone)
         return number, path
 
 

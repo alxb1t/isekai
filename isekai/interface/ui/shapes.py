@@ -55,10 +55,11 @@ class LibraryInfo(TypedDict):
 
 
 class CellImage(TypedDict):
-    """One render a hub cell shows."""
+    """One render a hub cell shows, and how many videos its seed has."""
 
     version: int
     seed: str
+    videos: int
 
 
 class HubCell(TypedDict):
@@ -182,11 +183,18 @@ class ListedVideo(TypedDict):
     refusal: str | None
 
 
+class SourceImage(TypedDict):
+    """One render of a source, as a large view walks it."""
+
+    version: int
+    seed: str
+
+
 class SourceImages(TypedDict):
     """The renders of one flow a render's source holds."""
 
     flow: str
-    images: list[CellImage]
+    images: list[SourceImage]
 
 
 class RenderDetail(TypedDict):

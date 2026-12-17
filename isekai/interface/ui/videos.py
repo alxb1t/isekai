@@ -9,36 +9,24 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, get_args
+from typing import Literal
 
-from isekai.foundation.artifacts import (
-    VIDEO_FILE,
-    VideoOutcome,
-    VideoRecord,
-    read,
-    require,
-)
-from isekai.foundation.discard import discard_remedy
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
     EDIT_STEM,
     REPOSITORY,
-    VIDEO_CLIP,
     VIDEO_RAW,
-    VIDEO_RECORD,
     VIDEO_STEM,
     command,
     video_at,
     video_file,
     video_numbers,
 )
+from isekai.pipeline.video import whole_record
 
 # How the verb line says a refusal, and how `video` names the record it wrote.
 REFUSED = "refused: "
 WROTE = "video wrote "
-
-# The keys a record holds whatever its outcome, each of its shape.
-_HELD = {"source": str, "prompt": str, "edited": bool, "seed": int, "size": list}
 
 
 @dataclass(frozen=True)
@@ -54,27 +42,6 @@ class Listed:
     edit: int | None
     motion: str | None
     refusal: str | None
-
-
-def held(group: Path, seed: int, k: int) -> VideoRecord:
-    """Return video `k` of `seed`'s record, refusing one that cannot be read whole.
-
-    e.g. a record with no `source` -> "42.video-1.json: records no `source` ..."
-    """
-    record = video_file(group, seed, k, VIDEO_RECORD)
-    clip = video_file(group, seed, k, VIDEO_CLIP)
-    # A pod's clip alone is no video's path, so `discard` cannot take it.
-    if record.is_file() or clip.is_file():
-        remedy = discard_remedy(clip)
-    else:
-        remedy = f"delete {video_file(group, seed, k, VIDEO_RAW)}"
-    body = read(record, VIDEO_FILE, remedy=remedy)
-    for key, shape in _HELD.items():
-        require(record, body, key, shape, remedy)
-    require(record, body, "at", str, remedy)
-    if body.get("outcome") not in get_args(VideoOutcome):
-        raise Refusal(f"{record.name}: records no `outcome` it can have; {remedy}")
-    return body
 
 
 def source_edit(source: str) -> int | None:
@@ -95,7 +62,7 @@ def listed(group: Path, seed: int) -> list[Listed]:
     found: list[Listed] = []
     for k in video_numbers(group, seed):
         try:
-            body = held(group, seed, k)
+            body = whole_record(group, seed, k)
         except Refusal as refused:
             found.append(Listed(k, "damaged", None, None, str(refused)))
             continue
@@ -132,7 +99,7 @@ def take_back(clip: Path) -> None:
         ref = video_at(clip)
     except Refusal as unnamed:
         raise Refusal(f"{clip}: {unnamed}") from unnamed
-    body = held(clip.parent, ref.seed, ref.k)
+    body = whole_record(clip.parent, ref.seed, ref.k)
     if body["outcome"] != "queued":
         discarding = command("discard", shlex.quote(str(clip)))
         raise Refusal(
