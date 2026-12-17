@@ -10,6 +10,8 @@ its new digest.
 
 ## [Unreleased]
 
+- The Mac's `ffmpeg` reads a clip as an MP4 file alone and writes a video whole, refusing one missing or without `libx264`; a video's finish takes it to the still's colours and closes its loop. Nothing calls them yet (0207 D3, D4, D17).
+
 ## [0.89.0] - 2026-12-16
 
 Gate: local 1m16s · CI not read under mf-ship · 0.88.15: local 1m11s · CI 2m0s (ci at 103b23d)

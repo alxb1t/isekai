@@ -4,7 +4,7 @@ From the codec to the documents; [design](design.md) says how each part is built
 
 ## Progress
 
-- [ ] 1 — `ffmpeg` checked, read and written; the colour match and the loop's blend · hard
+- [x] 1 — `ffmpeg` checked, read and written; the colour match and the loop's blend · hard
 - [ ] 2 — `video/gpunit.toml`, a session on it, and the models landed over SSH · hard
 - [ ] 3 — one video made: the still scaled, the graph run, the clip kept raw, then finished or failed · hard
 - [ ] 4 — `render --videos`: the free pass, the quote, the limit, the records, the steps, `--without`, the guards on a delete · hard
@@ -12,11 +12,11 @@ From the codec to the documents; [design](design.md) says how each part is built
 
 ## 1 — `ffmpeg` checked, read and written; the colour match and the loop's blend
 
-- [ ] 1.1 Add `isekai/shared/finish.py` per [the codec](design.md#the-codec-and-the-finish), and `tests/test_video_finish.py`,
+- [x] 1.1 Add `isekai/shared/finish.py` per [the codec](design.md#the-codec-and-the-finish), and `tests/test_video_finish.py`,
   new, binding the `video:finish:*` keys on small arrays. Verify: `uv run pytest tests/test_video_finish.py` passes.
-- [ ] 1.2 Add `isekai/boundary/ffmpeg.py`, `Codec` and `Ffmpeg`; bind the `video:ffmpeg:*` keys as `test_ffmpeg_*`, with a
+- [x] 1.2 Add `isekai/boundary/ffmpeg.py`, `Codec` and `Ffmpeg`; bind the `video:ffmpeg:*` keys as `test_ffmpeg_*`, with a
   fake `run` and `which`. Verify: `uv run pytest tests/test_video_finish.py -k ffmpeg` passes.
-- [ ] 1.3 Add each new module's row to `isekai/shared/README.md`, `isekai/boundary/README.md` and `isekai/README.md`, and
+- [x] 1.3 Add each new module's row to `isekai/shared/README.md`, `isekai/boundary/README.md` and `isekai/README.md`, and
   run `uv run python -m tools.derive_imported_by`. Verify: `uv run pytest tests/test_docs.py` passes.
 
 ## 2 — `video/gpunit.toml`, a session on it, and the models landed over SSH
