@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from isekai.foundation.artifacts import VIDEO_FILE, VideoRecord, create
 from isekai.foundation.flow import Schema, load_flow
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
@@ -512,11 +513,54 @@ def test_show_reads_a_videos_files(run: Run) -> None:
 
     assert unread(run) == []
     assert not any("not read" in line for line in lines)
-    assert _below(lines, f"  {FLOW}/outputs/001") == ["     42"]
+    seed, video = _below(lines, f"  {FLOW}/outputs/001")
+    assert seed == "     42"
+    assert video.startswith("       video 1  42.video-1.json: is not valid JSON")
 
     (group / "42.video-0.mp4").write_bytes(b"x")
 
     assert unread(run) == [f"{FLOW}/outputs/001/42.video-0.mp4"]
+
+
+@pytest.mark.spec("video:files:show-lists-each-video")
+def test_show_lists_each_video_under_its_seed(run: Run) -> None:
+    group = _rendered(run).directory(FLOW, OUTPUTS, "001")
+    queued: VideoRecord = {
+        "schema": VIDEO_FILE.schema,
+        "recipe": "loop-wan",
+        "recipe_digest": "a" * 64,
+        "source": "42.png",
+        "source_sha256": "b" * 64,
+        "size": [416, 608],
+        "prompt": "she turns her head",
+        "motion": "breathing",
+        "edited": False,
+        "seed": 5,
+        "outcome": "queued",
+        "at": "2026-12-16T09:12:00Z",
+    }
+    create(group / "42.video-1.json", VIDEO_FILE, queued)
+    (group / "42.video-2.json").write_text("x")
+    # A video the terminal queued has no motion, and one may outlive its render.
+    unworded: VideoRecord = {**queued, "motion": None}
+    create(group / "42.video-3.json", VIDEO_FILE, unworded)
+    orphaned: VideoRecord = {**queued, "source": "7.png"}
+    create(group / "7.video-1.json", VIDEO_FILE, orphaned)
+
+    orphan, under_it, seed, first, damaged, unnamed = _below(
+        report(run), f"  {FLOW}/outputs/001"
+    )
+
+    assert (orphan, under_it) == (
+        "     7  (no render)",
+        "       video 1  queued  breathing  from 7.png",
+    )
+    assert (seed, first) == (
+        "     42",
+        "       video 1  queued  breathing  from 42.png",
+    )
+    assert damaged.startswith("       video 2  42.video-2.json: is not valid JSON")
+    assert unnamed == "       video 3  queued  -  from 42.png"
 
 
 @pytest.mark.spec("cli:show:an-unread-name-is-named")

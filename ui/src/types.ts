@@ -69,6 +69,21 @@ export type { RenderDetail } from './wire'
 export type { Bake } from './wire'
 export type { BakeQueued as Baked } from './wire'
 
+export type { VideoOffer } from './wire'
+export type { VideoQueued } from './wire'
+export type { ListedVideo } from './wire'
+export type { VideoDetail } from './wire'
+export type { Deleted } from './wire'
+
+/* What *Queue* sends of an image: `edit` the baked edit's number, null for the render. */
+export interface VideoAsk {
+  motion: string
+  prompt: string
+  edited: boolean
+  seed: string
+  edit: number | null
+}
+
 export type { TattooLimits } from './wire'
 export type { CompareSide } from './wire'
 export type { Comparison } from './wire'

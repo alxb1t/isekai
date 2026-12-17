@@ -1,0 +1,11 @@
+{
+  "motions_version": 1,
+  "prefix": "Anime illustration, Live2D style, very limited motion.",
+  "motions": [
+    {"name": "breathing", "text": "{She} {breathes|breathe} slowly and {blinks|blink} once, quickly, {her} lips closed. {Her} body and clothes stay still. The camera does not move."},
+    {"name": "hair in a breeze", "text": "A light breeze stirs the tips of {her} hair, then they settle. {She} {blinks|blink} once, quickly, {her} lips closed. The camera does not move."},
+    {"name": "a slight head tilt", "text": "{She} {tilts|tilt} {her} head very slightly, then {returns|return} to {her} first pose. {Her} hair follows softly. {Her} lips stay closed. The camera does not move."},
+    {"name": "a blink and a smile", "text": "{She} {blinks|blink} once, quickly, and {smiles|smile} faintly, {her} lips closed. Nothing else moves. The camera does not move."},
+    {"name": "camera only", "text": "{She} {stays|stay} still. The camera pushes in very slowly."}
+  ]
+}

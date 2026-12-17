@@ -5,6 +5,7 @@ import { type CellGrid, type PickTile, imageName, moveCell } from '../cells'
 import { useKeys } from '../composables/useKeys'
 import type { Focus, Move } from '../grid'
 import { plain } from '../stores/keys'
+import { videoCount } from '../video'
 
 /* The cell modal (design spec J2): a hub cell's renders as one balanced grid in a
    modal dialog that holds the focus — each tile badged with its version, fitted to
@@ -79,6 +80,7 @@ onMounted(() => {
           >
             <img :src="src(tile)" alt="" />
             <span class="tile__badge mono" data-badge>v{{ tile.version }}</span>
+            <span v-if="tile.videos" class="tile__badge tile__badge--videos mono">{{ videoCount(tile.videos) }}</span>
           </button>
           <figcaption class="mono">
             seed {{ tile.seed }}<span v-if="grid.shared.has(tile.seed)" data-shared> ⇄</span>

@@ -53,7 +53,7 @@ Each pin: what fixes it, where it is declared, and when it is checked.
 | the evaluator's models | sha256 at an immutable revision | `evaluation/eval_models.json` | when the evaluator resolves them |
 | each flow | a digest of every file in it | `tests/test_flow.py` | the gate |
 | the video's models | sha256 at an immutable revision | `config/video_models.json` | the gate: `tests/test_video.py` holds its files to the ones the recipe's graph names |
-| each video recipe | a digest of every file in it | `tests/test_flow.py`, `VIDEO_PINNED` | the gate |
+| each video recipe | a digest of its files, `motions.json` left out | `tests/test_flow.py`, `VIDEO_PINNED` | the gate |
 
 ## Re-pinning
 
@@ -99,7 +99,8 @@ diff is what to review.
   `tests/test_flow.py` and name the new digest in `CHANGELOG.md`
   ([D14](decisions.md#d14--a-flow-is-one-flat-directory)).
 - **A video recipe.** Update `VIDEO_PINNED` in `tests/test_flow.py` and name the new digest in `CHANGELOG.md`
-  ([D78](decisions.md#d78--a-video-is-requested-free-and-lives-and-dies-with-its-render)).
+  ([D78](decisions.md#d78--a-video-is-requested-free-and-lives-and-dies-with-its-render)). Its `motions.json` is
+  outside the digest, so retuning a motion re-pins nothing: a record keeps the whole prompt it was queued with.
 
 ## Not pinned
 

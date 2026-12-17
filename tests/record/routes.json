@@ -5,6 +5,12 @@
     },
     "status": 200
   },
+  "DELETE /api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos/{n}": {
+    "shape": {
+      "deleted": "bool"
+    },
+    "status": 200
+  },
   "DELETE /api/staging/{staged}": {
     "shape": {},
     "status": 200
@@ -31,12 +37,14 @@
               "images": [
                 {
                   "seed": "str",
-                  "version": "int"
+                  "version": "int",
+                  "videos": "int"
                 }
               ],
               "newest": {
                 "seed": "str",
-                "version": "int"
+                "version": "int",
+                "videos": "int"
               },
               "refusal": "null",
               "renders": "int",
@@ -48,12 +56,14 @@
               "images": [
                 {
                   "seed": "str",
-                  "version": "int"
+                  "version": "int",
+                  "videos": "int"
                 }
               ],
               "newest": {
                 "seed": "str",
-                "version": "int"
+                "version": "int",
+                "videos": "int"
               },
               "refusal": "null",
               "renders": "int",
@@ -65,12 +75,14 @@
               "images": [
                 {
                   "seed": "str",
-                  "version": "int"
+                  "version": "int",
+                  "videos": "int"
                 }
               ],
               "newest": {
                 "seed": "str",
-                "version": "int"
+                "version": "int",
+                "videos": "int"
               },
               "refusal": "null",
               "renders": "int",
@@ -82,12 +94,14 @@
               "images": [
                 {
                   "seed": "str",
-                  "version": "int"
+                  "version": "int",
+                  "videos": "int"
                 }
               ],
               "newest": {
                 "seed": "str",
-                "version": "int"
+                "version": "int",
+                "videos": "int"
               },
               "refusal": "null",
               "renders": "int",
@@ -99,12 +113,14 @@
               "images": [
                 {
                   "seed": "str",
-                  "version": "int"
+                  "version": "int",
+                  "videos": "int"
                 }
               ],
               "newest": {
                 "seed": "str",
-                "version": "int"
+                "version": "int",
+                "videos": "int"
               },
               "refusal": "null",
               "renders": "int",
@@ -116,12 +132,14 @@
               "images": [
                 {
                   "seed": "str",
-                  "version": "int"
+                  "version": "int",
+                  "videos": "int"
                 }
               ],
               "newest": {
                 "seed": "str",
-                "version": "int"
+                "version": "int",
+                "videos": "int"
               },
               "refusal": "null",
               "renders": "int",
@@ -186,7 +204,16 @@
       "targets": [
         "str"
       ],
-      "version": "int"
+      "version": "int",
+      "videos": [
+        {
+          "edit": "null",
+          "k": "int",
+          "motion": "str",
+          "refusal": "null",
+          "state": "str"
+        }
+      ]
     },
     "status": 200
   },
@@ -259,6 +286,40 @@
   },
   "GET /api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/thumb": {
     "media_type": "image/jpeg",
+    "status": 200
+  },
+  "GET /api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos/offer": {
+    "shape": {
+      "fps": "int",
+      "frames": "int",
+      "prompts": {
+        "a blink and a smile": "str",
+        "a slight head tilt": "str",
+        "breathing": "str",
+        "camera only": "str",
+        "hair in a breeze": "str"
+      },
+      "seed": "str",
+      "size": [
+        "int"
+      ]
+    },
+    "status": 200
+  },
+  "GET /api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos/{n}": {
+    "shape": {
+      "at": "str",
+      "edit": "null",
+      "edited": "bool",
+      "motion": "str",
+      "prompt": "str",
+      "reason": "null",
+      "seed": "str",
+      "size": [
+        "int"
+      ],
+      "state": "str"
+    },
     "status": 200
   },
   "GET /api/c/{collection}/review/{digest}/{flow}": {
@@ -572,12 +633,14 @@
           "images": [
             {
               "seed": "str",
-              "version": "int"
+              "version": "int",
+              "videos": "int"
             }
           ],
           "newest": {
             "seed": "str",
-            "version": "int"
+            "version": "int",
+            "videos": "int"
           },
           "refusal": "null",
           "renders": "int",
@@ -610,6 +673,12 @@
       "refusal": "str"
     },
     "status": 409
+  },
+  "POST /api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos": {
+    "shape": {
+      "k": "int"
+    },
+    "status": 200
   },
   "POST /api/c/{collection}/review/{digest}/{flow}/approve": {
     "shape": {

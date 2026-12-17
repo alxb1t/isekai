@@ -4,8 +4,18 @@ import type { RouteLocationRaw } from 'vue-router'
    a render's *Place a tattoo* goes. Plain functions, so a test reads them in node. */
 
 /** The screens the Hub's tab stays lit on: the Hub, and what opens from it — the large
-    view, a bake's, Compare and the placement screen. */
-export const HUB_SCREENS = ['hub', 'render', 'bake', 'compare', 'compare-photo', 'place']
+    view, a bake's, a video's, the make-a-video screens, Compare and the placement screen. */
+export const HUB_SCREENS = [
+  'hub',
+  'render',
+  'bake',
+  'video',
+  'make-video',
+  'make-video-bake',
+  'compare',
+  'compare-photo',
+  'place',
+]
 
 /** What `viewKey` reads of a route. */
 export interface Viewed {

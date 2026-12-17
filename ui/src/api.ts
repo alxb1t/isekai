@@ -38,6 +38,11 @@ import type {
   TakenOut,
   Tattoo,
   TattooList,
+  VideoAsk,
+  VideoDetail,
+  VideoOffer,
+  VideoQueued,
+  Deleted,
 } from './types'
 import { tattoosPath } from './tattoos'
 
@@ -344,6 +349,30 @@ export function bakeDetail(place: RenderPlace, k: number): Promise<Bake> {
 /* Delete the render and its thumbnails; refused while a render runs for its collection. */
 export function deleteRender(place: RenderPlace): Promise<{ deleted: boolean }> {
   return request(renderAt(place), { method: 'DELETE' })
+}
+
+/* What a video of the render, or of its baked edit `edit`, can be asked with; it writes nothing. */
+export function videoOffer(place: RenderPlace, edit: number | null): Promise<VideoOffer> {
+  return get(`${renderAt(place)}/videos/offer${edit === null ? '' : `?edit=${edit}`}`)
+}
+
+/* Queue the video `ask` words, as `isekai video` does; a refusal is the verb's own. */
+export function queueVideo(place: RenderPlace, ask: VideoAsk): Promise<VideoQueued> {
+  return send(`${renderAt(place)}/videos`, 'POST', ask)
+}
+
+const videoBase = (place: RenderPlace, n: string): string => `${renderAt(place)}/videos/${encodeURIComponent(n)}`
+
+/* Video `n`'s record; a number the seed has no video for, or a damaged record, is refused. */
+export function videoDetail(place: RenderPlace, n: string): Promise<VideoDetail> {
+  return get<VideoDetail>(videoBase(place, n))
+}
+
+/* Take queued video `n` back, as `isekai discard` does; a made or paid one is refused, as is a
+   number that now holds another video than `shown`. */
+export function takeBack(place: RenderPlace, n: string, shown: VideoDetail): Promise<Deleted> {
+  const { prompt, seed, edit } = shown
+  return send<Deleted>(videoBase(place, n), 'DELETE', { prompt, seed, edit })
 }
 
 /** Return `place` beside `other`, another image of its source, else its photograph. */

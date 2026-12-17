@@ -1,7 +1,8 @@
 """The inspection command: a run's artifacts, its active versions, its producers.
 
-It also lists every failure record, and names every file or directory below a
-flow that it does not read, so a run is never described as other than it is.
+It also lists every failure record and each video under its seed, and names every
+file or directory below a flow that it does not read, so a run is never described as
+other than it is.
 
 A filename carries only what resume decides on, which leaves a directory that is
 precise and unreadable. This is what a person reads instead -- and it is also the
@@ -44,9 +45,11 @@ from isekai.foundation.run import (
     is_render,
     is_sidecar,
     is_video_file,
+    numbered_videos,
     render_groups,
     rendered,
 )
+from isekai.pipeline.video import whole_record
 
 # The stages a flow holds, in the order a run passes through them. The
 # photograph's description, `DESCRIPTION`, sits in `photo/` above the flows and is
@@ -203,6 +206,33 @@ def render_failures(run: Run) -> dict[tuple[str, int], list[FailureRecord]]:
     return found
 
 
+def _video_line(group: Path, seed: int, k: int) -> str:
+    """Return a video's line: its state, motion and source, or why it cannot be read.
+
+    e.g. "       video 1  queued  breathing  from 42.png"
+    """
+    try:
+        body = whole_record(group, seed, k)
+    except Refusal as unreadable:
+        return f"       video {k}  {unreadable}"
+    motion = body.get("motion") or "-"
+    return f"       video {k}  {body['outcome']}  {motion}  from {body['source']}"
+
+
+def video_lines(run: Run) -> dict[tuple[str, int], dict[int, list[str]]]:
+    """Return each render group's video lines by seed, keyed by flow and group.
+
+    e.g. `{("summon-anime-wai", 1): {42: ["       video 1  queued  -  from 42.png"]}}`
+    """
+    found: dict[tuple[str, int], dict[int, list[str]]] = {}
+    for flow in run.flows:
+        for group in render_groups(run, flow):
+            seeds = found.setdefault((flow, int(group.name)), {})
+            for seed, k in numbered_videos(group):
+                seeds.setdefault(seed, []).append(_video_line(group, seed, k))
+    return found
+
+
 def _unread_in(directory: Path, below: str, read: Callable[[Path], bool]) -> list[str]:
     """Return the names in `directory` that `read` rejects, as paths below the run."""
     if not directory.is_dir():
@@ -302,6 +332,7 @@ def report(run: Run, flows_dir: Path = FLOWS_DIR) -> list[str]:
     stages = listings(run)
     outputs = rendered(run, flows_dir)
     group_failures = render_failures(run)
+    videos = video_lines(run)
     stray = unread(run, flows_dir)
 
     for listing in stages:
@@ -319,8 +350,13 @@ def report(run: Run, flows_dir: Path = FLOWS_DIR) -> list[str]:
 
     for flow, version, seeds in outputs:
         lines.append(f"  {flow}/{OUTPUTS}/{version:03d}")
-        for seed in seeds:
-            lines.append(f"     {seed}")
+        shot = videos.get((flow, version), {})
+        for seed in sorted({*seeds, *shot}):
+            # A video may outlive its render, which is not then listed as one.
+            lines.append(
+                f"     {seed}" if seed in seeds else f"     {seed}  (no render)"
+            )
+            lines += shot.get(seed, [])
         lines += _failure_lines(group_failures.get((flow, version), []))
 
     for path in stray:

@@ -10,6 +10,24 @@ its new digest.
 
 ## [Unreleased]
 
+## [0.91.0] - 2026-12-17
+
+Gate: local 1m40s · CI not read under mf-ship · 0.90.0: local 1m18s · CI not read under mf-ship
+
+- A video's offer composes each motion's prompt from the approved sheet, in its own field order and with no model
+  call; the motions, `videos/loop-wan/motions.json`, are outside the recipe's digest, so a retuned one makes no
+  queued video stale (0208 D2, D17, D19, D27).
+- The app's server queues a video and takes a queued one back by running the CLI's own verb as a child; a made or
+  failed video, or one whose paid clip waits, is refused, naming what to run (0208 D20, D22).
+- *Make a video* (`⇧V`) on a render or a baked bake opens a screen to choose a motion, word its
+  prompt, draw a seed and queue it free; leaving with an edited prompt asks first (0208 D21, D23).
+- A render's chain lists its videos, walked by `j` `k`, and *Queue* opens the queued one's view, where
+  *Take back* deletes it free, so a queued video is seen and undone without the terminal (0208 D8, D22, D24).
+- A render's tile on the Hub and in the cell modal counts its videos, and `isekai show` lists each under its seed;
+  a request whose image is deleted as its record lands is refused and leaves no record (0208 D7, D25, D26).
+- The app's design spec, the decisions and the operator's pages say how a video is queued and taken back from the app,
+  and that `motions.json` is outside the recipe's digest, so the pages match what ships (0208 D4, D17).
+
 ## [0.90.0] - 2026-12-17
 
 Gate: local 1m18s · CI not read under mf-ship · 0.89.0: local 1m16s · CI not read under mf-ship

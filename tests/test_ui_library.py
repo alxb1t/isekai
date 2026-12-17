@@ -355,6 +355,25 @@ def test_an_approved_cell_names_the_last_image_of_its_newest_rendered_version(
     )
 
 
+@pytest.mark.spec("ui:videos:a-render-carries-its-count")
+def test_videos_of_each_seed_are_counted_on_its_render(
+    tmp_path: Path, vocabulary: Vocabulary
+) -> None:
+    folder = _collection(tmp_path, "b", "ada.jpg")
+    run = _run(folder, "ada.jpg")
+    _approved(run, vocabulary)
+    group = run.directory(SUMMON, OUTPUTS, "001")
+    group.mkdir(parents=True)
+    for seed in (7, 9):
+        rendered_image(run, 1, seed)
+    for name in ("7.video-1.json", "7.video-2.mp4"):
+        (group / name).write_bytes(b"x")
+
+    cell = library.stage(run, load_flow(SUMMON))
+
+    assert {one.seed: one.videos for one in cell.images} == {7: 2, 9: 0}
+
+
 @pytest.mark.spec("ui:hub:a-cell-lists-its-images")
 def test_a_cell_lists_its_images_oldest_to_newest_from_one_listing(
     tmp_path: Path, vocabulary: Vocabulary, monkeypatch: pytest.MonkeyPatch
@@ -376,7 +395,13 @@ def test_a_cell_lists_its_images_oldest_to_newest_from_one_listing(
     # Every listing of a group and every read of a run file, wherever it is made.
     listed: list[Path] = []
     opened: list[Path] = []
+    counted: list[Path] = []
     for module, name, record in (
+        *(
+            (library, name, counted)
+            for name in ("video_numbers", "numbered_videos")
+            if hasattr(library, name)
+        ),
         (library, "_written", listed),
         (library, "rendered_seeds", listed),
         (generate, "rendered_seeds", listed),
@@ -398,6 +423,8 @@ def test_a_cell_lists_its_images_oldest_to_newest_from_one_listing(
     assert (cell.renders, cell.newest, cell.short) == (1, Rendered(2, 4), 0)
     assert sorted(group.name for group in listed) == ["001", "002"]
     assert len(opened) == 1
+    # The videos of a group are counted from one listing, whatever its images.
+    assert sorted(group.name for group in counted) == ["001", "002"]
 
 
 @pytest.mark.spec("ui:review:a-cell-counts-what-it-lacks")

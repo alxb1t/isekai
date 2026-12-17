@@ -478,18 +478,19 @@ def load_flow(flow: str, flows_dir: Path = FLOWS_DIR) -> Flow:
     )
 
 
-def manifest_digest(flow: str, flows_dir: Path = FLOWS_DIR) -> str:
+def manifest_digest(flow: str, flows_dir: Path = FLOWS_DIR, *, skip: str = "") -> str:
     """Return the digest of every file in a flow's directory, as bytes on disk.
 
     All of them, because each one changes what the flow renders: the schema
     decides the sheet, and the sheet decides the render. This is what the suite
     pins by equality -- a changed dial fails the gate naming the flow, rather than
     quietly making an existing identifier mean something else. It covers regular
-    files only, which is why a flow is flat.
+    files only, which is why a flow is flat. A file named `skip` is left out.
     """
     directory = flow_path(flow, flows_dir)
     digest = hashlib.sha256()
-    for name in sorted(path.name for path in directory.iterdir() if path.is_file()):
+    held = (path.name for path in directory.iterdir() if path.is_file())
+    for name in sorted(name for name in held if name != skip):
         digest.update(name.encode())
         digest.update((directory / name).read_bytes())
     return digest.hexdigest()

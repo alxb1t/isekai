@@ -47,6 +47,7 @@ import { at, useCollectionStore } from '../stores/collection'
 import { isControl, modded, plain, shifted } from '../stores/keys'
 import { useLiveStore } from '../stores/live'
 import type { HubSource } from '../types'
+import { videoCount } from '../video'
 import { noun } from '../words'
 
 /* A collection's hub: its sources by the offered flows, each cell's stage read from
@@ -182,13 +183,15 @@ const tileThumb = (digest: string) => (tile: NonNullable<PickTile>) =>
 function openLarge(tile: NonNullable<PickTile>): void {
   const held = modal.value
   if (held === null) return
+  const { flow, seed, version } = tile
   void router.push({
     name: 'render',
     params: {
       collection: props.collection,
       digest: held.digest,
-      ...tile,
-      version: `v${tile.version}`,
+      flow,
+      seed,
+      version: `v${version}`,
     },
   })
 }
@@ -511,6 +514,7 @@ onUnmounted(() => {
                 loading="lazy"
               />
               <span class="tile__badge mono">v{{ one.version }}</span>
+              <span v-if="one.videos" class="tile__badge tile__badge--videos mono">{{ videoCount(one.videos) }}</span>
             </button>
             <span
               v-if="ready(cell(source, flow))"

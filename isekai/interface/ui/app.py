@@ -5,7 +5,7 @@ exercised by the main suite whether or not a server is installed. The modules of
 `routes/` import FastAPI and this module mounts them, so
 `tests/test_ui_api.py` opens with an `importorskip` for it. They hold the
 vocabulary, tattoo library and place routes, `HubRoutes`, `StagingRoutes`,
-`ImageRoutes`, `SourceRoutes`, `RenderRoutes`, `StreamRoutes` and
+`ImageRoutes`, `VideoRoutes`, `SourceRoutes`, `RenderRoutes`, `StreamRoutes` and
 `ReviewRoutes`; `create_app` takes what a test replaces, builds the surface and
 mounts each, while the guard, the refusal handler and the catch-alls are this
 module's own.
@@ -25,7 +25,8 @@ and stage ②'s `sheet()` when a draft from another flow fills a target with
 no sheet -- run in this process by `interface/drafting.py`'s `draft_across`,
 the sequence `draft --flow` runs too (D4); `delete_render()` of the foundation's
 `discard.py` deletes a render, its edits, its videos, the images' thumbnails and the
-approvals its last render leaves.
+approvals its last render leaves; a video is queued by an `isekai video` child and a
+queued one taken back by an `isekai discard` child.
 Nothing here builds an artifact body or an artifact filename, and
 `tests/test_ui.py`'s grep is what keeps it so.
 
@@ -55,6 +56,12 @@ GET  /api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}
      and its /image, /thumb, /compare/photo and /compare/{flow}/{version}/{seed}
 GET  …/renders/{digest}/{flow}/{version}/{seed}/edit/{k}   and its /image and /thumb
 DELETE /api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}
+GET  …/renders/{digest}/{flow}/{version}/{seed}/videos/offer[?edit=k]
+POST …/renders/{digest}/{flow}/{version}/{seed}/videos
+     {motion, prompt, edited, seed, edit}      {k}
+GET  …/renders/{digest}/{flow}/{version}/{seed}/videos/{n}
+DELETE …/renders/{digest}/{flow}/{version}/{seed}/videos/{n}
+     {prompt, seed, edit}
 GET  /api/c/{collection}/sources/{name}   and its /thumb
 GET  /api/tattoos?digest=   ·   POST /api/tattoos   {staging, file, name}
 GET  /api/tattoos/{name}?digest=   and its /design
@@ -103,6 +110,7 @@ from isekai.interface.ui.routes.sources import mount as sources_mount
 from isekai.interface.ui.routes.staging import mount as staging_mount
 from isekai.interface.ui.routes.stream import mount as stream_mount
 from isekai.interface.ui.routes.tattoos import mount as tattoo_mount
+from isekai.interface.ui.routes.videos import mount as videos_mount
 from isekai.interface.ui.routes.vocabulary import mount as vocabulary_mount
 from isekai.interface.ui.surface import Held, Surface
 from isekai.interface.wiring import Wiring
@@ -176,6 +184,7 @@ MOUNTS: tuple[Callable[[FastAPI, Surface], None], ...] = (
     hub_mount,
     staging_mount,
     images_mount,
+    videos_mount,
     sources_mount,
     vocabulary_mount,
     tattoo_mount,

@@ -44,11 +44,15 @@ render ─▶ <collection>/sessions/<id>.json ─▶ GET …/sessions/<id> ─�
   The alert's way out is `/billing`, which distinguishes unknown billing, an open volume and confirmed absence.
 - **The large view** shows an image, headed by its version, and walks the photograph's row; the hub's cells
   carry each image and what each newest approval lacks. The large view sets an image
-  beside the approval's filled fields, the photograph's thumbnail above its actions, and the chain of its bakes, as
-  `GET …/{seed}` carries them. A bake has its own routes, `…/{seed}/edit/{k}` for its record and `/image` and
-  `/thumb` under it; a queued bake's image and a damaged record are refused, naming the session or the file, and no
-  route writes or deletes a bake. A thumbnail, a render's or a source's, is made once, into the
-  library's `.cache/`.
+  beside the approval's filled fields, the photograph's thumbnail above its actions, and the chain of its bakes and
+  videos, as `GET …/{seed}` carries them; `j` `k` walk its rows that have a view. A bake has its own routes,
+  `…/{seed}/edit/{k}` for its record and `/image` and `/thumb` under it; a queued bake's image and a damaged record
+  are refused, naming the session or the file, and no route writes or deletes a bake. A thumbnail, a render's or a
+  source's, is made once, into the library's `.cache/`.
+- **A video** is asked for on its own screen and queued by `POST …/{seed}/videos`, which runs `isekai video`. A
+  queued one has its own view, `…/{seed}/videos/{n}` for its record, and *Take back* is `DELETE` of it, which runs
+  `isekai discard`; a made or paid one is refused, naming what to run, and so is a number that now holds another
+  video than the view showed.
 - **Billing** (`billing.py`) is read from gpunit's records in `.gpunit/`: a pod alert, the window's quiet
   item, or the band. gpunit is asked at start, every half minute while a session runs or an alert is
   open, and on Check again.

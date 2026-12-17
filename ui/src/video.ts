@@ -1,0 +1,152 @@
+import type { RouteLocationRaw } from 'vue-router'
+import type { ChainRow } from './bakes'
+import type { Ask } from './leave'
+import type { Bake, ListedVideo, VideoAsk, VideoDetail, VideoOffer } from './types'
+import type { Offered } from './viewkey'
+import { noun } from './words'
+
+/* The videos' screens as plain functions: what the make-a-video screen holds, what each control
+   makes of it, what *Queue* sends and the question leaving it asks; where *Make a video* goes;
+   and the chain's views, its rows' words and the walk over them. */
+
+/* What the screen holds: the offer, the motion chosen, each edited motion's prompt and the seed. */
+export interface Screen {
+  offer: VideoOffer
+  motion: string
+  edits: Readonly<Record<string, string>>
+  seed: string
+}
+
+/** Return the screen as it opens: the offer's first motion and its seed, with no edit. */
+export function opened(offer: VideoOffer): Screen {
+  return { offer, motion: Object.keys(offer.prompts)[0] ?? '', edits: {}, seed: offer.seed }
+}
+
+/** Return the prompt the box shows: the motion's edit, else its composed one. */
+export const shownPrompt = (held: Screen): string => held.edits[held.motion] ?? held.offer.prompts[held.motion] ?? ''
+
+export const chosen = (held: Screen, motion: string): Screen => ({ ...held, motion })
+
+/** Return the screen `by` motions away in the offer's order, held at either end. */
+export function stepped(held: Screen, by: -1 | 1): Screen {
+  const motions = Object.keys(held.offer.prompts)
+  return chosen(held, motions[motions.indexOf(held.motion) + by] ?? held.motion)
+}
+
+/** Return the screen with the motion's composed prompt back. */
+export function composed(held: Screen): Screen {
+  const { [held.motion]: _dropped, ...edits } = held.edits
+  return { ...held, edits }
+}
+
+/** Return the screen with `text` in the box; the composed text is no edit. */
+export function typed(held: Screen, text: string): Screen {
+  if (text === held.offer.prompts[held.motion]) return composed(held)
+  return { ...held, edits: { ...held.edits, [held.motion]: text } }
+}
+
+/** Return the screen with a fresh offer's seed, and nothing else of it. */
+export const reseeded = (held: Screen, offer: VideoOffer): Screen => ({ ...held, seed: offer.seed })
+
+/** Return what *Queue* sends, `edit` the bake's number or null for the render. */
+export function asked(held: Screen, edit: number | null): VideoAsk {
+  return {
+    motion: held.motion,
+    prompt: shownPrompt(held),
+    edited: held.motion in held.edits,
+    seed: held.seed,
+    edit,
+  }
+}
+
+/** Return the question leaving the screen asks, or null when no prompt is edited.
+    e.g. one edit -> "Your prompt for breathing is edited" over "nothing is queued" */
+export function leaveAsk(held: Screen | null): Ask | null {
+  const motions = held ? Object.keys(held.offer.prompts).filter((motion) => motion in held.edits) : []
+  if (motions.length === 0) return null
+  const verb = motions.length === 1 ? 'is' : 'are'
+  const title = `Your ${noun(motions.length, 'prompt')} for ${motions.join(', ')} ${verb} edited`
+  return { title, standing: 'nothing is queued', saved: null }
+}
+
+/** Hold a navigation while `ask` has a question: `show` draws it, and `answer` lets it go or not. */
+export function leaveGuard(ask: () => Ask | null, show: (ask: Ask | null) => void) {
+  let decide: ((go: boolean) => void) | null = null
+  const answer = (go: boolean): void => {
+    show(null)
+    decide?.(go)
+    decide = null
+  }
+  const leaving = (): boolean | Promise<boolean> => {
+    const now = ask()
+    if (now === null) return true
+    decide?.(false)
+    show(now)
+    return new Promise<boolean>((resolve) => {
+      decide = resolve
+    })
+  }
+  return { leaving, answer }
+}
+
+/** Return whether the large view offers *Make a video*: on a render, a baked bake and a queued video. */
+export function videoOffered(k: string | undefined, bake: Bake | null, n?: string, video?: VideoDetail | null): boolean {
+  if (n !== undefined) return video?.state === 'queued'
+  return k === undefined || bake?.state === 'baked'
+}
+
+/** Return the image *Make a video* takes: the view's own, or the one a video is made from.
+    e.g. the view of a video of edit 2 -> the render's place with `k` "2" */
+export function videoFrom(place: Offered & { k?: string }, video: VideoDetail | null): Offered & { k?: string } {
+  if (video === null) return place
+  return { ...place, k: video.edit === null ? undefined : String(video.edit) }
+}
+
+/** Return the large view of a chain's row, the render's own for null, or null where a row has none:
+    a bake's opens once baked, a video's while queued. */
+export function viewTo(place: Offered, row: ChainRow | null): RouteLocationRaw | null {
+  const { collection, digest, flow, version, seed } = place
+  const params = { collection, digest, flow, version, seed }
+  if (row === null) return { name: 'render', params }
+  if (row.kind === 'bake') return row.state === 'baked' ? { name: 'bake', params: { ...params, k: String(row.k) } } : null
+  return row.state === 'queued' ? { name: 'video', params: { ...params, n: String(row.k) } } : null
+}
+
+/** Return the view `by` rows with a view away from the one shown, or null at either end.
+
+    `k` names the bake shown and `n` the video, neither for the render.
+    e.g. on the render, 1, with video 1 queued -> that video's view */
+export function chainStep(
+  place: Offered & { k?: string; n?: string },
+  rows: readonly ChainRow[],
+  by: -1 | 1,
+): RouteLocationRaw | null {
+  const all = [null, ...rows]
+  const [kind, number] = place.n === undefined ? ['bake', place.k] : ['video', place.n]
+  const at = number === undefined ? 0 : all.findIndex((row) => row?.kind === kind && String(row.k) === number)
+  if (at < 0) return null
+  for (let next = at + by; next >= 0 && next < all.length; next += by) {
+    const to = viewTo(place, all[next] ?? null)
+    if (to !== null) return to
+  }
+  return null
+}
+
+/** Return the words of a render's badge for its `count` of videos, null for none.
+    e.g. 0 -> null, 2 -> "2 videos" */
+export const videoCount = (count: number | undefined): string | null =>
+  count ? `${count} ${noun(count, 'video')}` : null
+
+/** Return a video row's words, a missing motion left out.
+    e.g. "video 1 · breathing · queued", "video 2 · damaged · 42.video-2.json: …" */
+export function videoLabel(video: ListedVideo): string {
+  const last = video.state === 'damaged' ? video.refusal : null
+  return [`video ${video.k}`, video.motion, video.state, last].filter((part) => part !== null).join(' · ')
+}
+
+/** Return the make-a-video screen of a render, or of its bake `k`. */
+export function videoTo(place: Offered & { k?: string }): RouteLocationRaw {
+  const { collection, digest, flow, version, seed, k } = place
+  const params = { collection, digest, flow, version, seed }
+  return k === undefined ? { name: 'make-video', params } : { name: 'make-video-bake', params: { ...params, k } }
+}

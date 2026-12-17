@@ -111,6 +111,8 @@ timer mono 40px/500.
 | `/c/<collection>/renders/<run>/<flow>/<version>/<seed>` | large view | *Draft from this*, *Compare with…* |
 | `/c/<collection>/renders/<run>/<flow>/<version>/<seed>/place/<step>` and `…/place/outline/<tattoo>` | the placement screen, its steps `tattoo`, `outline`, `photo`, `render` and `review` | the Leave dialog |
 | `/c/<collection>/renders/<run>/<flow>/<version>/<seed>/edit/:k` | large view of a bake | — |
+| `/c/<collection>/renders/<run>/<flow>/<version>/<seed>/video` and `…/<seed>/edit/:k/video` | make a video, of the render or of a bake | the Leave dialog |
+| `/c/<collection>/renders/<run>/<flow>/<version>/<seed>/video/:n` | large view of a video | — |
 | `/c/<collection>/renders/<run>/<flow>/<version>/<seed>/compare/<flow>/<version>/<seed>` and `…/compare/photo` | Compare | — |
 | `/billing` | the billing alert's way out | — |
 
@@ -119,6 +121,7 @@ timer mono 40px/500.
 - `<version>` is `v` + the approval's number (`v2` is `review/002.approved.json`, rendered into `outputs/002/`).
 - `:k` is the number of an edit of that seed (`edit/1`); an address whose `k` is no edit of the seed shows the server's
   refusal. The Hub tab stays lit on it, as on the large view.
+- `:n` is the number of a video of that seed; an address whose `n` is no video of the seed shows the server's refusal.
 - `/c/<collection>/review` opens the first unapproved sheet of the first flow that has one, in the hub's order; else
   the first approved sheet short of its images, read-only; else *No sheet waits for review* and the way to the hub.
 - `<step>` is `tattoo`, `outline`, `photo`, `render` or `review`; any other step redirects to `tattoo` of the same
@@ -409,17 +412,17 @@ J5·9  SUMMON-ANIME-WAI · V1 · SEED 1840266731     SUMMON-ANIME-WAI · V2 · S
   click compares, `Esc` closes.
 - **The photograph** shows on the large view's sheet at its thumbnail size, above the actions. It has no link and no
   key: a key belongs to the placement screen.
-- **The chain** stands under the actions, above the fields, when the render has bakes: the render first, then each bake of its seed
-  by number, one level further in for each bake it descends through, so a bake placed on another is drawn under it.
-  The shown row is framed with `--chain-ring` on `--chain-ground`. A baked row (`edit 1 · baked 15:40:12`) opens that
+- **The chain** stands under the actions, above the fields, when the render has bakes or videos: the render first, then
+  each bake of its seed by number, one level further in for each bake it descends through, so a bake placed on another is
+  drawn under it, with each image's videos under it (J10). The shown row is framed with `--chain-ring` on `--chain-ground`. A baked row (`edit 1 · baked 15:40:12`) opens that
   bake's view; a queued row (`edit 2 · queued, waits for the next session`) and a damaged row (`edit 3 · damaged`,
   with its reason) open none, and one damaged record costs only its own row.
 - **A bake's view** (`…/<seed>/edit/:k`) is the large view with the bake's image, or for a queued bake the image it
   was placed on, under the line `queued · the image it was placed on, until the next session bakes it`. The sheet
   keeps its head and fields, and adds the bake's record rows: *placed on* (`the render` or `edit 1`), *edit* and
-  *baked*. It offers no write — no *Draft from this*, *Compare with…*, *Place a tattoo* (⇧P) or *Delete*, and none
-  of their keys — since a delete there would take the render and every bake; the way back is *Back to Hub* and the
-  chain's rows.
+  *baked*. It offers none of the render's writes — no *Draft from this*, *Compare with…*, *Place a tattoo* (⇧P) or
+  *Delete*, and none of their keys — since a delete there would take the render and every bake; a baked bake's view
+  offers *Make a video* (J10). The way back is *Back to Hub* and the chain's rows.
 - **Compare** sets the image picked on the left and the image compare started from on the right, at one height,
   each headed by its flow, version and seed and nothing else: the pair centred, as tall as the window less the app
   bar and the heads, on the app's 12 px padding.
@@ -563,6 +566,69 @@ J9·4  place a tattoo · summon-anime-wai · v1 · seed 1840266731      ① tatt
   `esc` close it and keep the stage; *Leave* drops the lone point and keeps the pairs. A stage with no lone point is
   left without asking. The stage-1 line reads `saved 14:05`, and the stages of ④ read no time.
 
+### J10 · A video
+
+The queue of a video: compose its prompt, queue it free, see it, take it back. The app plays no clip and runs no video
+session, which `isekai render --videos` does from the terminal.
+
+| frame | trigger | URL |
+|---|---|---|
+| J10·1 the large view of a render, with `Make a video  ⇧V` | — | `…/renders/0d4b7e6fb2a8/summon-anime-wai/v1/1840266731` |
+| J10·2 make a video: the still, the motions, `breathing` chosen, its composed prompt | ⇧V Make a video | `…/v1/1840266731/video` |
+| J10·3 `hair in a breeze`, its prompt edited, *Use the composed prompt* | j · type | same |
+| J10·4 Leave the video?: `Your prompt for hair in a breeze is edited`, `nothing is queued`, *Stay* and *Leave* | esc with an edit held | the screen asked for |
+| J10·5 the queued video's view, its row `video 1 · hair in a breeze · queued` framed in the chain | ⌘↵ Queue | `…/v1/1840266731/video/1` |
+| J10·6 the large view of the image it was made from, the row gone | Take back | `…/v1/1840266731` |
+
+```
+J10·3  ┌──────────────────────┬────────────────────────────────────────────┐
+       │                      │ make a video · summon-anime-wai · v1 · seed 1840266731
+       │                      │ motions  j k                               │
+       │      the still       │ [ breathing ] [ hair in a breeze ] …       │
+       │                      │ [ Anime illustration, Live2D style, … ]    │
+       │                      │ [ Use the composed prompt  ⇧R ]            │
+       │                      │ seed 2216093514          [ New seed  ⇧N ]  │
+       │                      │ 416×608 · 32 fps · 160 frames · 5 s        │
+       │                      │ [ Queue ⌘↵ ]  [ Back esc ]                 │  ← Queue is the accent
+       └──────────────────────┴────────────────────────────────────────────┘
+
+J10·5  the render · seed 1840266731
+         ↳ video 1 · hair in a breeze · queued                  framed, the view shown
+         ↳ edit 1 · baked 21:52:40                              opens the bake's view
+             ↳ video 2 · breathing · made                       opens none
+```
+
+- **Make a video** `⇧V` is on the large view of a render, of a baked bake and of a queued video; on a video's view it
+  opens the screen of the image that video is made from. A queued bake has no image of its own and offers none.
+- **The motions** are `videos/loop-wan/motions.json`'s, in its order: `breathing`, `hair in a breeze`,
+  `a slight head tilt`, `a blink and a smile`, `camera only`. The first is chosen as the screen opens.
+- **The prompt** is composed by the server: the motions' prefix, a sentence about the still from the approved sheet, then
+  the motion's text, with no model call. A bake takes its render's sheet. An edit is kept for its motion while the screen
+  stays; a text equal to the composed one is no edit, and *Use the composed prompt* shows only on an edited motion.
+- **The clip's line** is the backend's: half the still's width and height, 32 fps, 160 frames, 5 s. A still whose sides
+  the recipe cannot take shows the refusal in place of the screen.
+- **New seed** draws another seed and keeps the motion and the edits.
+- **Queue** sends what the screen shows and opens the queued video's view. It rents nothing and asks nothing. A refusal
+  is the verb's own words, on the screen, with the edits kept.
+- **The Leave dialog** opens on a way out of the screen while a prompt is edited, headed *Leave the video?*. With more
+  than one edit it reads `Your prompts for breathing, camera only are edited`. With none the screen is left at once.
+- **The chain** lists every video of the seed by its number, one level in from the image it was made from: the render's
+  own first, then each bake's under its bake. A row names the motion, left out where the video has none, and the state.
+  A queued video's row opens its view; a made or a failed one opens none; a damaged one reads
+  `video 2 · damaged · <why>` and costs only its own row.
+- **`j` `k`** and `↓` `↑` on the large view walk the chain's rows that have a view — the render, each baked bake and
+  each queued video — held at either end, replacing the address.
+- **A video's view** is the large view with the image the video is made from, and the record's rows: *state*, *motion*,
+  *prompt*, *seed*, *size* and *made from*. It offers none of the render's writes. While queued it offers *Take back*
+  and *Make a video*.
+- **Take back** is a button with no key and no confirm, since queueing again costs nothing, and it shows the image the
+  video was made from. A video made or failed since the view opened, or one whose paid clip waits to be finished, is
+  refused with what to run, and every file stays.
+- **Neither is a job**: the server runs `isekai video` or `isekai discard` as a short child and waits for it, apart
+  from the job slots and the job strip.
+- **The badge**: a render's tile on the Hub and in the cell modal reads `1 video` or `2 videos` at its top, over the
+  image, counting every video of its seed. A render with no video has no badge.
+
 ## 6 · States no journey draws
 
 | screen | state | what shows |
@@ -597,7 +663,8 @@ is Ctrl off macOS. Inside a text field only esc, ⌘↵, ⌘Z, ⇧⌘Z, ⌘K, �
 | Home | ⇧N New collection · j k or ↓↑ ↵ the library |
 | Hub | h j k l or ←↓↑→ cells, the source column first · space tick / untick, or a column for the selected rows · ⇧J ⇧K or ⇧↓↑ select rows · ↵ the cell's action, on the source the viewer · in the viewer, ← → h l step, ↵ full size, j k or ↓↑ scroll it · in the cell modal, h j k l or ←↓↑→ move, l and h going on across rows, ↵ the large view, esc closes · ⌘↵ Prepare · ⇧A Add sources · ⇧G Render · esc clears the selection |
 | Review | the panes: the rail, the photograph, the sheet, ④ — on macOS ⌃H ⌃L alone, from a field or not, elsewhere h l or ←→ · ⌃J ⌃K the fields from a field on macOS · j k or ↓↑ in each: the input, a scroll, the rows, ④'s grid of − + and its slots, from a slot too · h l or ←→ across − + on macOS · ⇧J ⇧K or ⇧↓↑ the rail, the sheet scrolled to its centre · ⌃P the photograph, on a revision or a draft from an image Side by side, from a field too, ← → its photographs · ⌘↵ Approve · ⌘Z ⇧⌘Z · ⌘K the tag cheatsheet · autocomplete ↑↓ ↵ esc · ⌘↓ walk refusals, when built · ⇧↵ take every suggested spelling · the collapsed caption, its key named when built |
-| Large view | h l or ←→ the photograph's row · ⇧D Draft from this · ⇧C Compare with… · ⇧P Place a tattoo · esc back to the hub · in its pick, h j k l or the arrows, ↵ compare, esc close · in compare, `\` swap, esc back |
+| Large view | h l or ←→ the photograph's row · j k or ↓↑ the chain's views · ⇧D Draft from this · ⇧C Compare with… · ⇧P Place a tattoo · ⇧V Make a video · esc back to the hub · in its pick, h j k l or the arrows, ↵ compare, esc close · in compare, `\` swap, esc back |
+| Make a video | j k or ↓↑ the motions · ⇧R the composed prompt, not Review's head here · ⇧N a new seed · ⌘↵ Queue, from the prompt too · esc back to the still |
 | Placement | ⌘Z ⇧⌘Z undo and redo · ↵ closes the outline · the everywhere keys stay |
 | Drawer | h l or ←→ photographs · j k or ↓↑ rows, held at the photographs' row · ↵ the viewer over the row · ⇧H its collection's hub · ⌃; or esc close |
 | dialogs | ⌘↵ confirm · ⇧↵ the secondary confirm · esc cancel, held while an import commits · ⇧A Add files…, in the import sheet |
@@ -656,3 +723,4 @@ endings once, for both surfaces. The key is `RUNPOD_API_KEY` in `.env` (`.env.ex
 | **the placement** | the placement screen's steps ③ `photo`, ④ `render` and ⑤ `review` (§4, J9·8–J9·13): the pairs on two images, the live preview, the limb and exclusions, the review and *Bake*, which queues an edit request, and the Leave dialog; a tattoo's stage-1 pairs kept per photograph; the placement record beside its edit ([D53](../../docs/decisions.md#d53--a-placement-is-recorded-beside-its-edit)); `--limb-fill` and `--exclusion-fill` in each theme |
 | **automatic placement** | stage ④'s proposed pairs (J9·14): asked once when it opens with no pair, a spinner or a refusal, dashed points and rows, *Accept* and *Accept all*, and forward's wait for them; the pose and the segmenter run on the operator's machine ([D54](../../docs/decisions.md#d54--automatic-pairs-run-on-the-operators-machine-and-are-kept-nowhere)) |
 | **bakes** | the bake's route `…/<seed>/edit/:k` and its view; the chain and the photograph's thumbnail on the large view; bakes in the Render bar and the dialog, their `×`, the titles and the confirmation that carries them (J4·1, J5) |
+| **video queue** | J10: *Make a video* `⇧V`, the make-a-video screen and its Leave dialog, the videos in the chain and `j` `k` over it, a video's view with *Take back*, and the video badge on the Hub and in the cell modal |

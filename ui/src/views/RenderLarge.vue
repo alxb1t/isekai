@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   bakeAt,
@@ -8,10 +8,12 @@ import {
   imageAt,
   photoUrl,
   renderDetail,
+  takeBack,
   thumbAt,
   versionOf,
+  videoDetail,
 } from '../api'
-import { offered } from '../bakes'
+import { chainRows, offered } from '../bakes'
 import { type PickTile, placeOf, rowOrder, sourceGrid, stepped } from '../cells'
 import BakeChain from '../components/BakeChain.vue'
 import ComparePick from '../components/ComparePick.vue'
@@ -24,7 +26,8 @@ import { useDeletion } from '../composables/useDeletion'
 import { useKeys } from '../composables/useKeys'
 import { useCollectionStore } from '../stores/collection'
 import { plain, shifted } from '../stores/keys'
-import type { Bake, RenderDetail } from '../types'
+import type { Bake, RenderDetail, VideoDetail } from '../types'
+import { chainStep, videoFrom, videoOffered, videoTo } from '../video'
 import { offerTo } from '../viewkey'
 
 /* An image's large view (design spec J5·2): the image on `ground-media`, the
@@ -32,8 +35,13 @@ import { offerTo } from '../viewkey'
    drafts a flow from it, its own a revision (J5·3); ⇧C compares it with any
    image of its source, the photograph among them, picked in a grid (J5·8).
    ⇧P opens the placement screen's first step on it. ⇧⌫ asks, then deletes the render and opens the Hub on its cell.
-   `h` `l` walk the photograph's row; esc goes back to the Hub, on the shown image's cell.
-   With `k` it is a bake's view: the bake's image and record, and none of the writes, *Place a tattoo* among them. */
+   ⇧V opens the make-a-video screen of the image shown, a render's or a baked bake's.
+   `h` `l` walk the photograph's row, `j` `k` the render's chain; esc goes back to the Hub, on
+   the shown image's cell.
+   With `k` it is a bake's view: the bake's image and record, and none of the writes, *Place a tattoo* among them.
+   With `n` it is a video's view (design spec J10): the image the video is made from, its record
+   and, while queued, *Take back*; none of the render's writes, and *Make a video* opens its
+   source's screen. */
 const props = defineProps<{
   collection: string
   digest: string
@@ -41,11 +49,16 @@ const props = defineProps<{
   version: string
   seed: string
   k?: string
+  n?: string
 }>()
 const router = useRouter()
 const store = useCollectionStore()
 const detail = ref<RenderDetail | null>(null)
 const bake = ref<Bake | null>(null)
+const video = ref<VideoDetail | null>(null)
+/* Why *Take back* was refused; the view stays. */
+const refused = ref<string | null>(null)
+const taking = ref(false)
 const refusal = ref<string | null>(null)
 const drafting = ref(false)
 /* The pick of an image to compare with, while it is open. */
@@ -60,7 +73,7 @@ const place = computed(() => ({
   seed: props.seed,
 }))
 
-/* The address's params without `k`: the render, compare and compare-photo routes have none. */
+/* The address's params without `k` and `n`: the render, compare and compare-photo routes have none. */
 const params = computed(() => ({
   collection: props.collection,
   digest: props.digest,
@@ -75,13 +88,49 @@ const clock = (at: number) =>
 /* The bake's number, or null on the render's own address. */
 const shown = computed(() => (props.k === undefined ? null : Number(props.k)))
 
-/* The image drawn: the render's, a baked bake's own, and for a queued one the image it was placed on. */
-const media = computed(() => {
+/* The bake whose image is drawn, null for the render's: a baked bake's own, for a queued one the
+   image it was placed on, and for a video the image it is made from. */
+const drawn = computed(() => {
+  if (video.value !== null) return video.value.edit
   const held = bake.value
-  if (shown.value === null || held === null) return imageAt(place.value)
-  const at = held.state === 'queued' ? held.placed_on : shown.value
-  return at === null ? imageAt(place.value) : bakeAt(place.value, at)
+  if (shown.value === null || held === null) return null
+  return held.state === 'queued' ? held.placed_on : shown.value
 })
+const media = computed(() => (drawn.value === null ? imageAt(place.value) : bakeAt(place.value, drawn.value)))
+const alt = computed(() => {
+  const of = props.n === undefined ? shown.value : drawn.value
+  return of === null ? `seed ${props.seed}` : `edit ${of} of seed ${props.seed}`
+})
+
+/* The chain's rows, which `j` `k` walk. */
+const rows = computed(() => (detail.value ? chainRows(detail.value.bakes, detail.value.videos) : []))
+
+function walk(by: -1 | 1): void {
+  const to = chainStep(props, rows.value, by)
+  if (to !== null) void router.replace(to)
+}
+
+/* Take the queued video back, then show the image it was made from, unless the view was left. */
+let gone = false
+onUnmounted(() => (gone = true))
+
+async function withdraw(): Promise<void> {
+  if (props.n === undefined || video.value === null || taking.value) return
+  taking.value = true
+  refused.value = null
+  const from = video.value.edit
+  try {
+    await takeBack(place.value, props.n, video.value)
+    if (gone) return
+    void router.replace(
+      from === null ? { name: 'render', params: params.value } : { name: 'bake', params: { ...params.value, k: String(from) } },
+    )
+  } catch (reason) {
+    refused.value = (reason as Error).message
+  } finally {
+    taking.value = false
+  }
+}
 
 const placedOn = (one: Bake) => (one.placed_on === null ? 'the render' : `edit ${one.placed_on}`)
 
@@ -140,32 +189,53 @@ useKeys('screen', [
   { id: 'previous', keys: plain('KeyH', 'ArrowLeft'), label: 'previous image', run: () => step(-1) },
   { id: 'next', keys: plain('KeyL', 'ArrowRight'), label: 'next image', run: () => step(1) },
   {
+    id: 'chain-down',
+    keys: plain('KeyJ', 'ArrowDown'),
+    label: 'down the chain',
+    run: () => walk(1),
+    when: () => rows.value.length > 0,
+  },
+  {
+    id: 'chain-up',
+    keys: plain('KeyK', 'ArrowUp'),
+    label: 'up the chain',
+    run: () => walk(-1),
+    when: () => rows.value.length > 0,
+  },
+  {
     id: 'draft-from',
     keys: [shifted('KeyD')],
     label: 'draft from this',
     run: () => (drafting.value = true),
-    when: () => offered(props.k) && detail.value !== null,
+    when: () => offered(props.k, props.n) && detail.value !== null,
   },
   {
     id: 'compare',
     keys: [shifted('KeyC')],
     label: 'compare with…',
     run: () => (picking.value = true),
-    when: () => offered(props.k) && grid.value !== null,
+    when: () => offered(props.k, props.n) && grid.value !== null,
   },
   {
     id: 'place',
     keys: [shifted('KeyP')],
     label: 'place a tattoo',
     run: () => void router.push(offerTo(props)),
-    when: () => offered(props.k) && detail.value !== null,
+    when: () => offered(props.k, props.n) && detail.value !== null,
+  },
+  {
+    id: 'make-video',
+    keys: [shifted('KeyV')],
+    label: 'make a video',
+    run: () => void router.push(videoTo(videoFrom(props, video.value))),
+    when: () => detail.value !== null && videoOffered(props.k, bake.value, props.n, video.value),
   },
   {
     id: 'delete',
     keys: [shifted('Backspace')],
     label: 'delete this render',
     run: () => (deleting.value = true),
-    when: () => offered(props.k) && detail.value !== null,
+    when: () => offered(props.k, props.n) && detail.value !== null,
   },
   {
     id: 'back',
@@ -177,7 +247,10 @@ useKeys('screen', [
 
 onMounted(async () => {
   try {
-    detail.value = await renderDetail(place.value)
+    const read = await renderDetail(place.value)
+    // Read before the view is drawn: a video's image and actions come from its record.
+    if (props.n !== undefined) video.value = await videoDetail(place.value, props.n)
+    detail.value = read
     if (shown.value !== null) bake.value = await bakeDetail(place.value, shown.value)
   } catch (reason) {
     refusal.value = (reason as Error).message
@@ -189,12 +262,13 @@ onMounted(async () => {
   <RefusalPage v-if="refusal" :refusal="refusal" />
   <section v-else-if="detail" class="large">
     <div class="large__media">
-      <img :src="media" :alt="k === undefined ? `seed ${detail.seed}` : `edit ${k} of seed ${detail.seed}`" />
+      <img :src="media" :alt="alt" />
     </div>
     <aside class="large__sheet" data-sheet>
       <span class="section-label">
         {{ detail.flow }} · v{{ detail.version }} · seed {{ detail.seed
-        }}<template v-if="index >= 0">
+        }}<template v-if="n !== undefined"> · video {{ n }}</template
+        ><template v-if="index >= 0">
           · {{ index + 1 }} of {{ order.length }}</template
         >
       </span>
@@ -214,7 +288,10 @@ onMounted(async () => {
       </p>
       <img class="large__photo" :src="photoUrl(place)" alt="the photograph" data-photo />
       <div class="large__actions">
-        <div v-if="offered(k)" class="large__group">
+        <div v-if="video?.state === 'queued'" class="large__group">
+          <button class="btn btn-secondary" type="button" data-take-back @click="withdraw">Take back</button>
+        </div>
+        <div v-if="offered(k, n)" class="large__group">
           <button
             class="btn btn-secondary"
             type="button"
@@ -224,7 +301,7 @@ onMounted(async () => {
             Draft from this<KeyHint command="draft-from" />
           </button>
         </div>
-        <div v-if="offered(k)" class="large__group">
+        <div v-if="offered(k, n)" class="large__group">
           <button
             class="btn btn-secondary"
             type="button"
@@ -234,12 +311,17 @@ onMounted(async () => {
             Compare with…<KeyHint command="compare" />
           </button>
         </div>
-        <div v-if="offered(k)" class="large__group">
+        <div v-if="offered(k, n)" class="large__group">
           <RouterLink class="btn btn-secondary" :to="offerTo(props)" data-place
             >Place a tattoo<KeyHint command="place"
           /></RouterLink>
         </div>
-        <div v-if="offered(k)" class="large__group">
+        <div v-if="videoOffered(k, bake, n, video)" class="large__group">
+          <RouterLink class="btn btn-secondary" :to="videoTo(videoFrom(props, video))" data-make-video
+            >Make a video<KeyHint command="make-video"
+          /></RouterLink>
+        </div>
+        <div v-if="offered(k, n)" class="large__group">
           <button
             class="btn btn-secondary"
             type="button"
@@ -255,7 +337,31 @@ onMounted(async () => {
           >
         </div>
       </div>
-      <BakeChain v-if="detail.bakes.length" :bakes="detail.bakes" :shown="shown" :params="params" />
+      <p v-if="refused" class="large__refusal"><span class="refusal__mark" />{{ refused }}</p>
+      <BakeChain
+        v-if="detail.bakes.length || detail.videos.length"
+        :bakes="detail.bakes"
+        :videos="detail.videos"
+        :k="k"
+        :n="n"
+        :params="params"
+      />
+      <dl v-if="video" class="large__fields" data-video-record>
+        <dt class="mono">state</dt>
+        <dd>{{ video.state }}<template v-if="video.reason"> · {{ video.reason }}</template></dd>
+        <template v-if="video.motion !== null">
+          <dt class="mono">motion</dt>
+          <dd>{{ video.motion }}</dd>
+        </template>
+        <dt class="mono">prompt</dt>
+        <dd>{{ video.prompt }}</dd>
+        <dt class="mono">seed</dt>
+        <dd>{{ video.seed }}</dd>
+        <dt class="mono">size</dt>
+        <dd>{{ video.size[0] }}×{{ video.size[1] }}</dd>
+        <dt class="mono">made from</dt>
+        <dd>{{ video.edit === null ? 'the render' : `edit ${video.edit}` }}</dd>
+      </dl>
       <template v-if="bake">
         <p v-if="bake.state === 'queued'" class="large__head mono" data-queued>
           queued · the image it was placed on, until the next session bakes it

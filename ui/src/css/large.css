@@ -11,6 +11,13 @@
   border-radius: 3px;
 }
 
+/* A render's videos, above its version so the two never overlap. */
+.tile__badge--videos {
+  top: 4px;
+  bottom: auto;
+  white-space: nowrap;
+}
+
 .tile--ready {
   display: flex;
   align-items: center;
@@ -125,7 +132,47 @@
   justify-content: space-between;
 }
 
-/* The chain of a render and its bakes: one row each, indented by `--depth`; the
+/* The make-a-video screen, on the large view's layout: the motions as a column,
+   the chosen one framed as the chain's shown row is, the prompt's box and the
+   rows of a value beside its action. */
+.video__motions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.video__motion {
+  justify-content: flex-start;
+}
+
+.video__motion--on {
+  border-color: var(--chain-ring);
+  background: var(--chain-ground);
+}
+
+.video__prompt {
+  min-height: 180px;
+  font-size: 12px;
+}
+
+.video__control {
+  justify-content: space-between;
+}
+
+.video__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.video__seed {
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  color: var(--ink-2);
+}
+
+/* The chain of a render, its bakes and videos: one row each, indented by `--depth`; the
    shown row is framed in the chain's tokens. */
 .chain {
   display: flex;

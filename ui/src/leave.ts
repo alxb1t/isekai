@@ -20,7 +20,7 @@ export interface Lone {
   missing: string
 }
 
-/* What the dialog shows: the question, the pairs that stand and, for stage 1, when they were saved. */
+/* What the dialog shows: what is at stake, what stands and, for stage 1, when its pairs were saved. */
 export interface Ask {
   title: string
   standing: string

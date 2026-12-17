@@ -3,6 +3,7 @@ import Billing from './views/Billing.vue'
 import Compare from './views/Compare.vue'
 import Home from './views/Home.vue'
 import Hub from './views/Hub.vue'
+import MakeVideo from './views/MakeVideo.vue'
 import Place from './views/Place.vue'
 import RenderLarge from './views/RenderLarge.vue'
 import Review from './views/Review.vue'
@@ -21,6 +22,9 @@ export const routes: RouteRecordRaw[] = [
   { path: '/c/:collection/review/:digest/:flow', name: 'review', component: Review, props: true },
   { path: RENDER, name: 'render', component: RenderLarge, props: true },
   { path: `${RENDER}/edit/:k`, name: 'bake', component: RenderLarge, props: true },
+  { path: `${RENDER}/video`, name: 'make-video', component: MakeVideo, props: true },
+  { path: `${RENDER}/video/:n`, name: 'video', component: RenderLarge, props: true },
+  { path: `${RENDER}/edit/:k/video`, name: 'make-video-bake', component: MakeVideo, props: true },
   { path: `${RENDER}/compare/photo`, name: 'compare-photo', component: Compare, props: true },
   {
     path: `${RENDER}/compare/:withFlow/:withVersion/:withSeed`,

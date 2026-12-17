@@ -1,5 +1,6 @@
 /* Written by `tools/derive_wire.py` from `isekai/interface/ui/shapes.py`. */
 
+export type ArtifactsVideoOutcome = 'queued' | 'made' | 'failed'
 export type ImportingState = 'ready' | 'converted' | 'not cleaned' | 'skipped'
 export type ImportingUpload = ImportingState | 'waiting' | 'converting' | 'refused'
 export type JobsKind = 'prepare' | 'render'
@@ -68,6 +69,7 @@ export interface LibraryInfo {
 export interface CellImage {
   version: number
   seed: string
+  videos: number
 }
 
 export interface HubCell {
@@ -153,9 +155,22 @@ export interface Bake {
   reason: string | null
 }
 
+export interface ListedVideo {
+  k: number
+  state: 'queued' | 'made' | 'failed' | 'damaged'
+  edit: number | null
+  motion: string | null
+  refusal: string | null
+}
+
+export interface SourceImage {
+  version: number
+  seed: string
+}
+
 export interface SourceImages {
   flow: string
-  images: CellImage[]
+  images: SourceImage[]
 }
 
 export interface RenderDetail {
@@ -170,6 +185,7 @@ export interface RenderDetail {
   seeds: string[]
   damaged: string | null
   bakes: Bake[]
+  videos: ListedVideo[]
   compare: number | null
   targets: string[]
   source: SourceImages[]
@@ -191,6 +207,30 @@ export interface Comparison {
 
 export interface Deleted {
   deleted: boolean
+}
+
+export interface VideoOffer {
+  prompts: Record<string, string>
+  size: number[]
+  fps: number
+  frames: number
+  seed: string
+}
+
+export interface VideoQueued {
+  k: number
+}
+
+export interface VideoDetail {
+  state: ArtifactsVideoOutcome
+  motion: string | null
+  prompt: string
+  edited: boolean
+  seed: string
+  size: number[]
+  edit: number | null
+  at: string
+  reason: string | null
 }
 
 export interface Budget {

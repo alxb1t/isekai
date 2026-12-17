@@ -55,10 +55,11 @@ class LibraryInfo(TypedDict):
 
 
 class CellImage(TypedDict):
-    """One render a hub cell shows."""
+    """One render a hub cell shows, and how many videos its seed has."""
 
     version: int
     seed: str
+    videos: int
 
 
 class HubCell(TypedDict):
@@ -172,15 +173,32 @@ class Bake(TypedDict):
     reason: str | None
 
 
+class ListedVideo(TypedDict):
+    """One video of a render's seed, as the render's chain lists it."""
+
+    k: int
+    state: Literal["queued", "made", "failed", "damaged"]
+    edit: int | None
+    motion: str | None
+    refusal: str | None
+
+
+class SourceImage(TypedDict):
+    """One render of a source, as a large view walks it."""
+
+    version: int
+    seed: str
+
+
 class SourceImages(TypedDict):
     """The renders of one flow a render's source holds."""
 
     flow: str
-    images: list[CellImage]
+    images: list[SourceImage]
 
 
 class RenderDetail(TypedDict):
-    """One render, its sheet fields, its edits and its source's other renders."""
+    """One render: its sheet fields, edits, videos and its source's other renders."""
 
     flow: str
     version: int
@@ -193,6 +211,7 @@ class RenderDetail(TypedDict):
     seeds: list[str]
     damaged: str | None
     bakes: list[Bake]
+    videos: list[ListedVideo]
     compare: int | None
     targets: list[str]
     source: list[SourceImages]
@@ -217,9 +236,39 @@ class Comparison(TypedDict):
 
 
 class Deleted(TypedDict):
-    """A render's withdrawal."""
+    """A render's withdrawal, or a video taken back."""
 
     deleted: bool
+
+
+class VideoOffer(TypedDict):
+    """Each motion's composed prompt, the clip's shape and a fresh seed."""
+
+    prompts: dict[str, str]
+    size: list[int]
+    fps: int
+    frames: int
+    seed: str
+
+
+class VideoQueued(TypedDict):
+    """The number of the video just queued."""
+
+    k: int
+
+
+class VideoDetail(TypedDict):
+    """One video's record, as its view shows it."""
+
+    state: artifacts.VideoOutcome
+    motion: str | None
+    prompt: str
+    edited: bool
+    seed: str
+    size: list[int]
+    edit: int | None
+    at: str
+    reason: str | None
 
 
 class Budget(TypedDict):
@@ -655,6 +704,10 @@ ANSWERS: dict[str, Any] = {
     f"GET {RENDER}/compare/photo": Comparison,
     f"GET {RENDER}/edit/{{k}}": Bake,
     f"DELETE {RENDER}": Deleted,
+    f"GET {RENDER}/videos/offer": VideoOffer,
+    f"POST {RENDER}/videos": VideoQueued,
+    f"GET {RENDER}/videos/{{n}}": VideoDetail,
+    f"DELETE {RENDER}/videos/{{n}}": Deleted,
     f"GET {REVIEW}": InputDetail,
     f"PUT {REVIEW}/draft": DraftSaved,
     f"POST {REVIEW}/approve": Approval,

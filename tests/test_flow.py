@@ -1326,6 +1326,16 @@ def test_video_pinned_a_changed_byte_moves_the_digest(
     assert videos.recipe_digest(name, tmp_path) != VIDEO_PINNED[name]
 
 
+@pytest.mark.spec("video:recipe:a-retuned-motion-keeps-the-digest")
+def test_video_pinned_a_retuned_motion_keeps_the_digest(tmp_path: Path) -> None:
+    name = "loop-wan"
+    shutil.copytree(videos.VIDEOS_DIR / name, tmp_path / name)
+    with (tmp_path / name / videos.MOTIONS_NAME).open("a") as retuned:
+        retuned.write(" ")
+
+    assert videos.recipe_digest(name, tmp_path) == VIDEO_PINNED[name]
+
+
 @pytest.mark.spec("video:recipe:a-changed-file-fails-the-pin")
 def test_video_pinned_every_tracked_recipe_is_pinned_at_all() -> None:
     assert sorted(VIDEO_PINNED) == videos.tracked_recipes()
