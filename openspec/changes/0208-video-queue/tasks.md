@@ -13,17 +13,21 @@ The phases of [design](design.md): the backend's offer, the CLI's child, the scr
 
 ## 1 — the motions, the sentence about the still, and the offer ① reads: motions, prompt, size line, a new seed
 
-- [ ] 1.1 Add `videos/loop-wan/motions.json` in the form of [D2](design.md#d2), its texts per [D11](design.md#d11).
+- [x] 1.1 Add `videos/loop-wan/motions.json` in the form of [D2](design.md#d2), its texts per [D11](design.md#d11).
   Verify: `test -f videos/loop-wan/motions.json` exits `0`.
-- [ ] 1.2 Add `load_motions` to `isekai/foundation/video.py`; `recipe_digest` skips `motions.json` ([D17](design.md#d17)).
+- [x] 1.2 Add `load_motions` to `isekai/foundation/video.py`; `recipe_digest` skips `motions.json` ([D17](design.md#d17)).
   `test_video_motions_*` binds `video:motions:*`; `test_video_pinned_a_retuned_motion_keeps_the_digest` its recipe key.
   Verify: `uv run pytest tests/test_video.py tests/test_flow.py -k motion` exits `0`.
-- [ ] 1.3 Add the sentence and the composed prompt to `isekai/pipeline/video.py`, per
+- [x] 1.3 Add the sentence and the composed prompt to `isekai/pipeline/video.py`, per
   [the sentence](design.md#the-sentence-about-the-still). Tests `test_video_sentence_*` bind the `video:prompt:*` keys.
   Verify: `uv run pytest tests/test_video.py -k video_sentence` exits `0`.
-- [ ] 1.4 Add `FRAMES` and `offer` to `isekai/pipeline/video.py` ([D19](design.md#d19), [D4](design.md#d4)). A test
+- [x] 1.4 Add `FRAMES` and `offer` to `isekai/pipeline/video.py` ([D19](design.md#d19), [D4](design.md#d4)). A test
   `test_video_offer_*` binds `video:offer:an-offer-carries-a-request` and holds `FRAMES` to the graph's `kept` length.
   Verify: `uv run pytest tests/test_video.py -k video_offer` exits `0`.
+- [ ] 1.5 In `tests/test_sheet_schema.py`, `test_no_second_ordering_is_defined_anywhere_else` leaves
+  `isekai/pipeline/video.py` out of its `hair_silhouette` carriers, its comment saying the video sentence keeps its own
+  order ([D27](design.md#d27)); `field_name_literals` and `ORDERING_CARVE_OUT` stay as they are.
+  Verify: `uv run pytest tests/test_sheet_schema.py` exits `0`.
 
 ## 2 — the request through `isekai video` as the CLI's child, its refusals, and *Take back* through `isekai discard`
 

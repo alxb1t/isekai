@@ -21,6 +21,8 @@ prompt and no sign of which renders have videos.
 - `video`, *A video's prompt is composed from a motion and the still's sheet*: new; the motions and the sentence.
 - `video`, *A video's files sit beside its render*: `isekai show` lists each video.
 - `video`, *A request that would waste a paid clip is refused*: an image deleted as its record lands leaves none.
+- `sheet`, *A schema is a declared field list inside its flow*: the one ordering is the render prompt's; the video
+  sentence keeps its own.
 - `ui`, *A video of an image is made on a screen of its own*: new; *Make a video* and `⇧V`.
 - `ui`, *The app queues and takes back a video through the CLI's child*: new.
 - `ui`, *A render's large view lists its videos, and a queued video has a view of its own*: new; `j` `k`.
@@ -35,6 +37,7 @@ None.
 ### Modified Capabilities
 
 - `video`: motions, the composed prompt, `show`, the refusal of a deleted image.
+- `sheet`: the one field ordering is the render prompt's.
 - `ui`: the video screens of the queue.
 
 ## Impact
@@ -44,6 +47,7 @@ None.
 - `isekai/interface/ui/`: a child runner, routes, shapes, the Hub's and the render's listings.
 - `ui/src/`: the make-a-video screen, the chain, the queued video's view, the Hub's badge.
 - `tests/record.py`, `tests/record/`, `ui/src/wire.ts`: the new routes, regenerated.
+- `tests/test_sheet_schema.py`: the one-ordering check exempts the video sentence's module from its field-name text check.
 - `isekai/README.md`, `isekai/interface/README.md`: the new modules.
 - `ui/design/spec.md`, `docs/`, `README.md`.
 - Card `0206·S3` closes.

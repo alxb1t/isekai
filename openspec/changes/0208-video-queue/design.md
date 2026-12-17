@@ -53,6 +53,7 @@ render view ──⇧V──▶ make a video ──Queue──▶ server ──c
 | [D24](#d24) | the queued video's view is the large view at `…/video/<n>`; the chain nests each video under its image; `j` `k` walk rows that have a view | one view family, as a bake's is | a screen of its own |
 | [D25](#d25) | the Hub tile and the cell modal count every video of the render's seed, whatever its state or source image | the tile is the render's, and a video is numbered per seed | counting made videos alone |
 | [D26](#d26) | `publish` looks for the image again once the record is linked, and unlinks the record when it is gone | the card `0206·S3` is open at this commit: a delete between the check and the link still publishes | closing the card with a test alone |
+| [D27](#d27) | `sheet:schema:field-order-is-declared-once` holds the render prompt alone: the video sentence keeps D12's order, and `test_no_second_ordering_is_defined_anywhere_else` exempts `isekai/pipeline/video.py` from its `hair_silhouette` text check alone | the sentence is prose about the still, in the brief's order; `field_name_literals` still holds the module to no literal ordering | the schema's order in the sentence, which D12's example rules out; hiding the field name from the test |
 
 ### D1
 
@@ -185,6 +186,14 @@ In `publish`, after `create` succeeds: `if not image.is_file()`, `path.unlink(mi
 refusal, as a delete may take the record first. A render's delete unlinks the image before it lists the videos, so it
 leaves none; an edit's delete keeps a window of its own ([Risks](#risks--trade-offs)).
 
+### D27
+
+The change's `sheet` delta restates *A schema is a declared field list inside its flow*: the one ordering is the
+render prompt's, and the video sentence's is its own. In `tests/test_sheet_schema.py`,
+`test_no_second_ordering_is_defined_anywhere_else` leaves `isekai/pipeline/video.py` out of the `carriers` it builds
+from the text `hair_silhouette`, and its comment says why; `field_name_literals`, `ORDERING_CARVE_OUT` and the second
+assertion do not change.
+
 ## The sentence about the still
 
 | part | from the sheet's | written as |
@@ -282,6 +291,7 @@ Tests live at the lowest layer that can fail: pytest and vitest. No test is remo
 |---|---|
 | `tests/test_video.py` | the motions, the sentence, the pronoun, the offer, the image deleted as the record lands |
 | `tests/test_flow.py` | a retuned motion keeps the digest |
+| `tests/test_sheet_schema.py` | the one ordering, the video sentence's module exempt from its text check ([D27](#d27)) |
 | `tests/test_ui_videos.py` (new) | the served offer, queue, the verb's refusal, take back, the detail's list, a damaged record, a video read |
 | `tests/test_run_view.py` | `show` lists each video |
 | `tests/test_ui_library.py` | a render's count |
