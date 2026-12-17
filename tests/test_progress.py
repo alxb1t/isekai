@@ -103,6 +103,9 @@ STEP_CASES: list[tuple[str, str, str]] = [
     ("pod", "ready", '{"step": "pod", "state": "ready"}'),
     ("pod", "lost", '{"step": "pod", "state": "lost"}'),
     ("pod", "refused", '{"step": "pod", "state": "refused"}'),
+    ("models", "starting", '{"step": "models", "state": "starting"}'),
+    ("models", "done", '{"step": "models", "state": "done"}'),
+    ("models", "failed", '{"step": "models", "state": "failed"}'),
     ("teardown", "done", '{"step": "teardown", "state": "done"}'),
     ("teardown", "failed", '{"step": "teardown", "state": "failed"}'),
 ]
@@ -114,6 +117,16 @@ IMAGE_LINES = [
     '{"step": "image", "n": 2, "of": 2, "run": "0d4b7e6fb2a8_portrait", '
     '"digest": "ab12", "flow": "summon-anime-wai", "version": 2, "seed": "42", '
     '"state": "done"}',
+]
+
+# A video's lines name its number, and an unmade one says why.
+VIDEO_LINES = [
+    '{"step": "image", "n": 1, "of": 2, "run": "0d4b7e6fb2a8_portrait", '
+    '"digest": "ab12", "flow": "summon-anime-wai", "version": 2, "seed": "42", '
+    '"video": 1, "state": "done"}',
+    '{"step": "image", "n": 2, "of": 2, "run": "0d4b7e6fb2a8_portrait", '
+    '"digest": "ab12", "flow": "summon-anime-wai", "version": 2, "seed": "42", '
+    '"video": 2, "state": "failed", "message": "not made"}',
 ]
 
 
@@ -247,14 +260,22 @@ def test_a_sessions_step_and_image_lines_are_these_bytes() -> None:
     quiet = Steps(unheard, False)
     quiet.step("pod", "ready")
     quiet.image(render, 2, None)
+    quiet.unmade({**render, "video": 2}, 2, "not made")
     assert unheard.getvalue() == ""
     assert quiet.flag == ()
+
+    videos = _Flushes()
+    made = Steps(videos, True)
+    made.image({**render, "video": 1}, 2, None)
+    made.unmade({**render, "video": 2}, 2, "not made")
+    assert videos.getvalue() == "".join(f"{line}\n" for line in VIDEO_LINES)
+    assert videos.flushed == len(VIDEO_LINES)
 
 
 @pytest.mark.spec_exempt("structural: what an emitter prints, the reader reads back")
 def test_each_line_kind_is_read_back_as_what_built_it() -> None:
     lines = [line for _, _, line in ITEM_CASES + WORK_CASES]
-    lines += [line for _, _, line in STEP_CASES] + IMAGE_LINES
+    lines += [line for _, _, line in STEP_CASES] + IMAGE_LINES + VIDEO_LINES
 
     for line in lines:
         assert progress_line(line) == json.loads(line)
@@ -454,5 +475,10 @@ def test_each_sample_line_is_the_shape_it_declares() -> None:
         assert step["step"] in get_args(StepName)
         assert step["state"] in get_args(StepState)
 
-    for line in IMAGE_LINES:
-        assert list(json.loads(line)) == list(ImageLine.__annotations__)
+    declared = list(ImageLine.__annotations__)
+    for line in IMAGE_LINES + VIDEO_LINES:
+        image = json.loads(line)
+        remaining = iter(declared)
+        assert all(key in remaining for key in image)
+        assert set(declared) - {"video", "message"} <= image.keys()
+        assert image["state"] in get_args(ImageLine.__annotations__["state"])

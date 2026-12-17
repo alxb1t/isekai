@@ -225,13 +225,14 @@ def _stale(video: Video, body: VideoRecord) -> str | None:
 
 
 def _made(video: Video) -> dict[str, object]:
-    """Return what a made video's line names, as a render's image line does."""
+    """Return what a video's line names: a render's image fields, and its number."""
     return {
         "run": video.run.id,
         "digest": video.run.digest,
         "flow": video.flow,
         "version": int(video.group.name),
         "seed": str(video.seed),
+        "video": video.k,
     }
 
 
@@ -348,14 +349,17 @@ def video_pod(
 ) -> int:
     """Return the exit of `body` on a video pod, run once the video's models landed.
 
-    The models land after the endpoint answers and before the pod steps `ready`.
-    When no try lands them the session ends, refused, naming `retry`.
+    The pod steps `ready` when the endpoint answers, then `models` `starting`, then
+    `done`. When no try lands them `models` steps `failed` and the session ends,
+    refused, naming `retry`.
     """
 
     def say(line: str) -> None:
         print(line, file=wired.err)
 
     def landed(session: Pod, client: ComfyTransport, server: str) -> bool:
+        steps.step("pod", "ready")
+        steps.step("models", "starting")
         try:
             land_models(
                 session.ssh,
@@ -365,8 +369,9 @@ def video_pod(
                 pause_s=seams.retry_s,
             )
         except Refusal as refused:
+            steps.step("models", "failed")
             raise Refusal(f"{refused}; `{retry}` lands them in a new session") from None
-        steps.step("pod", "ready")
+        steps.step("models", "done")
         return body(session, client, server)
 
     return in_pod(
@@ -396,10 +401,10 @@ def make_videos(
 
     A video the endpoint fails is recorded `failed`, one a transient failure stops
     stays queued, and either has the endpoint asked again; one whose finish fails
-    keeps its raw file and stays queued. Each goes on to the next video and the body
-    says something failed. An endpoint that no longer answers, or a disk that takes
-    no clip or record, ends the session, naming `retry`, and the videos after it
-    stay queued.
+    keeps its raw file and stays queued. Each has a line saying why, goes on to the
+    next video, and the body says something failed. An endpoint that no longer
+    answers, or a disk that takes no clip or record, ends the session, naming
+    `retry`, and the videos after it stay queued.
     """
 
     def say(line: str) -> None:
@@ -420,11 +425,16 @@ def make_videos(
             "makes every video not yet made"
         )
 
+    def unmade(video: Video, why: str) -> None:
+        say(f"refused: {why}")
+        steps.unmade(_made(video), total, why)
+
     def not_sampled(video: Video, record: VideoRecord, refused: Refusal) -> None:
         if isinstance(refused, TransportFailure) and refused.kind == "transient":
-            say(
-                f"refused: {video.clip}: {refused}; it stays queued, and `{retry}` "
-                "makes it in a new session"
+            unmade(
+                video,
+                f"{video.clip}: {refused}; it stays queued, and `{retry}` "
+                "makes it in a new session",
             )
             return
         try:
@@ -433,7 +443,7 @@ def make_videos(
             raise unwritten(
                 f"{video.clip}: {refused}; it could not be recorded failed", fault
             ) from None
-        say(f"refused: {video.clip}: {refused}; it is recorded failed")
+        unmade(video, f"{video.clip}: {refused}; it is recorded failed")
 
     def body(session: Pod, client: ComfyTransport, server: str) -> bool:
         ran_on = answered(client)
@@ -461,13 +471,14 @@ def make_videos(
             try:
                 finish(video, kept, codec, now=now())
             except UnfinishableClip as fault:
-                say(f"refused: {video.clip} was not finished ({fault})")
+                unmade(video, f"{video.clip} was not finished ({fault})")
                 failed = True
                 continue
             except (Refusal, OSError) as fault:
-                say(
-                    f"refused: {video.clip} was not finished ({fault}); its clip is "
-                    f"kept as {video.raw.name}, and `{retry}` finishes it free"
+                unmade(
+                    video,
+                    f"{video.clip} was not finished ({fault}); its clip is "
+                    f"kept as {video.raw.name}, and `{retry}` finishes it free",
                 )
                 failed = True
                 continue

@@ -29,6 +29,7 @@ from PIL import Image as Picture
 
 from isekai.boundary import gpu
 from isekai.boundary.comfy import ComfyTransport, TransportFailure, read_runtime
+from isekai.boundary.ffmpeg import UnfinishableClip
 from isekai.boundary.gpu import LAND_SCRIPT, LAND_TRIES, Pod, Seams, land_models
 from isekai.boundary.pod_start import POD
 from isekai.foundation.artifacts import (
@@ -362,13 +363,16 @@ def test_the_manifest_is_landed_first(tmp_path: Path) -> None:
     ((argv, options),) = pod.ssh.calls
     assert argv[-1] == LAND_SCRIPT
     assert options["input"] == VIDEO_MODELS.read_bytes()
-    assert pod.ssh.saw == [{"pod": "starting"}]
+    assert pod.ssh.saw == [{"pod": "ready", "models": "starting"}]
     assert pod.bodies == [
-        (f"http://127.0.0.1:{VIDEO_PORT}", json.dumps({"pod": "ready"}))
+        (
+            f"http://127.0.0.1:{VIDEO_PORT}",
+            json.dumps({"pod": "ready", "models": "done"}),
+        )
     ]
     record = pod.record()
     assert record["outcome"] == "done"
-    assert record["steps"] == {"pod": "ready", "teardown": "done"}
+    assert record["steps"] == {"pod": "ready", "models": "done", "teardown": "done"}
 
 
 @pytest.mark.spec("video:landing:three-failures-end-the-session")
@@ -386,7 +390,7 @@ def test_three_failed_landings(tmp_path: Path) -> None:
     record = pod.record()
     assert record["outcome"] == "failed"
     assert "every video stays queued" in record["message"]
-    assert record["steps"] == {"pod": "starting", "teardown": "done"}
+    assert record["steps"] == {"pod": "ready", "models": "failed", "teardown": "done"}
 
 
 # --- a video found, sampled, kept and finished ----------------------------------
@@ -784,8 +788,22 @@ def _made_line(video: Video, n: int) -> dict[str, Any]:
         "flow": FLOW,
         "version": 1,
         "seed": "42",
+        "video": video.k,
         "state": "done",
     }
+
+
+def _unmade_line(video: Video, n: int, message: str) -> dict[str, Any]:
+    return {**_made_line(video, n), "state": "failed", "message": message}
+
+
+def _refused(said: str) -> list[str]:
+    """Return each sentence `said` on standard error after `refused: `."""
+    return [
+        line.removeprefix("refused: ")
+        for line in said.splitlines()
+        if line.startswith("refused: ")
+    ]
 
 
 @pytest.mark.spec("video:making:a-fault-on-the-mac-keeps-the-clip")
@@ -814,7 +832,8 @@ def test_a_fault_on_the_mac_keeps_the_clip_and_goes_on(
     assert not second.raw.exists()
     said = session.err.getvalue()
     assert f"kept as {first.raw.name}, and `{RETRY}` finishes it free" in said
-    assert session.images() == [_made_line(second, 1)]
+    (why,) = _refused(said)
+    assert session.images() == [_unmade_line(first, 1, why), _made_line(second, 2)]
     record = session.record()
     assert record["outcome"] == "failed"
     assert record["images"] == [
@@ -843,7 +862,8 @@ def test_a_failed_video_records_why_and_the_next_is_made(tmp_path: Path) -> None
     assert second.read()["outcome"] == "made"
     # Asked as the endpoint came up, before the first video, and after its failure.
     assert client.stats_calls == 3
-    assert session.images() == [_made_line(second, 1)]
+    (why,) = _refused(session.err.getvalue())
+    assert session.images() == [_unmade_line(first, 1, why), _made_line(second, 2)]
     assert session.record()["outcome"] == "failed"
 
 
@@ -920,10 +940,12 @@ def test_a_failed_video_before_a_silent_endpoint_ends_the_session(
     assert second.read() == queued
     assert _names(first.group) == ["42.png", "42.video-1.json", "42.video-2.json"]
     assert session.opener.closed == 1
-    assert session.images() == []
+    # The failed video's line is printed before the endpoint is asked again.
+    (why,) = _refused(session.err.getvalue())
+    assert session.images() == [_unmade_line(first, 1, why)]
     record = session.record()
     assert record["outcome"] == "failed"
-    assert record["steps"] == {"pod": "ready", "teardown": "done"}
+    assert record["steps"] == {"pod": "ready", "models": "done", "teardown": "done"}
 
 
 # --- the limit and the price ----------------------------------------------------
@@ -1242,6 +1264,59 @@ def test_rented_reports_its_steps_and_each_video(tmp_path: Path) -> None:
     said = session.err.getvalue()
     assert f"made {first.clip}" in said
     assert f"made {second.clip}" in said
+
+
+@pytest.mark.spec("video:record:progress-is-reported")
+def test_progress_names_the_models_and_each_video(tmp_path: Path) -> None:
+    runs, first, second = _two(tmp_path)
+    session = Session([runs])
+
+    assert session.run() == 0
+
+    lines = [progress_line(line) for line in session.out.getvalue().splitlines()]
+    assert lines == [
+        {"step": "pod", "state": "starting"},
+        {"step": "pod", "state": "ready"},
+        {"step": "models", "state": "starting"},
+        {"step": "models", "state": "done"},
+        _made_line(first, 1),
+        _made_line(second, 2),
+        {"step": "teardown", "state": "done"},
+    ]
+    (record,) = session.records()
+    assert record["steps"] == {"pod": "ready", "models": "done", "teardown": "done"}
+
+
+@pytest.mark.spec("video:record:an-unmade-video-is-reported")
+@pytest.mark.parametrize(
+    ("unmade", "said"),
+    [
+        ({"refused": 1}, "it is recorded failed"),
+        ({"dropped": 1}, "it stays queued"),
+        ({}, "was not finished"),
+    ],
+    ids=["failed", "dropped", "unfinished"],
+)
+def test_progress_reports_a_video_left_unmade(
+    unmade: dict[str, int], said: str, tmp_path: Path
+) -> None:
+    runs, first, second = _two(tmp_path)
+    fails = {} if unmade else {first.clip.name: UnfinishableClip("it holds no frame")}
+    session = Session([runs], client=Endpoint(**unmade), codec=FakeCodec(fails=fails))
+
+    assert session.run() == 1
+
+    (why,) = _refused(session.err.getvalue())
+    assert why.startswith(str(first.clip))
+    assert said in why
+    assert session.lines("image") == [
+        _unmade_line(first, 1, why),
+        _made_line(second, 2),
+    ]
+    (record,) = session.records()
+    assert record["images"] == [
+        {"digest": second.run.digest, "flow": FLOW, "version": 1, "seed": "42"}
+    ]
 
 
 @pytest.mark.spec("video:limit:the-limit-is-estimated")

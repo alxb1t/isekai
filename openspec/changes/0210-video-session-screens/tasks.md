@@ -4,7 +4,7 @@ The progress lines first, then the job, the dialog, the drawer, the shell, billi
 
 ## Progress
 
-- [ ] 1 — `render --videos --progress json`: a `models` step and each made video's number · moderate
+- [x] 1 — `render --videos --progress json`: a `models` step and each made video's number · moderate
 - [ ] 2 — the video job slot: the CLI's child, the video volume from `video/`, Stop · hard
 - [ ] 3 — the video quote and ③ the video dialog: rows, tiles with captions, take-out, the estimate, the price, the volume line · hard
 - [ ] 4 — ④ the video session in the drawer, the switch when both run, Stop, done and failed · hard
@@ -14,19 +14,19 @@ The progress lines first, then the job, the dialog, the drawer, the shell, billi
 
 ## 1 — `render --videos --progress json`: a `models` step and each made video's number
 
-- [ ] 1.1 `isekai/interface/progress.py`, per [the lines](design.md#the-lines): `StepName` gains `models`; `ImageLine` gains
+- [x] 1.1 `isekai/interface/progress.py`, per [the lines](design.md#the-lines): `StepName` gains `models`; `ImageLine` gains
   `NotRequired` `video` and `message`, its `state` `done` or `failed`; `Steps.image` prints `video`; add `unmade` to `Steps`.
   Verify: `git grep -q "unmade" -- isekai/interface/progress.py` exits `0`.
-- [ ] 1.2 `tests/test_progress.py`: `STEP_CASES` gains the `models` states `starting`, `done` and `failed`;
+- [x] 1.2 `tests/test_progress.py`: `STEP_CASES` gains the `models` states `starting`, `done` and `failed`;
   `test_each_sample_line_is_the_shape_it_declares` holds an image line's keys as it holds an item line's.
   Verify: `uv run pytest tests/test_progress.py` exits `0`.
-- [ ] 1.3 `isekai/interface/video_session.py`: `_made` names `video`; `video_pod` and its docstring per [D17](design.md#d17);
+- [x] 1.3 `isekai/interface/video_session.py`: `_made` names `video`; `video_pod` and its docstring per [D17](design.md#d17);
   `make_videos` calls `unmade` in `not_sampled`, before `answered`, and where a finish fails ([D18](design.md#d18)).
   Verify: `git grep -q "unmade" -- isekai/interface/video_session.py` exits `0`.
-- [ ] 1.4 `tests/test_video_session.py`: `_made_line` names `video`; `test_the_manifest_is_landed_first`,
+- [x] 1.4 `tests/test_video_session.py`: `_made_line` names `video`; `test_the_manifest_is_landed_first`,
   `test_three_failed_landings` and every other exact `steps` of a video record gain `models`.
   Verify: `uv run pytest tests/test_video_session.py` exits `0`.
-- [ ] 1.5 Add there `test_progress_names_the_models_and_each_video` (`video:record:progress-is-reported`) and
+- [x] 1.5 Add there `test_progress_names_the_models_and_each_video` (`video:record:progress-is-reported`) and
   `test_progress_reports_a_video_left_unmade` (`video:record:an-unmade-video-is-reported`).
   Verify: `uv run pytest tests/test_video_session.py -k progress` exits `0`.
 

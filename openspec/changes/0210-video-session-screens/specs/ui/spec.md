@@ -286,8 +286,9 @@ SHALL clear an alert only when gpunit confirms the pod or volume gone. It SHALL 
 page, `/billing`, which the alert band opens, naming each project's commands. It SHALL show an open volume as a quiet
 item until the end gpunit recorded for its window, and as the alert band after it. A video pod alert or a video volume
 past its window SHALL hold the video session's button and never Render, and a render's alert SHALL never hold video.
-`/billing` SHALL judge each project apart, a running session hiding its own project's state alone. The page SHALL show unknown billing while its first snapshot is pending and an open volume while one is recorded; it
-SHALL say nothing is billing only when every pod and volume is known absent.
+`/billing` SHALL judge each project apart, a running session hiding its own project's state alone. The page SHALL show
+unknown billing while its first snapshot is pending and an open volume while one is recorded; it SHALL say nothing is
+billing only when every pod and volume is known absent.
 
 gpunit already records what it created; reading those records adds no state to disagree with them. Idle, the surface
 reaches nothing. Each project has a pod and a volume of its own, so each alert holds only the work that would add to

@@ -10,6 +10,9 @@ its new digest.
 
 ## [Unreleased]
 
+- `render --videos --progress json` reports the models landing as a step of its own and names each video's number; a
+  video left unmade gets a line saying why, so whoever watches does not take it for running (0210 D17, D18).
+
 ## [0.92.0] - 2026-12-17
 
 Gate: local 1m34s · CI not read under mf-ship · 0.91.0: local 1m40s · CI not read under mf-ship
