@@ -108,10 +108,10 @@ spec('ui:review:bake-waits-for-a-stage-and-then-queues', async () => {
 
 spec('ui:make-video:queue-sends-what-shows', async () => {
   const render = { ...place, version: 1, seed: '7' }
-  const video = { motion: 'breathing', prompt: 'She breathes.', edited: true, seed: '5', edit: 2 }
+  const video = { motion: 'breathing', prompt: 'She breathes.', edited: true, seed: '5', seconds: 5, edit: 2 }
   holds('queueVideo', await sent(() => queueVideo(render, video)))
-  const shown = { state: 'queued' as const, motion: null, prompt: 'She breathes.', edited: true }
-  const record = { ...shown, seed: '5', size: [320, 480] as [number, number], edit: 2, at: 'x', reason: null }
+  const shown = { state: 'queued' as const, motion: null, recipe: 'loop-wan', prompt: 'She breathes.', edited: true }
+  const record = { ...shown, seed: '5', seconds: 5, size: [320, 480] as [number, number], edit: 2, at: 'x', reason: null }
   holds('takeBack', await sent(() => takeBack(render, '1', record)))
 })
 
@@ -119,9 +119,11 @@ spec('ui:make-video:queue-sends-what-shows', async () => {
 const finished = (state: VideoDetail['state']): VideoDetail => ({
   state,
   motion: null,
+  recipe: 'loop-wan',
   prompt: 'She breathes.',
   edited: false,
   seed: '5',
+  seconds: 5,
   size: [320, 480],
   edit: null,
   at: 'x',

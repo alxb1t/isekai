@@ -615,6 +615,7 @@ J10·3  ┌──────────────────────┬
        │                      │ [ Anime illustration, Live2D style, … ]    │
        │                      │ [ Use the composed prompt  ⇧R ]            │
        │                      │ seed 2216093514          [ New seed  ⇧N ]  │
+       │                      │ seconds 5                  [ − - ]  [ + = ] │
        │                      │ 416×608 · 32 fps · 160 frames · 5 s        │
        │                      │ [ Queue ⌘↵ ]  [ Back esc ]                 │  ← Queue is the accent
        └──────────────────────┴────────────────────────────────────────────┘
@@ -646,8 +647,12 @@ J10·7  ┌───────────────────────
 - **The prompt** is composed by the server: the prefix of the motion's recipe, a sentence about the still from the
   approved sheet, then the motion's text, with no model call. A bake takes its render's sheet. An edit is kept for its motion while the screen
   stays; a text equal to the composed one is no edit, and *Use the composed prompt* shows only on an edited motion.
-- **The clip's line** is the backend's: half the still's width and height, 32 fps, 160 frames, 5 s. A still whose sides
-  the recipe cannot take shows the refusal in place of the screen.
+- **The seconds field** opens at the offer's default, 5, and `−` `-` and `+` `=` step it by one within the offer's
+  least and most, 2 to 10. A loop motion caps it at the offer's loop most, 5, and choosing one clamps a longer length to
+  it. *Queue* sends the seconds shown, and the screen holds no bound of its own.
+- **The clip's line** is the backend's: half the still's width and height, 32 fps, the frames as 32 × the seconds, and
+  the seconds, `416×608 · 32 fps · 320 frames · 10 s`. A still whose sides the recipe cannot take shows the refusal in
+  place of the screen.
 - **New seed** draws another seed and keeps the motion and the edits.
 - **Queue** sends what the screen shows and opens the queued video's view. It rents nothing and asks nothing. A refusal
   is the verb's own words, on the screen, with the edits kept.
@@ -700,7 +705,7 @@ J10·14 VIDEO · ON A RENTED GPU                             Make 2 videos
            summon-anime-wai 2 videos                        a tile per video, by flow
            [▒▒×]        [▒▒×]                              × takes the video out
            00003        00003                               its source
-           breathing    hair in a breeze                    its motion
+           breathing    walks away                          its motion
        ESTIMATE  boot 08:00 · models 06:00 · 2 videos · teardown 02:00     28 min
                  limit, at most                                            42:00
                  video/gpunit.toml's ceiling                              120:00
@@ -718,9 +723,9 @@ J10·15 VIDEO SESSION · 2026-10-19 · 1 OF 2 VIDEOS MADE
        ○ teardown
        ○ volume down
        2026-10-19                                            a grid per collection
-       [made]        [running]                               a tile per video, in the order made
+       [made]        [running 2/2]                           a tile per video, in the order made
        00003         00003
-       breathing     hair in a breeze
+       breathing     walks away                              a 10 s chain, its second segment
                                                              [ Stop session now ]
 
 J10·18 ● render 06:41   ● video 12:05                                        app bar
@@ -745,7 +750,8 @@ J10·18 ● render 06:41   ● video 12:05                                      
 - **The job** is `gpunit volume up` in `video/`, `isekai render --videos`, then `volume down` unless the box is
   ticked. When every paid clip is on disk already it opens no volume, and both volume steps read `skipped`.
 - **The drawer** is the render's, showing the video session: elapsed time against its limit, six steps always, and a
-  grid per collection, a tile per video in the order made, reading `waiting`, `running`, `made` or `failed`. A failed
+  grid per collection, a tile per video in the order made, reading `waiting`, `running`, `made` or `failed`. A running
+  chain's tile reads `running 2/2`, its segment of its segments, and a one-pass clip's reads `running`. A failed
   video's words stand under the grids. `h` `l` move among tiles, `j` `k` among collections, `↵` plays a made video
   over the drawer, `space` pauses it, and `esc` closes the player, then the drawer.
 - **Both running**: the drawer's head reads `render ● 06:41 ⇧G │ video ● 12:05 ⇧V`, and either key switches.

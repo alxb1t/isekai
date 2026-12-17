@@ -32,6 +32,7 @@ from isekai.interface.progress import (
     ImageLine,
     ItemLine,
     ItemState,
+    SegmentLine,
     Stage,
     StepLine,
     StepName,
@@ -128,6 +129,13 @@ VIDEO_LINES = [
     '"digest": "ab12", "flow": "summon-anime-wai", "version": 2, "seed": "42", '
     '"video": 2, "state": "failed", "message": "not made"}',
 ]
+
+# A chain's segment line names its video, and has no state.
+SEGMENT_LINE = (
+    '{"step": "segment", "n": 2, "of": 3, "run": "0d4b7e6fb2a8_portrait", '
+    '"digest": "ab12", "flow": "summon-anime-wai", "version": 2, "seed": "42", '
+    '"video": 2}'
+)
 
 
 def _run(tmp_path: Path, name: str, height: int) -> Run:
@@ -270,6 +278,29 @@ def test_a_sessions_step_and_image_lines_are_these_bytes() -> None:
     made.unmade({**render, "video": 2}, 2, "not made")
     assert videos.getvalue() == "".join(f"{line}\n" for line in VIDEO_LINES)
     assert videos.flushed == len(VIDEO_LINES)
+
+
+@pytest.mark.spec("video:record:a-segment-is-reported")
+def test_a_segment_line_names_its_place() -> None:
+    out = _Flushes()
+    steps = Steps(out, True)
+    video = {**json.loads(WORK_CASES[0][2]), "video": 2}
+
+    steps.segment(video, 2, 3)
+
+    assert out.getvalue() == f"{SEGMENT_LINE}\n"
+    assert out.flushed == 1
+    line = json.loads(SEGMENT_LINE)
+    assert list(line) == list(SegmentLine.__annotations__)
+    assert line["step"] in get_args(StepName)
+    assert "state" not in line
+    assert progress_line(SEGMENT_LINE) == line
+    # The twin: a segment is no image, so the session's count stays where it was.
+    steps.image({**video, "video": 1}, 2, None)
+    assert json.loads(out.getvalue().splitlines()[-1])["n"] == 1
+    quiet = _Flushes()
+    Steps(quiet, False).segment(video, 1, 2)
+    assert quiet.getvalue() == ""
 
 
 @pytest.mark.spec_exempt("structural: what an emitter prints, the reader reads back")

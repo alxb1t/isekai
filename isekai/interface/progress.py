@@ -11,8 +11,9 @@ One JSON line per event on stdout, its prose on stderr. Three kinds:
 A verb writes an item line through `Reporter.item`; a session writes step and image
 lines through `Steps`, which reads each `generate` child's render line back through
 `_Images`. A video's image line names its `video` too, and reads `failed` with a
-`message` when the video was left unmade. The app's job loops read every kind through
-`progress_line`.
+`message` when the video was left unmade. A chain's segment line has the image line's
+names and the video's `n` of `of` segments, and no `state`. The app's job loops read
+every kind through `progress_line`.
 This module imports the standard library alone: `python -m isekai` loads it under `-S`.
 """
 
@@ -42,7 +43,8 @@ ItemState = Literal["start", "done", "refused"]
 POD = "pod"
 TEARDOWN = "teardown"
 IMAGE = "image"
-StepName = Literal["pod", "models", "teardown", "image"]
+SEGMENT = "segment"
+StepName = Literal["pod", "models", "teardown", "image", "segment"]
 StepState = Literal["starting", "ready", "lost", "refused", "done", "failed"]
 
 # What an image line names of the image a render landed, after its run.
@@ -84,6 +86,20 @@ class ImageLine(TypedDict):
     video: NotRequired[int]
     state: Literal["done", "failed"]
     message: NotRequired[str]
+
+
+class SegmentLine(TypedDict):
+    """A session's line for the segment of a chain it starts."""
+
+    step: Literal["segment"]
+    n: int
+    of: int
+    run: str | None
+    digest: str | None
+    flow: str | None
+    version: int | None
+    seed: str | None
+    video: int
 
 
 class Recorder(Protocol):
@@ -155,6 +171,11 @@ class Steps:
     def unmade(self, item: Mapping[str, Any], total: int, message: str) -> None:
         """Print the next line, of `total`, for a video left unmade, saying why."""
         self._next(item, total, state=FAILED, message=message)
+
+    def segment(self, item: Mapping[str, Any], n: int, of: int) -> None:
+        """Print the line of segment `n` of `of`, of the video `item` names."""
+        named = {key: item.get(key) for key in ("run", *LANDED, "video")}
+        self._line(step=SEGMENT, n=n, of=of, **named)
 
     def _next(self, item: Mapping[str, Any], total: int, **outcome: str) -> None:
         self._n += 1

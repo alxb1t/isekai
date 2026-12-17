@@ -13,6 +13,8 @@ export interface SessionVideo {
   motion: string | null
   state: 'waiting' | 'made' | 'failed'
   message: string | null
+  segments?: number
+  segment?: number
 }
 
 export interface VideoRow {

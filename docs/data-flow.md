@@ -105,15 +105,17 @@ The clip is a video session's work, `isekai render --videos`, which spends money
 ```
   render.png or <seed>.edit-<k>.png ─ isekai video --prompt ─▶ outputs/NNN/<seed>.video-<k>.json   queued, free
   isekai render --videos ─▶ <seed>.video-<k>.raw.mp4 ─▶ <seed>.video-<k>.mp4                        the paid step
+                            or, past 5 s, raw-<n>.mp4 per segment ─ join ─▶ the same .mp4          a chain
   a failed video ─ isekai video --again ─▶ queued
   <seed>.video-<k>.mp4 ─ isekai discard ─▶ that video's files go
 ```
 
 **`isekai video <image> --prompt <text>`** takes a render or a baked edit's image and the whole prompt. `--motion`
-keeps a motion's name, `--edited` records that a person edited the prompt, and `--seed` repeats a sampling seed, else
-one is drawn. Before anything is written it refuses a blank prompt, an edit with no image, an image with a side the
-size rule of the recipe's `video.json` cannot take, a video that already holds the same image, prompt and seed, and an
-image deleted meanwhile.
+keeps a motion's name, `--edited` records that a person edited the prompt, `--seed` repeats a sampling seed, else
+one is drawn, and `--seconds` sets the length, a whole number from 2 to 10 and 5 by default. Before anything is written
+it refuses a blank prompt, an edit with no image, an image with a side the size rule of the recipe's `video.json`
+cannot take, seconds outside 2 to 10 or past 5 for a loop, a video that already holds the same image, prompt and seed,
+and an image deleted meanwhile.
 
 **The motion picks the recipe.** A name in `videos/loop-wan/motions.json` takes `loop-wan`, a loop, and one in
 `videos/oneway-wan/motions.json` takes `oneway-wan`, a clip that ends in a new pose. With no motion, or a name neither
@@ -132,10 +134,11 @@ and *Make another* opens the make-a-video screen filled from it. A made video wh
 app derives the word, and the record still says `made`.
 
 **A video's files** sit in its render's group: the record `<seed>.video-<k>.json`, which the request writes, the pod's
-clip `<seed>.video-<k>.raw.mp4` and the video `<seed>.video-<k>.mp4`. `k` counts per seed, so a video of an edit's
+clip `<seed>.video-<k>.raw.mp4`, or one clip `<seed>.video-<k>.raw-<n>.mp4` per segment of a chain, and the video
+`<seed>.video-<k>.mp4`. `k` counts per seed, so a video of an edit's
 image counts on its render's seed. A video is named by its `.mp4` path, on disk or not. The record holds the recipe and
-its digest, the source image and its digest, the size, the prompt and the seed, and an `outcome`: `queued`, `made` or
-`failed`.
+its digest, the source image and its digest, the size, the prompt, the seed and the seconds, and an `outcome`:
+`queued`, `made` or `failed`. A record with no seconds reads as 5.
 
 **`isekai video --again <video>`** queues a failed video again, under its own number, prompt and seed, unless its recipe
 has changed since the request. `show` lists each
@@ -151,7 +154,13 @@ keeps one out, and `--limit` bounds the session.
       └─ something queued ─▶ quote ─▶ record ─▶ pod ─▶ land models ─▶ each video ─▶ teardown       paid
 
   each video:  still ─▶ pod ─▶ raw.mp4 on disk ─▶ colour match · loop blend, a loop's ─▶ mp4 ─▶ made
+
+  a chain:     still ─▶ pod ─▶ raw-1.mp4 ─▶ its last frame ─▶ pod ─▶ raw-2.mp4 …   each kept before it is read
+               every raw-<n>.mp4 ─▶ join, dropping each later first frame ─▶ one colour match ─▶ mp4 ─▶ made
 ```
+
+A video of `s` seconds is ⌈`s` ÷ 5⌉ segments of an equal split, so a clip of 5 s or less is one pass. The quote counts
+each segment as a video, and a drawer tile reads `running 2/2` while a chain's second segment runs.
 
 Before it rents it reads every video's record, and refuses the whole session for one it cannot read, a source gone or
 changed, or a queued video's changed recipe. A raw clip on disk is finished first, and one that cannot be finished stops

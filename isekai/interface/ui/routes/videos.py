@@ -25,7 +25,7 @@ from isekai.interface.ui.videos import (
     standing,
     take_back,
 )
-from isekai.pipeline.video import offer, whole_record
+from isekai.pipeline.video import offer, seconds_of, whole_record
 
 VIDEOS = "/api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos"
 
@@ -41,14 +41,14 @@ def _argument(value: object) -> TypeGuard[str]:
     return True
 
 
-def _asked(payload: dict[str, Any]) -> tuple[str, str, bool, int, int | None]:
-    """Return a queue body's motion, prompt, edited mark, seed and bake number.
+def _asked(payload: dict[str, Any]) -> tuple[str, str, bool, int, int, int | None]:
+    """Return a queue body's motion, prompt, edited mark, seed, seconds and edit.
 
     What the child could not be passed, or its parser would not read, is refused
     by the key that holds it. A body naming no `edit` asks of the render.
     """
     _needs(payload, VIDEO_KEYS)
-    motion, prompt, edited, seed = (payload[key] for key in VIDEO_KEYS)
+    motion, prompt, edited, seed, seconds = (payload[key] for key in VIDEO_KEYS)
     edit = payload.get("edit")
     if not _argument(motion):
         raise Refusal("motion is the motion's name; send it as text")
@@ -56,7 +56,9 @@ def _asked(payload: dict[str, Any]) -> tuple[str, str, bool, int, int | None]:
         raise Refusal("prompt is the video's whole prompt; send it as text")
     if not isinstance(edited, bool):
         raise Refusal("edited says whether a person edited the prompt; send a boolean")
-    return motion, prompt, edited, _sampling_seed(seed), _edit_number(edit)
+    if not _whole(seconds):
+        raise Refusal("seconds is the video's length; send a whole number")
+    return motion, prompt, edited, _sampling_seed(seed), seconds, _edit_number(edit)
 
 
 def _sampling_seed(seed: object) -> int:
@@ -137,11 +139,16 @@ class VideoRoutes:
         payload: dict[str, Any],
     ) -> dict[str, Any]:
         """Queue the video the body asks for by `isekai video`; answer its number."""
-        motion, prompt, edited, sampling_seed, edit = _asked(payload)
+        motion, prompt, edited, sampling_seed, seconds, edit = _asked(payload)
         named = None if edit is None else str(edit)
         image, _ = self._image(collection, digest, flow, version, seed, named)
         k = queue(
-            image, motion=motion, prompt=prompt, edited=edited, seed=sampling_seed
+            image,
+            motion=motion,
+            prompt=prompt,
+            edited=edited,
+            seed=sampling_seed,
+            seconds=seconds,
         )
         return {"k": k}
 
@@ -184,9 +191,11 @@ class VideoRoutes:
         return {
             "state": state,
             "motion": body.get("motion"),
+            "recipe": body["recipe"],
             "prompt": body["prompt"],
             "edited": body["edited"],
             "seed": str(body["seed"]),
+            "seconds": seconds_of(body),
             "size": body["size"],
             "edit": source_edit(body["source"]),
             "at": body["at"],

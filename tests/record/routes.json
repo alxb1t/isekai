@@ -295,7 +295,9 @@
   "GET /api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos/offer": {
     "shape": {
       "fps": "int",
-      "frames": "int",
+      "least": "int",
+      "loop_most": "int",
+      "most": "int",
       "prompts": {
         "a blink and a smile": "str",
         "a slight head tilt": "str",
@@ -322,6 +324,7 @@
         "walks toward the camera": "str",
         "waves": "str"
       },
+      "seconds": "int",
       "seed": "str",
       "size": [
         "int"
@@ -337,6 +340,8 @@
       "motion": "str",
       "prompt": "str",
       "reason": "null",
+      "recipe": "str",
+      "seconds": "int",
       "seed": "str",
       "size": [
         "int"
@@ -853,6 +858,7 @@
               "name": "str",
               "run": "str",
               "seed": "str",
+              "segments": "int",
               "state": "str",
               "version": "int",
               "video": "int"

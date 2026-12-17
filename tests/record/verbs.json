@@ -1393,6 +1393,19 @@
         "action": "store",
         "choices": null,
         "default": null,
+        "dest": "seconds",
+        "flags": [
+          "--seconds"
+        ],
+        "metavar": null,
+        "nargs": null,
+        "required": false,
+        "type": "int"
+      },
+      {
+        "action": "store",
+        "choices": null,
+        "default": null,
         "dest": "again",
         "flags": [
           "--again"

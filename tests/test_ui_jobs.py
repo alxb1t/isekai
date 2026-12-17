@@ -54,6 +54,8 @@ from isekai.interface.ui.routes.rendering import cell_event  # noqa: E402
 from isekai.interface.ui.session_job import (  # noqa: E402
     VIDEO_VOLUME_DOWN,
     moved,
+    placed,
+    rents,
     video_command,
 )
 from isekai.interface.ui.shapes import EVENTS, UNRECORDED  # noqa: E402
@@ -1776,9 +1778,11 @@ def test_the_cell_event_fits_its_declaration(tmp_path: Path) -> None:
 # --- video ----------------------------------------------------------------------
 
 
-def _listed(run: Run, k: int, collection: str = "b") -> SessionVideo:
+def _listed(
+    run: Run, k: int, collection: str = "b", segments: int | None = None
+) -> SessionVideo:
     """Return video `k` of `run`'s seed 7 under version 1, `waiting`, as quoted."""
-    return SessionVideo(
+    video = SessionVideo(
         collection=collection,
         run=run.id,
         digest=run.digest,
@@ -1792,6 +1796,9 @@ def _listed(run: Run, k: int, collection: str = "b") -> SessionVideo:
         state="waiting",
         message=None,
     )
+    if segments is not None:
+        video["segments"] = segments
+    return video
 
 
 def _group(run: Run) -> Path:
@@ -1881,6 +1888,16 @@ def test_video_job_of_paid_clips_alone_opens_no_volume(tmp_path: Path) -> None:
 
     assert rented.read_text().splitlines()[0] == "volume up --yes"
 
+    # A chain short of one segment's clip rents too, and one holding each is free.
+    chain = [_listed(ada, 3, segments=2)]
+    (_group(ada) / "7.video-3.raw-1.mp4").write_bytes(b"paid")
+
+    assert rents(chain, {"b": folder})
+
+    (_group(ada) / "7.video-3.raw-2.mp4").write_bytes(b"paid")
+
+    assert not rents(chain, {"b": folder})
+
 
 # A video session's child: the pod and the models, one video made, the next unmade.
 FILMED = (
@@ -1926,6 +1943,54 @@ def test_video_job_lines_move_its_videos(tmp_path: Path) -> None:
     # The quote's list is the caller's: the job moves its own copy.
     assert [one["state"] for one in videos] == ["waiting", "waiting"]
     assert faults(EVENTS["job"], shape(slot), "") == []
+
+
+# A video session's child running a chain: a segment line, then an image line.
+SEGMENTED = (
+    "import json, sys\n"
+    "def line(**named): print(json.dumps(named), flush=True)\n"
+    "named = dict(run=sys.argv[1], digest=sys.argv[2], flow=sys.argv[3], version=1, "
+    "seed='7')\n"
+    "line(step='segment', n=1, of=2, **named, video=1)\n"
+    "line(step='segment', n=2, of=2, **named, video=1)\n"
+    "line(step='image', n=1, of=2, **named, video=1, state='done')\n"
+    "line(step='segment', n=1, of=2, **named, video=2)\n"
+)
+
+
+@pytest.mark.spec("ui:video-drawer:a-chains-tile-names-its-segment")
+def test_video_job_a_segment_line_names_the_running_segment(tmp_path: Path) -> None:
+    folder, (ada,) = _collection(tmp_path, "ada.jpg")
+    jobs = _filming(
+        tmp_path / "acts",
+        video=lambda limit, roots, session: [
+            sys.executable,
+            "-c",
+            SEGMENTED,
+            ada.id,
+            ada.digest,
+            FLOW,
+        ],
+    )
+
+    videos = [_listed(ada, 1, segments=2), _listed(ada, 2, segments=2)]
+    jobs.video({"b": folder}, limit=1500, videos=videos, keep_open=False)
+    jobs.wait("video", WAIT)
+
+    slot = jobs.slot("video") or {}
+    session = slot["session"]
+    # An image line clears the made video's segment; the next runs its first.
+    assert [(one["state"], one.get("segment")) for one in session["videos"]] == [
+        ("made", None),
+        ("waiting", 1),
+    ]
+    assert "segment" not in session["steps"]
+    assert faults(EVENTS["job"], shape(slot), "") == []
+    # The twin: a segment line naming no waiting video places none.
+    named = {"digest": ada.digest, "flow": FLOW, "version": 1, "seed": "7"}
+    assert not placed(videos, {**named, "video": 3, "step": "segment", "n": 1})
+    assert placed(videos, {**named, "video": 1, "step": "segment", "n": 2})
+    assert videos[0].get("segment") == 2
 
 
 @pytest.mark.spec("ui:video-job:a-line-moves-its-video")

@@ -3,12 +3,13 @@
 A render and a video session are the rented kinds of job: each opens its project's
 volume, runs `isekai render` as a child and closes the volume unless kept, through
 the one loop of `jobs.py`. `RENTED` holds what differs between the two. A video
-session's image line moves the video it names.
+session's image line moves the video it names, and its segment line places it.
 
 ```
 render --limit … --session … --progress json <runs>…           the render
 render --videos --limit … --session … --progress json <runs>…  the video session
 {"step": "image", …, "video": 2, "state": "failed"} ─▶ that video reads failed
+{"step": "segment", "n": 2, "of": 2, …, "video": 2} ─▶ that video's segment is 2
 ```
 """
 
@@ -18,8 +19,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from isekai.foundation.run import VIDEO_RAW, Run, group_of, video_file
-from isekai.interface.progress import ARGUMENT, DONE, IMAGE, LANDED
+from isekai.foundation.run import VIDEO_RAW, Run, group_of, segment_file, video_file
+from isekai.interface.progress import ARGUMENT, DONE, IMAGE, LANDED, SEGMENT
 from isekai.interface.render import REFUSALS
 from isekai.interface.ui.library import LOG, RUNS
 from isekai.interface.ui.shapes_video import SessionVideo
@@ -108,53 +109,95 @@ def video_command(limit: int, roots: Sequence[Path], session: str) -> list[str]:
 
 
 def rents(videos: Sequence[SessionVideo], folders: Mapping[str, Path]) -> bool:
-    """Return whether any of `videos` lacks its paid clip, so a pod is rented.
+    """Return whether any of `videos` lacks a paid clip, so a pod is rented.
 
-    A clip on disk is finished free, before anything is rented. `folders` maps each
-    collection to its folder.
+    A video with every clip it calls for on disk is finished free, before anything
+    is rented. `folders` maps each collection to its folder.
     """
     return any(
-        not _raw(video, folders[video["collection"]]).is_file() for video in videos
+        not all(raw.is_file() for raw in _raws(video, folders[video["collection"]]))
+        for video in videos
     )
 
 
-def _raw(video: SessionVideo, folder: Path) -> Path:
-    """Return the path of `video`'s paid clip in collection `folder`."""
+def _raws(video: SessionVideo, folder: Path) -> list[Path]:
+    """Return the paths of `video`'s paid clips in collection `folder`, one a segment.
+
+    e.g. one pass -> [7.video-1.raw.mp4]; two -> [7.video-1.raw-1.mp4, ….raw-2.mp4]
+    """
     run = Run(video["run"], folder / RUNS / video["run"])
     group = group_of(run, video["flow"], video["version"])
-    return video_file(group, int(video["seed"]), video["video"], VIDEO_RAW)
+    seed, k = int(video["seed"]), video["video"]
+    segments = video.get("segments", 1)
+    if segments == 1:
+        return [video_file(group, seed, k, VIDEO_RAW)]
+    return [segment_file(group, seed, k, n) for n in range(1, segments + 1)]
+
+
+# What names a listed video in a child's line; the line names no collection.
+NAMED = ("digest", "flow", "version", "seed", "video")
+
+
+def _named(
+    videos: Sequence[SessionVideo], line: Mapping[str, Any]
+) -> SessionVideo | None:
+    """Return the first video still `waiting` that `line` names, or None."""
+    return next(
+        (
+            video
+            for video in videos
+            if video["state"] == "waiting"
+            and all(video[key] == line.get(key) for key in NAMED)
+        ),
+        None,
+    )
 
 
 def moved(videos: Sequence[SessionVideo], line: Mapping[str, Any]) -> bool:
     """Move the video an image `line` names to its outcome; return whether one moved.
 
     The line names no collection, so the first listed video with its names still
-    `waiting` takes it.
+    `waiting` takes it, and its running segment is cleared.
     e.g. {"digest": "ab12", "flow": "f", "version": 1, "seed": "7", "video": 2,
          "state": "failed", "message": "…"} -> that video reads failed, with "…"
     """
-    keys = ("digest", "flow", "version", "seed", "video")
-    for video in videos:
-        if video["state"] == "waiting" and all(
-            video[key] == line.get(key) for key in keys
-        ):
-            made = line.get("state") == DONE
-            video["state"] = "made" if made else "failed"
-            message = line.get("message")
-            video["message"] = None if made or message is None else str(message)
-            return True
-    return False
+    video = _named(videos, line)
+    if video is None:
+        return False
+    made = line.get("state") == DONE
+    video["state"] = "made" if made else "failed"
+    message = line.get("message")
+    video["message"] = None if made or message is None else str(message)
+    video.pop("segment", None)
+    return True
+
+
+def placed(videos: Sequence[SessionVideo], line: Mapping[str, Any]) -> bool:
+    """Place the video a segment `line` names at its segment; return whether one was.
+
+    e.g. {"step": "segment", "n": 2, "of": 2, "digest": "ab12", "flow": "f",
+         "version": 1, "seed": "7", "video": 2} -> that video's `segment` is 2
+    """
+    video = _named(videos, line)
+    if video is None:
+        return False
+    video["segment"] = int(line["n"])
+    return True
 
 
 def take(session: dict[str, Any], line: Mapping[str, Any], now: str) -> None:
     """Take one line of a rented session's child into `session`, read at `now`.
 
     A step line sets its step; an image line lands its image, or moves a video
-    session's video, whose `since` is when its last line was read.
+    session's video, and a segment line sets none and places that video's segment.
+    A video session's `since` is when its last line was read.
     """
     if "videos" in session:
         session["since"] = now
-    if line.get("step") != IMAGE:
+    if line.get("step") == SEGMENT:
+        if "videos" in session:
+            placed(session["videos"], line)
+    elif line.get("step") != IMAGE:
         session["steps"][str(line.get("step"))] = line.get("state")
     elif "videos" in session:
         moved(session["videos"], line)

@@ -10,6 +10,28 @@ its new digest.
 
 ## [Unreleased]
 
+## [0.95.0] - 2026-12-17
+
+Gate: local 1m37s · CI not read under mf-ship · 0.94.0: local 1m34s · CI not read under mf-ship
+
+- A video has a length: `isekai video --seconds` takes 2 to 10 whole seconds, a loop at most 5, and the record holds
+  them, a record with none reading as 5. `--again` keeps the length, the offer carries it and its bounds (0212 D1).
+- A pass's length is set in the pinned graph by role, `loop`, `kept` and a ring's `unseamed` (0212 D2, D3).
+- Both recipes are re-pinned, their manifests alone changed, so a queued video of either is stale: `loop-wan` at
+  `2911bff9bf0216a06f4a008a44a06405ad3a74c81ba3afca47759c5e17420ee5`, `oneway-wan` at
+  `3aa1772e55596259d367686603f74eed25a4399ded79de552341a01e4ff45374`.
+- A video past 5 s is a chain: each segment starts from the last frame of the one before and is kept as
+  `<seed>.video-<k>.raw-<n>.mp4` before it is read, and a stopped session resumes at the first not kept (0212 D4).
+- The finish joins a chain's clips, each later one without its first frame, then matches the whole (0212 D5); the
+  byte-writer guard names `keep` as the one writer of `isekai/pipeline/video.py` (0212 D9).
+- A chain says `segment n/of` on stderr and prints a `segment` line before each segment, and the app's job places the
+  running segment of its video (0212 D6). A video is quoted as its segments, a recorded duration taken a segment (0212 D7).
+- The make-a-video screen has a seconds field, stepped by `-` and `=` within the offer's bounds and held to a loop's
+  most for a loop motion; the queue sends it and the shape line reads fps × seconds. The offer holds no frame count, and
+  a chain's drawer tile reads `running n/m` (0212 D6, D8).
+- The documents say it: D78 names a video's length and each segment's `raw-<n>` clip, J10 shows the seconds field and
+  `running 2/2`, and the READMEs and `docs/` name the chain, the join and both recipes' roles (0212 D1, D4, D5, D8).
+
 ## [0.94.0] - 2026-12-17
 
 Gate: local 1m34s · CI not read under mf-ship · 0.93.0: local 1m43s · CI not read under mf-ship

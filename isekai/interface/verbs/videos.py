@@ -8,7 +8,7 @@ from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import RUNS_ROOT, command
 from isekai.interface.verbs.common import Verb, _seed
 from isekai.interface.wiring import Wiring
-from isekai.pipeline.video import again, request
+from isekai.pipeline.video import LEAST, LOOP_MOST, MOST, SECONDS, again, request
 
 
 def run_video(args: argparse.Namespace, wired: Wiring) -> int:
@@ -27,6 +27,7 @@ def run_video(args: argparse.Namespace, wired: Wiring) -> int:
             ("--recipe", args.recipe),
             ("--edited", args.edited or None),
             ("--seed", args.seed),
+            ("--seconds", args.seconds),
         )
         if value is not None
     ]
@@ -55,6 +56,7 @@ def run_video(args: argparse.Namespace, wired: Wiring) -> int:
                 rng=wired.rng,
                 now=datetime.now(UTC),
                 recipe=args.recipe,
+                seconds=SECONDS if args.seconds is None else args.seconds,
             ).record
         else:
             done, record = "queued again", again(target, now=datetime.now(UTC))
@@ -95,6 +97,13 @@ def video_arguments(parser: argparse.ArgumentParser) -> None:
         type=_seed,
         default=None,
         help="repeat this sampling seed (default: drawn)",
+    )
+    parser.add_argument(
+        "--seconds",
+        type=int,
+        default=None,
+        help=f"the video's length in whole seconds, {LEAST} to {MOST}, and at most "
+        f"{LOOP_MOST} for a loop (default: {SECONDS})",
     )
     parser.add_argument(
         "--again",

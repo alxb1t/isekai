@@ -129,6 +129,8 @@ const GLYPHS: Record<string, string> = {
   Backslash: '\\',
   Slash: '/',
   Semicolon: ';',
+  Minus: '-',
+  Equal: '=',
 }
 
 /** Return how a key is written in a hint. e.g. {code: 'KeyH', shift: true} -> "⇧H" */

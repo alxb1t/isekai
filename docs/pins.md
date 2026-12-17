@@ -101,6 +101,8 @@ diff is what to review.
 - **A video recipe.** Update `VIDEO_PINNED` in `tests/test_flow.py` and name the new digest in `CHANGELOG.md`
   ([D78](decisions.md#d78--a-video-is-requested-free-and-lives-and-dies-with-its-render)). Its `motions.json` is
   outside the digest, so retuning a motion re-pins nothing: a record keeps the whole prompt it was queued with.
+  Both recipes, `loop-wan` and `oneway-wan`, name in `video.json` the roles that set a graph's length for a video of
+  2 to 10 s, `kept` and `loop` and, for `loop-wan`, `unseamed`, so a role moved is a re-pin of that recipe.
 
 ## Not pinned
 

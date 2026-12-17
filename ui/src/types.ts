@@ -82,6 +82,7 @@ export interface VideoAsk {
   prompt: string
   edited: boolean
   seed: string
+  seconds: number
   edit: number | null
 }
 

@@ -4,7 +4,7 @@
     "version": 1
   },
   "recipe": "loop-wan",
-  "recipe_digest": "ced7a9f32ec24c857a565ad9d19358838feb949d3a205f852950de864c875b5d",
+  "recipe_digest": "2911bff9bf0216a06f4a008a44a06405ad3a74c81ba3afca47759c5e17420ee5",
   "source": "42.png",
   "source_sha256": "<sha256 of 42.png>",
   "size": [
@@ -16,5 +16,6 @@
   "edited": false,
   "seed": 5,
   "outcome": "queued",
-  "at": "2026-10-24T09:12:00Z"
+  "at": "2026-10-24T09:12:00Z",
+  "seconds": 5
 }

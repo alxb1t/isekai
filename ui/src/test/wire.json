@@ -48,7 +48,7 @@
       "builder": "queueVideo",
       "method": "POST",
       "path": "/api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos",
-      "keys": ["motion", "prompt", "edited", "seed", "edit"],
+      "keys": ["motion", "prompt", "edited", "seed", "seconds", "edit"],
       "server": "VIDEO_KEYS",
       "optional": ["edit"]
     },

@@ -41,7 +41,8 @@ hub ─ ⇧V ─▶ quote ─▶ confirm ─▶ volume up in video/ ─▶ rende
   is on disk, and disabled while a video session of any process holds a collection. `POST /api/videos/session` rents:
   it quotes again, refuses a longer limit or another count of videos, then runs `gpunit volume up` in `video/`,
   `isekai render --videos …` and `volume down` unless kept, opening no volume when every paid clip is on disk. Stop
-  is `POST /api/jobs/video/stop`. The slot holds the videos as quoted, moved by the child's lines; while it runs, a
+  is `POST /api/jobs/video/stop`. The slot holds the videos as quoted, moved by the child's lines, a chain's `segment`
+  line setting the running segment of the video it names; while it runs, a
   delete of a render with videos, an approval's cancel and a video's take-back, discard and queue-again in its
   collections are refused.
 - **Delete** on a render's large view, `⇧⌫`, asks first; Yes is `DELETE …/renders/{digest}/{flow}/{version}/{seed}`, refused

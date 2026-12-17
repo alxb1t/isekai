@@ -217,7 +217,10 @@ export interface VideoOffer {
   recipes: Record<string, string>
   size: number[]
   fps: number
-  frames: number
+  seconds: number
+  least: number
+  most: number
+  loop_most: number
   seed: string
 }
 
@@ -228,9 +231,11 @@ export interface VideoQueued {
 export interface VideoDetail {
   state: 'queued' | 'made' | 'failed' | 'missing'
   motion: string | null
+  recipe: string
   prompt: string
   edited: boolean
   seed: string
+  seconds: number
   size: number[]
   edit: number | null
   at: string

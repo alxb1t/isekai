@@ -65,6 +65,8 @@ BYTE_WRITERS = {
     "isekai/pipeline/video.py": "a video's raw clip, as the pod gave it",
     "isekai/shared/ink.py": "an ink layer's image",
 }
+# The one function of a module above that may call it, where the module names one.
+BYTE_FUNCTIONS = {"isekai/pipeline/video.py": "keep"}
 
 
 # --- the golden bytes ---------------------------------------------------------
@@ -380,20 +382,40 @@ def test_the_check_catches_a_kind_with_no_golden(tmp_path: Path) -> None:
 def json_writers(root: Path) -> set[str]:
     """Return every module under `root/isekai` that writes a run file by hand.
 
-    A call to `write_atomically` counts unless the module is in `BYTE_WRITERS`.
+    A call to `write_atomically` counts unless the module is in `BYTE_WRITERS` and,
+    where `BYTE_FUNCTIONS` names its function, the call is in that function.
     e.g. a module calling `write_json(...)` -> `isekai/pipeline/sheet.py`
     """
     found: set[str] = set()
     for name, tree in _modules(root):
         if name == CONTRACT:
             continue
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
-            called = _called(node.func)
-            if called == WRITER or (called == BYTE_WRITER and name not in BYTE_WRITERS):
+        allowed = BYTE_FUNCTIONS.get(name)
+        for called, inside in _calls(tree):
+            loose = name not in BYTE_WRITERS or allowed not in (None, inside)
+            if called == WRITER or (called == BYTE_WRITER and loose):
                 found.add(name)
     return found
+
+
+def _calls(tree: ast.Module) -> Iterator[tuple[str | None, str | None]]:
+    """Yield each call's name with the innermost function it is in, None at the top.
+
+    e.g. `write_atomically(p, b)` in `def keep()` -> ("write_atomically", "keep")
+    """
+
+    def walk(
+        node: ast.AST, inside: str | None
+    ) -> Iterator[tuple[str | None, str | None]]:
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
+                yield from walk(child, child.name)
+                continue
+            if isinstance(child, ast.Call):
+                yield _called(child.func), inside
+            yield from walk(child, inside)
+
+    yield from walk(tree, None)
 
 
 def _modules(root: Path) -> Iterator[tuple[str, ast.Module]]:
@@ -455,6 +477,29 @@ def test_the_check_catches_a_byte_writer_outside_its_table(tmp_path: Path) -> No
         "isekai/pipeline/loose.py",
         "isekai/shared/dotted.py",
     }
+
+
+@pytest.mark.spec_exempt("structural: twin of test_only_the_contract_writes_a_run_file")
+@pytest.mark.parametrize(
+    ("text", "caught"),
+    [
+        ("def keep(p, b):\n    write_atomically(p, b)\n", False),
+        ("def sample(p, b):\n    write_atomically(p, b)\n", True),
+        ("def keep(p, b):\n    def inner():\n        write_atomically(p, b)\n", True),
+        ("write_atomically(p, b)\n", True),
+    ],
+    ids=["its-function", "another", "nested", "module"],
+)
+def test_the_check_catches_a_byte_write_outside_its_function(
+    text: str, caught: bool, tmp_path: Path
+) -> None:
+    ((name, function),) = BYTE_FUNCTIONS.items()
+    assert function == "keep"
+    path = tmp_path / name
+    path.parent.mkdir(parents=True)
+    path.write_text(text)
+
+    assert json_writers(tmp_path) == ({name} if caught else set())
 
 
 # --- the annotation -----------------------------------------------------------

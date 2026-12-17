@@ -53,6 +53,7 @@ from isekai.foundation.run import (
     video_at,
     video_file,
     video_numbers,
+    video_segments,
 )
 
 
@@ -201,8 +202,13 @@ def _videos_of(group: Path, seed: int, edits: Iterable[int]) -> list[int]:
         clip = video_file(group, seed, number, VIDEO_CLIP)
         if not record.is_file():
             # A pod's clip alone is no video's path, so `discard` cannot take it.
-            raw = shlex.quote(str(video_file(group, seed, number, VIDEO_RAW)))
-            fix = discard_remedy(clip) if clip.is_file() else f"delete {raw}"
+            raw = video_file(group, seed, number, VIDEO_RAW)
+            raws = [
+                *([raw] if raw.is_file() else []),
+                *video_segments(group, seed, number),
+            ]
+            named = " ".join(shlex.quote(str(path)) for path in raws)
+            fix = discard_remedy(clip) if clip.is_file() else f"delete {named}"
             raise Refusal(
                 f"video {number} of {seed} has no record, so the image it was made "
                 f"from is unknown; {fix}"
@@ -278,7 +284,7 @@ def discard_edit(image: Path) -> list[Path]:
 
 
 def discard_video(clip: Path) -> list[Path]:
-    """Delete a video's clip, pod's clip and record; return each path gone, absolute.
+    """Delete a video's clip, pod's clips and record; return each path gone, absolute.
 
     A path naming no video is refused, nothing deleted.
     e.g. 42.video-1.mp4, still queued -> [.../42.video-1.json]

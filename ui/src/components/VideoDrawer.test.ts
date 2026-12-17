@@ -18,6 +18,7 @@ import {
 } from '../videoSession'
 import type { Job, JobSession } from '../wire'
 import type { SessionVideo } from '../wireVideo'
+import drawer from './VideoDrawer.vue?raw'
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -100,6 +101,27 @@ spec('ui:video-drawer:the-steps-and-tiles-follow-the-job', () => {
   const two = session([video(1, 'made'), video(1, 'waiting', 'b'), video(2)], ready)
   expect(sessionGrids(two, true).map((one) => one.collection)).toEqual(['a', 'b'])
   expect(states(two, true)).toEqual([['made', 'waiting'], ['running']])
+})
+
+spec('ui:video-drawer:a-chains-tile-names-its-segment', () => {
+  const ready = { 'volume up': 'done', pod: 'ready', models: 'done' }
+  const said = (videos: SessionVideo[], running = true) =>
+    sessionGrids(session(videos, ready), running).flatMap((one) => one.tiles.map((tile) => tile.said))
+
+  // The running video reports its second of two segments: its tile reads it.
+  expect(said([{ ...video(1), segments: 2, segment: 2 }])).toEqual(['running 2/2'])
+  // A video of one pass has no segment line, and a chain not yet reporting names none.
+  expect(said([{ ...video(1), segments: 1 }])).toEqual(['running'])
+  expect(said([{ ...video(1), segments: 2 }])).toEqual(['running'])
+  // Only the running tile names a segment, and a made one reads its state.
+  expect(said([{ ...video(1, 'made'), segments: 2 }, { ...video(2), segments: 2, segment: 1 }])).toEqual([
+    'made',
+    'running 1/2',
+  ])
+  expect(said([video(1), { ...video(2), segments: 2, segment: 1 }])).toEqual(['running', 'waiting'])
+
+  // The drawer draws the words, not the state.
+  expect(drawer).toContain('data-tile-state>{{ video.said }}')
 })
 
 spec('ui:video-drawer:a-failed-video-shows-the-cli-words', () => {

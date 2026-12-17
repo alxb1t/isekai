@@ -16,18 +16,21 @@ import {
   composed,
   leaveAsk,
   leaveGuard,
+  lengthened,
   motionGroups,
+  mostSeconds,
   opened,
   reseeded,
+  shapeLine,
   shownPrompt,
   stepped,
   typed,
 } from '../video'
 
 /* The make-a-video screen of a render, or of its bake `k` (design spec J10): the still, each
-   recipe's motions, the chosen motion's prompt, the seed and the clip's shape. `j` `k` `↑` `↓`
-   choose a motion, ⇧R brings its composed prompt back, ⇧N draws a seed, Mod+↵ queues and
-   esc goes back to the still. Leaving with an edited prompt asks first.
+   recipe's motions, the chosen motion's prompt, the seed, the seconds and the clip's shape. `j` `k`
+   `↑` `↓` choose a motion, `-` `=` take a second off or add one, ⇧R brings its composed prompt
+   back, ⇧N draws a seed, Mod+↵ queues and esc goes back to the still. Leaving with an edited prompt asks first.
    With `?from=<n>` it is *Make another*: filled from video `n`, and esc goes back to its view. */
 const props = defineProps<{
   collection: string
@@ -129,6 +132,20 @@ useKeys('screen', [
     run: () => change(composed),
     when: ready,
   },
+  {
+    id: 'fewer-seconds',
+    keys: plain('Minus'),
+    label: 'a second less',
+    run: () => change((screen) => lengthened(screen, -1)),
+    when: ready,
+  },
+  {
+    id: 'more-seconds',
+    keys: plain('Equal'),
+    label: 'a second more',
+    run: () => change((screen) => lengthened(screen, 1)),
+    when: ready,
+  },
   { id: 'new-seed', keys: [shifted('KeyN')], label: 'new seed', run: () => void newSeed(), when: ready },
   { id: 'queue', keys: [modded('Enter')], label: 'queue', run: () => void queue(), inField: true, when: ready },
   { id: 'back', keys: plain('Escape'), label: 'back', run: () => void router.push(source.value), when: free },
@@ -201,10 +218,30 @@ onUnmounted(() => (gone = true))
           New seed<KeyHint command="new-seed" />
         </button>
       </div>
-      <span class="large__head mono" data-clip>
-        {{ held.offer.size[0] }}×{{ held.offer.size[1] }} · {{ held.offer.fps }} fps · {{ held.offer.frames }} frames ·
-        {{ held.offer.frames / held.offer.fps }} s
-      </span>
+      <div class="video__row">
+        <span class="mono video__seconds" data-seconds>seconds {{ held.seconds }}</span>
+        <button
+          class="btn btn-secondary video__control"
+          type="button"
+          aria-label="a second less"
+          data-seconds-less
+          :disabled="held.seconds <= held.offer.least"
+          @click="change((screen) => lengthened(screen, -1))"
+        >
+          −<KeyHint command="fewer-seconds" />
+        </button>
+        <button
+          class="btn btn-secondary video__control"
+          type="button"
+          aria-label="a second more"
+          data-seconds-more
+          :disabled="held.seconds >= mostSeconds(held)"
+          @click="change((screen) => lengthened(screen, 1))"
+        >
+          +<KeyHint command="more-seconds" />
+        </button>
+      </div>
+      <span class="large__head mono" data-clip>{{ shapeLine(held) }}</span>
       <p v-if="refused" class="large__refusal"><span class="refusal__mark" />{{ refused }}</p>
       <div class="video__row">
         <button class="btn btn-primary" type="button" data-queue @click="queue">

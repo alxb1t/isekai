@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -62,27 +62,39 @@ from isekai.foundation.run import (
     is_sidecar,
     is_video_file,
     next_video,
+    numbered_videos,
     rendered_seeds,
+    segment_file,
     video_at,
     video_file,
     video_numbers,
+    video_segments,
     video_stem,
 )
 from isekai.interface.cli import build_parser, dispatch
 from isekai.interface.wiring import wiring_from
 from isekai.pipeline.video import (
-    FRAMES,
+    LEAST,
+    LOOP_MOST,
+    MOST,
     RECIPES,
+    SAMPLED,
+    SECONDS,
     Offer,
     Queued,
     Video,
+    _patched,
     again,
     compose,
     finish,
     offer,
+    pass_frames,
     publish,
     request,
+    seconds_of,
+    segments_of,
     sentence,
+    whole_record,
 )
 from isekai.shared.finish import FADE
 from tests.conftest import tree
@@ -250,6 +262,63 @@ def test_video_oneway_graph_starts_at_the_still_alone() -> None:
     assert graph["kept"]["inputs"]["image"] == ["double", 0]
     assert graph["kept"]["inputs"]["length"] == 160
     assert graph["video"]["inputs"] == {"images": ["kept", 0], "fps": 32.0}
+
+
+# --- the length ----------------------------------------------------------------
+
+
+def _lengths(recipe: registry.Recipe, seconds: int, segment: int) -> dict[str, int]:
+    """Return each length role's frames in `recipe`'s graph patched for a segment."""
+    body: VideoRecord = {**_record(), "recipe": recipe.id, "seconds": seconds}
+    graph = _patched(recipe, body, "still.png", "42.video-1", segment)
+    roles = [role for role in ("loop", "kept", "unseamed") if role in recipe.nodes]
+    return {role: graph[recipe.node(role)]["inputs"]["length"] for role in roles}
+
+
+@pytest.mark.spec("video:length:a-pass-of-five-seconds-keeps-the-pinned-values")
+@pytest.mark.parametrize("name", registry.tracked_recipes())
+def test_a_pass_of_five_seconds_keeps_the_pinned_values(name: str) -> None:
+    recipe = registry.load_recipe(name)
+    committed = recipe.graph()
+    pinned = {"loop": 81, "kept": 160, "unseamed": 80}
+
+    lengths = _lengths(recipe, 5, 1)
+
+    assert lengths == {role: pinned[role] for role in lengths}
+    assert lengths == {
+        role: committed[recipe.node(role)]["inputs"]["length"] for role in lengths
+    }
+    # Only a recipe that closes a ring declares the frames before it.
+    assert ("unseamed" in recipe.nodes) == (name == RECIPE)
+
+
+@pytest.mark.spec("video:length:a-shorter-pass-follows-the-roles")
+@pytest.mark.parametrize("name", registry.tracked_recipes())
+def test_a_pass_sets_its_length_by_role(name: str) -> None:
+    recipe = registry.load_recipe(name)
+    ring = {"unseamed": 48} if name == RECIPE else {}
+
+    assert _lengths(recipe, 3, 1) == {"loop": 49, "kept": 96, **ring}
+    # A clip of 10 s is two passes of 5 s, so each holds the pinned lengths.
+    assert _lengths(recipe, 10, 1) == _lengths(recipe, 5, 1)
+    assert [segments_of(s) for s in range(LEAST, MOST + 1)] == [1] * 4 + [2] * 5
+    passes = [32, 48, 64, 80, 48, 56, 64, 72, 80]
+    assert [pass_frames(s) for s in range(LEAST, MOST + 1)] == passes
+    # Each segment's pass doubled is the whole clip at 32 frames a second.
+    for s in range(LEAST, MOST + 1):
+        assert segments_of(s) * 2 * pass_frames(s) == 32 * s
+
+
+@pytest.mark.spec("video:length:a-later-segment-keeps-one-frame-more")
+@pytest.mark.parametrize("name", registry.tracked_recipes())
+def test_a_later_segment_keeps_one_frame_more(name: str) -> None:
+    recipe = registry.load_recipe(name)
+    first = _lengths(recipe, 10, 1)
+
+    later = _lengths(recipe, 10, 2)
+
+    assert later["kept"] == 161
+    assert later == {**first, "kept": first["kept"] + 1}
 
 
 # --- the motions ---------------------------------------------------------------
@@ -478,6 +547,22 @@ def test_video_files_count_as_no_render(tmp_path: Path) -> None:
     assert not any(is_sidecar(path) for path in group.iterdir())
 
 
+@pytest.mark.spec("video:files:a-segments-clip-holds-its-videos-number")
+def test_a_segments_clip_holds_its_videos_number(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    _held(group, "42.png", "42.video-1.raw-2.mp4", "7.video-2.raw-1.mp4")
+
+    assert segment_file(group, 42, 1, 2) == group / "42.video-1.raw-2.mp4"
+    assert video_segments(group, 42, 1) == [group / "42.video-1.raw-2.mp4"]
+    assert next_video(group, 42) == 2
+    assert numbered_videos(group) == [(7, 2), (42, 1)]
+    assert is_video_file("42.video-1.raw-2.mp4")
+    for name in ("042.video-1.raw-2.mp4", "42.video-1.raw-0.mp4", "42.video-1.raw-"):
+        assert not is_video_file(name)
+    assert rendered_seeds(group, ".png") == [42]
+    assert rendered_seeds(group, ".mp4") == []
+
+
 @pytest.mark.spec_exempt("structural: a clip's path names its run and its video")
 @pytest.mark.parametrize("on_disk", [VIDEO_CLIP, VIDEO_RECORD])
 def test_video_files_a_clips_path_names_its_video(on_disk: str, tmp_path: Path) -> None:
@@ -696,6 +781,7 @@ def _ask(
     edited: bool = False,
     seed: int | None = 5,
     recipe: str | None = None,
+    seconds: int = SECONDS,
 ) -> Queued:
     """Request a video of `image` at `NOW`, any drawn seed from a fixed generator."""
     return request(
@@ -707,6 +793,7 @@ def _ask(
         rng=random.Random(7),
         now=NOW,
         recipe=recipe,
+        seconds=seconds,
     )
 
 
@@ -735,8 +822,120 @@ def test_video_request_of_a_render_writes_its_queued_record(tmp_path: Path) -> N
         "seed": 5,
         "outcome": "queued",
         "at": "2026-12-16T09:12:00Z",
+        "seconds": 5,
     }
     assert _names(group) == ["42.png", "42.video-1.json"]
+
+
+@pytest.mark.spec("video:seconds:a-request-records-its-seconds")
+def test_a_request_records_its_seconds(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    image = _image(group, "42.png")
+
+    longer = _ask(image, recipe=ONE_WAY, seconds=8, seed=1)
+    default = _ask(image, recipe=ONE_WAY, seed=2)
+
+    assert read(longer.record, VIDEO_FILE)["seconds"] == 8
+    assert read(default.record, VIDEO_FILE)["seconds"] == 5
+
+
+@pytest.mark.spec("video:seconds:a-record-with-none-reads-as-five")
+def test_a_record_with_no_seconds_reads_as_five(tmp_path: Path) -> None:
+    body = _record()
+    assert "seconds" not in body
+    assert seconds_of(body) == SECONDS == 5
+    assert seconds_of({**body, "seconds": 8}) == 8
+
+    clip, held = _queued(tmp_path, "failed")
+    record = clip.with_suffix(VIDEO_RECORD)
+    older = {key: value for key, value in held.items() if key != "seconds"}
+    record.write_text(json.dumps(older))
+
+    again(clip, now=LATER)
+
+    queued = read(record, VIDEO_FILE)
+    assert "seconds" not in queued
+    assert seconds_of(queued) == 5
+
+
+@pytest.mark.spec("video:refusals:seconds-outside-two-to-ten")
+@pytest.mark.parametrize("seconds", [LEAST - 1, MOST + 1, 0, -3, 2.5])
+def test_a_request_refuses_seconds_outside_two_to_ten(
+    seconds: float, tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+
+    with pytest.raises(Refusal, match=f"{seconds} seconds.*2 to 10"):
+        _ask(_image(group, "42.png"), recipe=ONE_WAY, seconds=cast(int, seconds))
+
+    assert _names(group) == ["42.png"]
+
+
+@pytest.mark.spec_exempt("structural: a damaged record is refused, not crashed on")
+@pytest.mark.parametrize("seconds", [0, -2, 11, 2.5, "5", True])
+def test_a_record_holding_damaged_seconds_is_refused(
+    seconds: object, tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+    queued = _ask(_image(group, "42.png"), recipe=ONE_WAY)
+    damaged = {**read(queued.record, VIDEO_FILE), "seconds": seconds}
+    queued.record.write_text(json.dumps(damaged))
+
+    with pytest.raises(Refusal, match="no whole number from 2 to 10; run `.*discard"):
+        whole_record(group, 42, queued.number)
+    with pytest.raises(Refusal, match="no whole number from 2 to 10"):
+        seconds_of(read(queued.record, VIDEO_FILE))
+
+
+@pytest.mark.spec_exempt("structural: a wrong remedy deletes nothing")
+def test_a_chains_clips_with_no_record_are_named_to_delete(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    _held(group, "42.video-1.raw-1.mp4", "42.video-1.raw-2.mp4")
+
+    with pytest.raises(Refusal) as refused:
+        whole_record(group, 42, 1)
+
+    raws = (shlex.quote(str(group / f"42.video-1.raw-{n}.mp4")) for n in (1, 2))
+    assert f"delete {' '.join(raws)}" in str(refused.value)
+
+
+@pytest.mark.spec("video:refusals:seconds-outside-two-to-ten")
+@pytest.mark.parametrize("seconds", [LEAST, MOST])
+def test_a_request_takes_the_least_and_the_most_seconds(
+    seconds: int, tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+
+    queued = _ask(_image(group, "42.png"), recipe=ONE_WAY, seconds=seconds)
+
+    assert read(queued.record, VIDEO_FILE)["seconds"] == seconds
+
+
+@pytest.mark.spec("video:refusals:a-loop-past-five-seconds")
+def test_a_loop_past_five_seconds_is_refused(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    image = _image(group, "42.png")
+
+    with pytest.raises(Refusal, match=f"loop runs {LEAST} to {LOOP_MOST} seconds"):
+        _ask(image, recipe=RECIPE, seconds=LOOP_MOST + 1)
+
+    assert _names(group) == ["42.png"]
+    assert _ask(image, recipe=RECIPE, seconds=LOOP_MOST).number == 1
+    # A one-way video of the same length is taken: the bound is the loop's alone.
+    assert _ask(image, recipe=ONE_WAY, seconds=LOOP_MOST + 1, seed=6).number == 2
+
+
+@pytest.mark.spec("video:request:a-render-is-queued")
+def test_video_verb_takes_its_seconds(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    image = str(_image(group, "42.png"))
+
+    code, _, err = _verb(
+        tmp_path, image, "--prompt", PROMPT, "--recipe", ONE_WAY, "--seconds", "8"
+    )
+
+    assert (code, err) == (0, "")
+    assert read(group / "42.video-1.json", VIDEO_FILE)["seconds"] == 8
 
 
 @pytest.mark.spec("video:request:an-edit-image-is-queued")
@@ -1063,7 +1262,10 @@ def test_video_offer_holds_what_a_request_takes_and_writes_nothing(
         recipes={**dict.fromkeys(loop, RECIPE), **dict.fromkeys(one_way, ONE_WAY)},
         size=[416, 608],
         fps=32,
-        frames=160,
+        seconds=5,
+        least=2,
+        most=10,
+        loop_most=5,
         seed=random.Random(7).getrandbits(SEED_BITS),
     )
     assert list(offered.prompts) == [*loop, *one_way]
@@ -1071,7 +1273,7 @@ def test_video_offer_holds_what_a_request_takes_and_writes_nothing(
     assert sorted(RECIPES) == registry.tracked_recipes()
     for name in RECIPES:
         kept = registry.load_recipe(name).graph()["kept"]["inputs"]["length"]
-        assert kept == FRAMES
+        assert kept == 2 * SAMPLED * SECONDS
 
 
 # --- again -----------------------------------------------------------------------
@@ -1113,6 +1315,37 @@ def test_video_again_queues_a_failed_video_and_drops_what_its_run_recorded(
     body = read(record, VIDEO_FILE)
     assert body == {**asked, "at": "2026-12-17T08:30:05Z"}
     assert list(body) == list(asked)
+
+    # A chain's kept segment was paid for: its seconds stay, and the rest add to them.
+    replace(record, VIDEO_FILE, failed)
+    _held(clip.parent, "42.video-1.raw-1.mp4")
+
+    again(clip, now=LATER)
+
+    chained = read(record, VIDEO_FILE)
+    assert chained["duration"] == 12.5
+    assert "graph_sha256" not in chained
+    assert "runtime" not in chained
+
+
+@pytest.mark.spec("video:again:a-failed-video-keeps-its-seconds")
+@pytest.mark.spec("video:again:seconds-beside-again-are-refused")
+def test_again_keeps_its_seconds(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    queued = _ask(_image(group, "42.png"), recipe=ONE_WAY, seconds=8)
+    record = queued.record
+    failed = _marked(record, "failed")
+    clip = record.with_suffix(VIDEO_CLIP)
+
+    refused = _verb(tmp_path, "--seconds", "8", "--again", str(clip))
+
+    assert refused[0] == 1
+    assert "drop --seconds from the command" in refused[2]
+    assert read(record, VIDEO_FILE) == failed
+
+    again(clip, now=LATER)
+
+    assert read(record, VIDEO_FILE)["seconds"] == 8
 
 
 @pytest.mark.spec("video:again:any-other-video-is-refused")
@@ -1379,6 +1612,33 @@ def test_video_discard_of_one_video_leaves_every_other_file(
 
     assert deleted == Deleted(gone, [])
     assert _names(group) == sorted(set(before) - {path.name for path in gone})
+
+
+@pytest.mark.spec("video:discard:a-chains-raw-clips-go-with-it")
+def test_a_discard_takes_a_chains_raw_clips(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    _held(group, "42.png")
+    _video(group, 1, "42.png", ".raw-1.mp4")
+    _video(group, 2, "42.png", VIDEO_CLIP)
+
+    deleted = delete_video(group / "42.video-1.mp4")
+
+    assert deleted == Deleted(
+        [group / "42.video-1.raw-1.mp4", group / "42.video-1.json"], []
+    )
+    assert _names(group) == ["42.png", "42.video-2.json", "42.video-2.mp4"]
+
+    # A chain with no record names each raw clip it holds, as the file to delete.
+    _edit(group, 1, "42.png")
+    _held(group, "42.video-3.raw-1.mp4", "42.video-3.raw-2.mp4")
+    before = _names(group)
+
+    with pytest.raises(Refusal, match="has no record") as refused:
+        discard_edit(group / "42.edit-1.png")
+
+    raws = (shlex.quote(str(group / f"42.video-3.raw-{n}.mp4")) for n in (1, 2))
+    assert f"delete {' '.join(raws)}" in str(refused.value)
+    assert _names(group) == before
 
 
 @pytest.mark.spec_exempt("structural: a path naming no video deletes nothing")

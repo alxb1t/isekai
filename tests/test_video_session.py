@@ -56,6 +56,7 @@ from isekai.interface.plan import (
     estimate_videos,
     load_timing,
     recent_videos,
+    weight_of,
 )
 from isekai.interface.progress import Steps, progress_line
 from isekai.interface.render import PORT, Record, Records
@@ -65,7 +66,9 @@ from isekai.interface.video_session import (
     VIDEO,
     VIDEO_MODELS,
     VIDEO_PORT,
+    found_videos,
     make_videos,
+    priced,
     run_video_session,
     video_pod,
 )
@@ -421,8 +424,12 @@ def _video(
     k: int = 1,
     prompt: str = "she turns",
     recipe: str = "loop-wan",
+    seconds: int | None = None,
 ) -> Video:
-    """Queue video `k` of `seed` in `group`, made from a still of one colour."""
+    """Queue video `k` of `seed` in `group`, made from a still of one colour.
+
+    The record holds `seconds` when given, and else none, as an older record does.
+    """
     source = group / f"{seed}.png"
     if not source.is_file():
         Picture.new("RGB", (2 * WIDTH, 2 * HEIGHT), STILL).save(source)
@@ -441,6 +448,8 @@ def _video(
         "outcome": "queued",
         "at": "2026-12-16T09:12:00Z",
     }
+    if seconds is not None:
+        body["seconds"] = seconds
     (group / f"{seed}.video-{k}.json").write_text(json.dumps(body))
     run = group.parent.parent.parent
     return Video(Run(run.name, run), group.parent.parent.name, group, seed, k)
@@ -963,6 +972,233 @@ def test_a_failed_video_before_a_silent_endpoint_ends_the_session(
     assert record["steps"] == {"pod": "ready", "models": "done", "teardown": "done"}
 
 
+# --- a chain of segments --------------------------------------------------------
+
+# The level of each clip's last frame, which a later segment starts from.
+LAST = 7
+
+
+@dataclass
+class Ending(FakeCodec):
+    """A `FakeCodec` whose every clip ends on a frame of `LAST`, noting each read.
+
+    `read_as` holds each clip read, with its video's outcome at that moment.
+    """
+
+    video: Video | None = None
+    read_as: list[tuple[str, str]] = field(default_factory=list)
+
+    def read(self, clip: Path, width: int, height: int) -> bytes:
+        if self.video is not None:
+            self.read_as.append((clip.name, self.video.read()["outcome"]))
+        frames = np.frombuffer(super().read(clip, width, height), np.uint8).copy()
+        frames = frames.reshape(-1, height, width, 3)
+        frames[-1] = LAST
+        return frames.tobytes()
+
+
+class Unreadable(FakeCodec):
+    """A `FakeCodec` that can read no clip."""
+
+    def read(self, clip: Path, width: int, height: int) -> bytes:
+        raise UnfinishableClip(f"ffmpeg could not read {clip.name}: bad data")
+
+
+class RefusesSecond(Endpoint):
+    """An `Endpoint` that refuses the second graph it is given, and no other."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.given = 0
+
+    def submit(self, workflow: Workflow) -> str:
+        self.given += 1
+        if self.given == 2:
+            raise TransportFailure(
+                "permanent", "the endpoint refused the graph: no FrameInterpolate"
+            )
+        return super().submit(workflow)
+
+
+def _chain(tmp_path: Path, seconds: int = 10) -> tuple[Path, Video]:
+    """Return a runs root holding one queued one-way video of `seconds`."""
+    runs = tmp_path / "b" / "runs"
+    return runs, _video(_group(runs), recipe="oneway-wan", seconds=seconds)
+
+
+def _inputs(client: Endpoint, role: str) -> list[dict[str, Any]]:
+    """Return the inputs of `role`'s node in each graph `client` was given, in turn."""
+    recipe = load_recipe("oneway-wan")
+    return [graph[recipe.node(role)]["inputs"] for graph in client.submissions]
+
+
+@pytest.mark.spec("video:chain:a-later-segment-starts-from-the-last-frame")
+def test_chain_starts_a_later_segment_from_the_last_frame(tmp_path: Path) -> None:
+    runs, video = _chain(tmp_path)
+    client = Endpoint()
+
+    assert Making(runs, client, Ending()).run([video]) == 0
+
+    (first, stripped), (second, start) = client.uploads
+    assert (first, stripped) == (
+        "42.video-1.png",
+        strip_metadata(video.group / "42.png"),
+    )
+    assert second == "42.video-1.start-2.png"
+    still = np.asarray(Picture.open(io.BytesIO(start)))
+    assert still.shape == (HEIGHT, WIDTH, 3)
+    assert (still == LAST).all()
+    assert [one["image"] for one in _inputs(client, "still")] == [
+        "stored-42.video-1.png",
+        "stored-42.video-1.start-2.png",
+    ]
+    assert [one["length"] for one in _inputs(client, "kept")] == [160, 161]
+    for role in ("sample_high", "sample_low"):
+        assert [one["noise_seed"] for one in _inputs(client, role)] == [5, 5]
+    assert video.read()["outcome"] == "made"
+
+
+@pytest.mark.spec("video:chain:each-segment-is-kept-before-it-is-read")
+def test_chain_keeps_each_segment_before_it_reads_it(tmp_path: Path) -> None:
+    runs, video = _chain(tmp_path)
+    codec = Ending(video=video)
+
+    assert Making(runs, Endpoint(), codec).run([video]) == 0
+
+    # The first clip is read for its last frame, then both for the finish.
+    assert codec.reads == [
+        ("42.video-1.raw-1.mp4", CLIP),
+        ("42.video-1.raw-1.mp4", CLIP),
+        ("42.video-1.raw-2.mp4", CLIP),
+    ]
+    assert codec.read_as[0] == ("42.video-1.raw-1.mp4", "queued")
+    assert _names(video.group) == ["42.png", "42.video-1.json", "42.video-1.mp4"]
+
+
+@pytest.mark.spec("video:chain:a-stopped-chain-resumes")
+def test_chain_resumes_at_the_first_segment_not_kept(tmp_path: Path) -> None:
+    runs, video = _chain(tmp_path)
+    video.record.write_text(json.dumps({**video.read(), "duration": 200.0}))
+    (video.group / "42.video-1.raw-1.mp4").write_bytes(CLIP)
+    client = Endpoint()
+
+    assert Making(runs, client, Ending()).run([video]) == 0
+
+    assert [name for name, _ in client.uploads] == ["42.video-1.start-2.png"]
+    assert [one["length"] for one in _inputs(client, "kept")] == [161]
+    made = video.read()
+    assert made["outcome"] == "made"
+    # The second segment's seconds are added to the first's, not put in their place.
+    assert made["duration"] >= 200.0
+
+
+@pytest.mark.spec("video:chain:a-failed-segment-fails-the-video")
+def test_chain_a_failed_segment_fails_the_video(tmp_path: Path) -> None:
+    runs, video = _chain(tmp_path)
+    session = Making(runs, RefusesSecond(), Ending())
+
+    assert session.run([video]) == 1
+
+    failed = video.read()
+    assert failed["outcome"] == "failed"
+    assert "refused the graph: no FrameInterpolate" in failed["reason"]
+    assert _names(video.group) == ["42.png", "42.video-1.json", "42.video-1.raw-1.mp4"]
+    (why,) = _refused(session.err.getvalue())
+    assert "it is recorded failed" in why
+
+
+@pytest.mark.spec("video:chain:a-clip-of-five-seconds-is-one-pass")
+def test_chain_of_five_seconds_is_one_pass(tmp_path: Path) -> None:
+    runs, video = _chain(tmp_path, seconds=5)
+    client = Endpoint()
+    codec = FakeCodec()
+
+    assert Making(runs, client, codec).run([video]) == 0
+
+    assert [name for name, _ in client.uploads] == ["42.video-1.png"]
+    assert [one["length"] for one in _inputs(client, "kept")] == [160]
+    assert codec.reads == [("42.video-1.raw.mp4", CLIP)]
+    assert video.read()["outcome"] == "made"
+
+
+class Telling(Endpoint):
+    """An `Endpoint` noting, at each graph it is given, the segment lines printed."""
+
+    def __init__(self, out: io.StringIO) -> None:
+        super().__init__()
+        self.out = out
+        self.told: list[int] = []
+
+    def submit(self, workflow: Workflow) -> str:
+        self.told.append(self.out.getvalue().count('"step": "segment"'))
+        return super().submit(workflow)
+
+
+def _segment_lines(out: io.StringIO) -> list[dict[str, Any]]:
+    lines = [progress_line(line) for line in out.getvalue().splitlines()]
+    return [line for line in lines if line and line.get("step") == "segment"]
+
+
+def _segments_said(err: io.StringIO) -> list[str]:
+    return [line for line in err.getvalue().splitlines() if line.startswith("segment")]
+
+
+@pytest.mark.spec("video:record:a-segment-is-reported")
+def test_chain_reports_its_segment(tmp_path: Path) -> None:
+    runs, video = _chain(tmp_path)
+    out = io.StringIO()
+    client = Telling(out)
+    session = Making(runs, client, Ending(), out=out)
+
+    assert session.run([video]) == 0
+
+    lines = _segment_lines(out)
+    assert [(one["n"], one["of"], one["video"]) for one in lines] == [
+        (1, 2, 1),
+        (2, 2, 1),
+    ]
+    assert all("state" not in one for one in lines)
+    assert [one["seed"] for one in lines] == ["42", "42"]
+    # Each line is printed before the graph of its segment is given.
+    assert client.told == [1, 2]
+    assert _segments_said(session.err) == ["segment 1/2", "segment 2/2"]
+    # The twin: a clip of one pass has none.
+    one_runs, one_video = _chain(tmp_path / "one", seconds=5)
+    quiet = Making(one_runs, Endpoint(), Ending())
+
+    assert quiet.run([one_video]) == 0
+
+    assert _segment_lines(quiet.out) == []
+    assert _segments_said(quiet.err) == []
+
+
+@pytest.mark.spec("video:session:a-chain-short-of-a-segment-is-made")
+def test_chain_a_short_chain_is_made(tmp_path: Path) -> None:
+    runs, video = _chain(tmp_path)
+    (video.group / "42.video-1.raw-1.mp4").write_bytes(CLIP)
+    queued = video.read()
+
+    found = found_videos([runs], [])[runs]
+
+    assert (found.finish, found.make, found.refused) == ([], [(video, queued)], [])
+
+    session = Session([runs], codec=Ending())
+
+    assert session.run() == 0
+
+    assert session.rented
+    assert [name for name, _ in session.client.uploads] == ["42.video-1.start-2.png"]
+    assert video.read()["outcome"] == "made"
+    # The twin: with every segment kept, the chain is finished free.
+    finished = _video(video.group, k=2, recipe="oneway-wan", seconds=10, prompt="away")
+    for n in (1, 2):
+        (video.group / f"42.video-2.raw-{n}.mp4").write_bytes(CLIP)
+
+    found = found_videos([runs], [])[runs]
+
+    assert (found.finish, found.make) == ([(finished, finished.read())], [])
+
+
 # --- the limit and the price ----------------------------------------------------
 
 
@@ -1009,6 +1245,77 @@ def test_estimate_reads_the_newest_made_videos_alone(tmp_path: Path) -> None:
     got = recent_videos(runs)
 
     assert got == [100.0 * k for k in range(RECENT + 1, 1, -1)]
+
+
+@pytest.mark.spec("video:limit:a-long-video-is-quoted-by-its-segments")
+def test_a_long_video_is_quoted_by_its_segments(tmp_path: Path) -> None:
+    runs = tmp_path / "b" / "runs"
+    group = _group(runs)
+    long = _video(group, k=1, recipe="oneway-wan", seconds=10, prompt="far")
+    short = _video(group, k=2, recipe="oneway-wan", seconds=3, prompt="near")
+    old = _video(group, k=3, prompt="no seconds recorded")
+
+    quote = priced([(long, long.read()), (short, short.read())], 7200)
+
+    # 1.5 x (boot 480 + models 360 + 3 segments x 360 + teardown 120)
+    assert quote.estimate == Estimate(2040.0, 3060, False)
+    assert priced([(old, old.read())], 7200).estimate == Estimate(1320.0, 1980, False)
+
+    # A made video's duration is taken a segment: 900 s of 2 segments is 450 s.
+    _made(
+        _video(group, k=4, recipe="oneway-wan", seconds=10, prompt="a"),
+        "made",
+        900,
+        1000,
+    )
+    _made(_video(group, k=5, prompt="b"), "made", 300.0, 2000)
+
+    assert recent_videos(runs) == [300.0, 450.0]
+    # The median is 375 s a segment, above the configured 360 s: 2 segments at it.
+    queued = _video(group, k=6, recipe="oneway-wan", seconds=10, prompt="c")
+    assert priced([(queued, queued.read())], 7200).estimate.seconds == 1710.0
+    # The twin: a segment's median below the configured time counts as the configured.
+    _made(_video(group, k=7, prompt="d"), "made", 100.0, 3000)
+    _made(_video(group, k=8, prompt="e"), "made", 100.0, 3001)
+    assert priced([(queued, queued.read())], 7200).estimate.seconds == 1680.0
+
+
+@pytest.mark.spec("video:limit:a-long-video-is-quoted-by-its-segments")
+def test_a_video_is_quoted_by_its_seconds_in_segments(tmp_path: Path) -> None:
+    runs = tmp_path / "b" / "runs"
+    group = _group(runs)
+    six = _video(group, k=1, recipe="oneway-wan", seconds=6, prompt="a")
+    three = _video(group, k=2, recipe="oneway-wan", seconds=3, prompt="b")
+
+    # A 6 s video weighs 1.2 segments and a 3 s one a whole segment, none less.
+    assert weight_of(6) == 1.2
+    assert weight_of(3) == 1.0
+    quote = priced([(six, six.read()), (three, three.read())], 7200)
+    # 1.5 x (boot 480 + models 360 + 2.2 segments x 360 + teardown 120)
+    assert quote.estimate == Estimate(1752.0, 2628, False)
+
+    # A 6 s chain made in 600 s took 500 s a segment, not the 300 s of its two passes.
+    _made(six, "made", 600.0, 1000)
+    assert recent_videos(runs) == [500.0]
+
+
+@pytest.mark.spec("video:chain:a-stopped-chain-resumes")
+def test_a_kept_segment_no_codec_reads_is_refused_before_a_pod_is_rented(
+    tmp_path: Path,
+) -> None:
+    runs, video = _chain(tmp_path)
+    kept = video.group / "42.video-1.raw-1.mp4"
+    kept.write_bytes(CLIP)
+    session = Session([runs], codec=Unreadable())
+
+    assert session.run() == 1
+
+    assert not session.rented
+    (why,) = _refused(session.err.getvalue())
+    assert "ffmpeg could not read 42.video-1.raw-1.mp4" in why
+    assert f"delete {kept}" in why
+    assert video.read()["outcome"] == "queued"
+    assert kept.read_bytes() == CLIP
 
 
 # --- render --videos: the free pass ---------------------------------------------

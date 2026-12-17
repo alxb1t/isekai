@@ -82,8 +82,8 @@ EDIT_PINNED: dict[str, str] = {
 # The digest of every tracked video recipe's whole directory, committed here, on the
 # same terms; `test_video_changelog_carries_each_digest` holds the entry.
 VIDEO_PINNED: dict[str, str] = {
-    "loop-wan": "ced7a9f32ec24c857a565ad9d19358838feb949d3a205f852950de864c875b5d",
-    "oneway-wan": "73310ce7938574712b7b4bdc8de68a3db59d4d296555e4afd8db880e1bda7875",
+    "loop-wan": "2911bff9bf0216a06f4a008a44a06405ad3a74c81ba3afca47759c5e17420ee5",
+    "oneway-wan": "3aa1772e55596259d367686603f74eed25a4399ded79de552341a01e4ff45374",
 }
 
 # A control flow and the subject it is held equal to; a second control is one line.
