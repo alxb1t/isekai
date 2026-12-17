@@ -6,7 +6,7 @@ The one-way recipe, then the choice of recipe, its finish, the screen's groups a
 
 - [x] 1 — the recipe `oneway-wan`: graph, manifest, motions, its digest pinned and in the changelog · moderate
 - [x] 2 — recipes by motion: each motion names its recipe, `--recipe`, the offer groups both, the request records the chosen one · hard
-- [ ] 3 — the finish by recipe, no fade for one-way; the session patches either graph by role · moderate
+- [x] 3 — the finish by recipe, no fade for one-way; the session patches either graph by role · moderate
 - [ ] 4 — ① the loop and one-way groups of motion buttons, `j k` across them · moderate
 - [ ] 5 — the documents: D78, J10 in `ui/design/spec.md`, the operator's pages · moderate
 
@@ -60,18 +60,18 @@ The one-way recipe, then the choice of recipe, its finish, the screen's groups a
 
 ## 3 — the finish by recipe, no fade for one-way; the session patches either graph by role
 
-- [ ] 3.1 Give `finish` of `isekai/shared/finish.py` a keyword `loop: bool` ([D22](design.md#d22)) and say so in its module
+- [x] 3.1 Give `finish` of `isekai/shared/finish.py` a keyword `loop: bool` ([D22](design.md#d22)) and say so in its module
   docstring; pass `loop=True` in the colour test of `tests/test_video_finish.py`.
   Verify: `git grep -n "loop: bool" -- isekai/shared/finish.py` prints a line.
-- [ ] 3.2 Add `test_finish_a_one_way_clip_is_not_faded` to `tests/test_video_finish.py`, keyed
+- [x] 3.2 Add `test_finish_a_one_way_clip_is_not_faded` to `tests/test_video_finish.py`, keyed
   `video:finish:a-one-way-clip-is-not-faded`: with `loop=False` the frames are `match`'s, with `loop=True` closed.
   Verify: `uv run pytest tests/test_video_finish.py -k one_way` passes.
-- [ ] 3.3 In `finish` of `isekai/pipeline/video.py`, pass `loop=body["recipe"] != ONE_WAY`, and correct its docstring and
+- [x] 3.3 In `finish` of `isekai/pipeline/video.py`, pass `loop=body["recipe"] != ONE_WAY`, and correct its docstring and
   the comments on `FRAMES` and `FEWEST`. Verify: `git grep -n "!= ONE_WAY" -- isekai/pipeline/video.py` prints a line.
-- [ ] 3.4 Add `test_video_finish_follows_the_records_recipe` to `tests/test_video.py`, keyed
+- [x] 3.4 Add `test_video_finish_follows_the_records_recipe` to `tests/test_video.py`, keyed
   `video:finish:the-recipe-decides`, with a codec of its own whose first frame differs from the rest in a patch.
   Verify: `uv run pytest tests/test_video.py -k finish` passes.
-- [ ] 3.5 In `tests/test_video_session.py`, give `_video` a `recipe`; run `test_raw_clip_is_on_disk_before_its_record_moves`
+- [x] 3.5 In `tests/test_video_session.py`, give `_video` a `recipe`; run `test_raw_clip_is_on_disk_before_its_record_moves`
   over both, nodes by role, keyed also `video:making:a-one-way-video-runs-its-own-graph`. Verify:
   `git grep -n "a-one-way-video-runs" -- tests/test_video_session.py` prints a line; `uv run pytest tests/test_video_session.py -k raw_clip` passes.
 

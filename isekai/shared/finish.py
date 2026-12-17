@@ -1,8 +1,8 @@
-"""Finish a video's frames on this machine: the still's colours, then a closed loop.
+"""Finish a video's frames on this machine: the still's colours, then a loop's close.
 
-`finish(frames, still)` takes each frame's channels to the still's levels, first by a
-curve fitted on the pixels that did not move, then by the wide differences left, and
-fades the last `FADE` frames into the first.
+`finish(frames, still, loop=...)` takes each frame's channels to the still's levels,
+first by a curve fitted on the pixels that did not move, then by the wide differences
+left. For a loop it then fades the last `FADE` frames into the first.
 
 Frames are `uint8` arrays, `(count, height, width, 3)`; the still is one frame at
 their size, each side a multiple of `SHRINK`. Stdlib only at module scope: numpy and
@@ -23,7 +23,7 @@ ROUNDS = 4
 # The local pass: worked at a quarter size, its blur's reach in those pixels.
 SHRINK = 4
 REACH = 8
-# Frames at the end that fade into the first, at 32 a second.
+# Frames at a loop's end that fade into the first, at 32 a second.
 FADE = 12
 
 
@@ -121,6 +121,7 @@ def match(frames: "np.ndarray", still: "np.ndarray") -> "np.ndarray":
     return matched
 
 
-def finish(frames: "np.ndarray", still: "np.ndarray") -> "np.ndarray":
-    """Return `frames` in `still`'s colours, the last `FADE` fading into the first."""
-    return close(match(frames, still))
+def finish(frames: "np.ndarray", still: "np.ndarray", *, loop: bool) -> "np.ndarray":
+    """Return `frames` in `still`'s colours, closed into a loop when `loop`."""
+    matched = match(frames, still)
+    return close(matched) if loop else matched

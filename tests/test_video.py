@@ -9,11 +9,14 @@ import shlex
 import shutil
 import tempfile
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
+from PIL import Image as Picture
 
 from isekai.boundary.provision import (
     Manifest,
@@ -72,13 +75,16 @@ from isekai.pipeline.video import (
     RECIPES,
     Offer,
     Queued,
+    Video,
     again,
     compose,
+    finish,
     offer,
     publish,
     request,
     sentence,
 )
+from isekai.shared.finish import FADE
 from tests.conftest import tree
 from tests.images import png_bytes
 from tools import derive_video_models
@@ -1147,6 +1153,58 @@ def test_video_again_refuses_a_path_of_no_video(tmp_path: Path) -> None:
 
     with pytest.raises(Refusal, match="is not a video's path"):
         again(_image(group, "42.png"), now=LATER)
+
+
+# --- the finish ------------------------------------------------------------------
+
+
+@dataclass
+class PatchedClip:
+    """A `Codec` whose clip's first frame alone holds a patch, keeping what it gets."""
+
+    written: bytes = b""
+
+    def check(self) -> None:
+        pass
+
+    def read(self, clip: Path, width: int, height: int) -> bytes:
+        frames = np.full((FADE + 4, height, width, 3), 100, np.uint8)
+        frames[0, :16, :16] = 255
+        return frames.tobytes()
+
+    def write(
+        self, path: Path, frames: bytes, width: int, height: int, fps: int
+    ) -> None:
+        self.written = frames
+
+
+@pytest.mark.spec("video:finish:the-recipe-decides")
+def test_video_finish_follows_the_records_recipe(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    source = group / "42.png"
+    Picture.new("RGB", (64, 96), (200, 120, 60)).save(source)
+    run = group.parent.parent.parent
+    finished: dict[str, np.ndarray] = {}
+
+    for number, recipe in enumerate((RECIPE, ONE_WAY), start=1):
+        body: VideoRecord = {
+            **_record(),
+            "recipe": recipe,
+            "source_sha256": digest_of(source.read_bytes()),
+            "size": [32, 48],
+        }
+        video = Video(Run(run.name, run), FLOW, group, 42, number)
+        create(video.record, VIDEO_FILE, body)
+        video.raw.write_bytes(b"the pod's clip")
+        codec = PatchedClip()
+        finish(video, body, codec, now=LATER)
+        finished[recipe] = np.frombuffer(codec.written, np.uint8).reshape(-1, 48, 32, 3)
+
+    loop, one_way = finished[RECIPE], finished[ONE_WAY]
+    # The patch fades into the loop's last frame, and into no frame of the other.
+    assert loop[-1, 0, 0, 0] > loop[1, 0, 0, 0]
+    assert (one_way[1:] == one_way[1]).all()
+    assert (loop[0] == one_way[0]).all()
 
 
 # --- the verb --------------------------------------------------------------------

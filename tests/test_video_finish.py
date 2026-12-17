@@ -12,7 +12,7 @@ import pytest
 
 from isekai.boundary.ffmpeg import Ffmpeg
 from isekai.foundation.refusal import Refusal
-from isekai.shared.finish import FADE, close, finish
+from isekai.shared.finish import FADE, close, finish, match
 
 ENCODERS = b"""Encoders:
  V..... = Video
@@ -158,7 +158,7 @@ def test_finish_shifted_channels_come_back_to_the_stills_levels() -> None:
     shifted = np.clip(still.astype(int) + [14, -9, 6], 0, 255).astype(np.uint8)
     frames = np.stack([shifted] * 16)
 
-    finished = finish(frames, still)
+    finished = finish(frames, still, loop=True)
 
     assert finished.shape == frames.shape and finished.dtype == np.uint8
     off = np.abs(finished.astype(float) - still).mean(axis=(1, 2))
@@ -178,3 +178,16 @@ def test_finish_the_last_frames_step_evenly_into_the_first() -> None:
     assert steps.max() - steps.min() <= 1
     assert (closed[0] == frames[0]).all()
     assert (closed[:-FADE] == frames[:-FADE]).all()
+
+
+@pytest.mark.spec("video:finish:a-one-way-clip-is-not-faded")
+def test_finish_a_one_way_clip_is_not_faded() -> None:
+    still = _still()
+    frames = np.stack([still] * (FADE + 4))
+    # The first frame alone holds a patch, so a fade would carry it into the last.
+    frames[0, 16:32, 16:32] = 255
+    matched = match(frames, still)
+
+    assert (finish(frames, still, loop=False) == matched).all()
+    assert (finish(frames, still, loop=True) == close(matched)).all()
+    assert (close(matched) != matched).any()

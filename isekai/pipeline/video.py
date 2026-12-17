@@ -79,9 +79,10 @@ RECIPES = (RECIPE, ONE_WAY)
 VIDEO_DEADLINE = 1800.0
 # The frames a second a finished video plays at.
 FPS = 32
-# The frames a finished video holds, the length the recipe's graph keeps.
+# The frames a finished video holds, the length each recipe's graph keeps.
 FRAMES = 160
-# The fewest frames a clip is finished from: the loop's fade needs one past its own.
+# The fewest frames a clip is finished from, one past what a loop's fade takes. A
+# one-way clip is held to it too: a shorter one is broken either way.
 FEWEST = FADE + 1
 
 # A subject of more than one: its noun, what each count tag of it names, and the
@@ -264,8 +265,9 @@ def finish(video: Video, body: VideoRecord, codec: Codec, *, now: datetime) -> P
     """Finish `video`'s raw clip into its video, record it made, and delete the raw.
 
     The frames take the colours of the source scaled to the clip's size by lanczos,
-    and the loop is closed. A clip of fewer than `FEWEST` frames is refused, and a
-    refusal leaves the raw file and the record as they were.
+    and the clip is closed into a loop unless the record's recipe is `ONE_WAY`. A clip
+    of fewer than `FEWEST` frames is refused, and a refusal leaves the raw file and the
+    record as they were.
     e.g. 42.video-1.raw.mp4 -> 42.video-1.mp4, the record `made`
     """
     import numpy as np
@@ -283,9 +285,8 @@ def finish(video: Video, body: VideoRecord, codec: Codec, *, now: datetime) -> P
         (width, height), Image.Resampling.LANCZOS
     )
     still = np.asarray(scaled, dtype=np.uint8)
-    codec.write(
-        video.clip, finished_frames(frames, still).tobytes(), width, height, FPS
-    )
+    done = finished_frames(frames, still, loop=body["recipe"] != ONE_WAY)
+    codec.write(video.clip, done.tobytes(), width, height, FPS)
     made: VideoRecord = {**body, "outcome": "made", "at": _stamp(now)}
     replace(video.record, VIDEO_FILE, made)
     video.raw.unlink()
