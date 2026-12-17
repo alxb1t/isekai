@@ -202,15 +202,20 @@ export function ending(state: string, ended: string | null, made: number, of: nu
   return `${state}${at} · ${made} of ${of} made`
 }
 
-/** Return whether the drawer may say nothing is billing: the teardown and the volume's close
-    confirmed, and gpunit recording no pod and no volume. */
-export function nothingBilling(steps: Record<string, string>, billing: Billing | null): boolean {
+/** Return whether a drawer may say nothing is billing: the teardown and the volume's close
+    confirmed, no pod or volume recorded in either project, and not `elsewhere`, the other
+    kind of session running, whose pod is no alert. */
+export function nothingBilling(
+  steps: Record<string, string>,
+  billing: Billing | null,
+  elsewhere = false,
+): boolean {
   return (
     steps.teardown === 'done' &&
     steps['volume down'] === 'done' &&
+    !elsewhere &&
     billing !== null &&
-    !billing.pod &&
-    billing.volume === null
+    [billing, billing.video].every((one) => !one.pod && one.volume === null)
   )
 }
 

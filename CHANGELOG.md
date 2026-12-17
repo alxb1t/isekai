@@ -22,6 +22,8 @@ its new digest.
   switch while both run (0210 D24).
 - Every screen shows a clock for each running session, the job strip reads the video job, and the hub's bar holds the
   queued videos with *Make videos*, or the running session's totals, so a billing session is seen anywhere (0210 D19).
+- Billing reads the video project's records too, so a video pod or volume left behind is named in the app and holds
+  the video button alone; a volume a session closed is told to the page without asking gpunit (0210 D23).
 
 ## [0.92.0] - 2026-12-17
 

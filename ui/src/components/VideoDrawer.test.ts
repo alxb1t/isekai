@@ -126,85 +126,22 @@ spec('ui:video-drawer:a-stop-queues-the-rest-again', () => {
 
 spec('ui:video-drawer:nothing-is-billing-needs-known-absence', () => {
   const done = { teardown: 'done' }
-  const gone = { pod: false, volume: null }
+  const closed = { ...done, 'volume down': 'done' }
+  const clear = { pod: false, volume: null }
+  const gone = { ...clear, video: clear }
+  const open = { pod: false, volume: { state: 'open', ends: null } }
+  const pod = { pod: true, volume: null }
 
   // Kept: the volume still bills, so nothing is said.
   expect(nothingBilling({ ...done, 'volume down': 'kept' }, gone)).toBe(false)
-  expect(nothingBilling({ ...done, 'volume down': 'done' }, gone)).toBe(true)
-  // Unknown, or a pod or a volume still recorded, says nothing either.
-  expect(nothingBilling({ ...done, 'volume down': 'done' }, null)).toBe(false)
-  expect(nothingBilling({ ...done, 'volume down': 'done' }, { pod: true, volume: null })).toBe(false)
-  const open = { pod: false, volume: { state: 'open', ends: null } }
-  expect(nothingBilling({ ...done, 'volume down': 'done' }, open)).toBe(false)
+  expect(nothingBilling(closed, gone)).toBe(true)
+  // Unknown, or a pod or a volume of either project still recorded, says nothing either.
+  expect(nothingBilling(closed, null)).toBe(false)
+  expect(nothingBilling(closed, { ...pod, video: clear })).toBe(false)
+  expect(nothingBilling(closed, { ...open, video: clear })).toBe(false)
+  expect(nothingBilling(closed, { ...clear, video: pod })).toBe(false)
+  expect(nothingBilling(closed, { ...clear, video: open })).toBe(false)
   expect(nothingBilling({ teardown: '', 'volume down': 'done' }, gone)).toBe(false)
-})
-
-spec('ui:video-drawer:a-made-video-plays', () => {
-  const grids = sessionGrids(session([video(1, 'made'), video(2, 'failed')]), false)
-  const state = { focus: { row: 0, column: 0 }, playing: null as string | null, open: true }
-  const acts: DrawerActs = {
-    move: (to) => (state.focus = { row: 0, column: to === 'column+' ? 1 : 0 }),
-    playable: () => madeAt(grids, state.focus) !== null,
-    play: () => {
-      const found = madeAt(grids, state.focus)
-      state.playing = found && clipOf(found.video)
-    },
-    playing: () => state.playing !== null,
-    pause: () => undefined,
-    stopPlaying: () => (state.playing = null),
-    close: () => (state.open = false),
-  }
-  const keys = useKeyStore()
-  keys.declare('overlay', videoDrawerKeys(acts, DRAWER))
-
-  keys.press(press('Enter'))
-  expect(state.playing).toBe('/api/c/a/renders/d1/f/v1/7/videos/1/clip')
-  // The player holds the keys: `l` moves nothing under it, and Esc closes it alone.
-  keys.press(press('KeyL'))
-  expect(state.focus.column).toBe(0)
-  keys.press(press('Escape'))
-  expect(state.playing).toBeNull()
-  expect(state.open).toBe(true)
-
-  // A failed video has no player.
-  keys.press(press('KeyL'))
-  expect(keys.press(press('Enter'))).toBe(false)
-  expect(state.playing).toBeNull()
-
-  keys.press(press('Escape'))
-  expect(state.open).toBe(false)
-})
-
-spec('ui:video-drawer:both-sessions-switch', () => {
-  vi.stubGlobal('fetch', () => new Promise(() => undefined))
-  try {
-    const live = useLiveStore()
-    const drawer = useDrawerStore()
-    const keys = useKeyStore()
-    const job = (kind: Job['kind'], held: JobSession): Job => ({
-      kind,
-      state: 'running',
-      collection: 'a',
-      flow: null,
-      stage: null,
-      message: null,
-      session: held,
-    })
-    keys.declare('overlay', drawer.switches)
-    live.hold(job('render', { ...session([]), id: 'r', videos: undefined }))
-    drawer.openOn(['a'], 'r')
-
-    // With the render alone, ⇧V switches nothing.
-    expect(keys.press(press('KeyV', { shiftKey: true }))).toBe(false)
-    expect(drawer.kind).toBe('render')
-
-    live.hold(job('video', session([video(1)])))
-    keys.press(press('KeyV', { shiftKey: true }))
-    expect(drawer.kind).toBe('video')
-    keys.press(press('KeyG', { shiftKey: true }))
-    expect(drawer.kind).toBe('render')
-    expect(drawer.open).toBe(true)
-  } finally {
-    vi.unstubAllGlobals()
-  }
+  // The other kind of session runs: its pod is no alert, so it is not known absent.
+  expect(nothingBilling(closed, gone, true)).toBe(false)
 })

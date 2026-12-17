@@ -538,11 +538,17 @@ class BillingVolume(TypedDict):
     ends: str | None
 
 
-class Billing(TypedDict):
-    """Whether a pod may still bill and the volume's window."""
+class ProjectBilling(TypedDict):
+    """Whether one gpunit project's pod may still bill and its volume's window."""
 
     pod: bool
     volume: BillingVolume | None
+
+
+class Billing(ProjectBilling):
+    """The image project's billing state, and the video project's apart."""
+
+    video: ProjectBilling
 
 
 class BillingChecked(TypedDict):

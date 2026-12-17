@@ -1,10 +1,12 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
+import { nextTick } from 'vue'
 import { spec } from '../test/spec'
 import type { RenderOffer } from '../types'
 import type { VideoRunOffer } from '../wireVideo'
 import { kept } from '../grid'
 import { useCollectionStore } from './collection'
+import { useLiveStore } from './live'
 
 /* Each offer request waits on its own answer, released in whatever order a test chooses. */
 let answers: ((offer: RenderOffer | VideoRunOffer) => void)[]
@@ -83,6 +85,23 @@ spec('ui:video-quote:the-dialog-opens-over-queued-videos', async () => {
   store.openVideoDialog()
   expect(store.videoDialog).toBe(true)
   expect(store.dialog).toBe(false)
+})
+
+spec('ui:billing:a-video-pod-holds-video-alone', async () => {
+  const store = useCollectionStore()
+  const live = useLiveStore()
+  const clear = { pod: false, volume: null }
+  store.open('b')
+  live.billing = { ...clear, video: clear }
+  await nextTick()
+  const asked = answers.length
+
+  // The video project's pod holds the video offer back, so it is read again, alone.
+  live.billing = { ...clear, video: { pod: true, volume: null } }
+  await nextTick()
+  expect(answers.length).toBe(asked + 1)
+  answers[asked]({ disabled: 'A video pod may still be billing.', queued: 1, others: 0 })
+  await vi.waitFor(() => expect(store.videoOffer.disabled).toBe('A video pod may still be billing.'))
 })
 
 spec('ui:hub:the-hub-keeps-its-focus', () => {

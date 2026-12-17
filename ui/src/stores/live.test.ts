@@ -62,7 +62,7 @@ spec('ui:events:a-job-event-fills-its-kinds-slot', () => {
 
   stream.send('snapshot', {
     jobs: { prepare, render: null, video: null },
-    billing: { pod: false, volume: null },
+    billing: { pod: false, volume: null, video: { pod: false, volume: null } },
   })
   stream.send('job', render)
 
@@ -199,7 +199,7 @@ spec('ui:sessions:a-terminal-render-stays-live', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => answer))
   await vi.advanceTimersByTimeAsync(2000)
   expect(live.sessionsRefusal).toBe('x.json: damaged')
-  const pod = { pod: true, volume: null }
+  const pod = { pod: true, volume: null, video: { pod: false, volume: null } }
   expect(billingState(pod, live.renderRunning, live.renderConfirmed)).toBe('alert')
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ sessions: records }) })))
   records = []

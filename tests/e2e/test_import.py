@@ -101,7 +101,8 @@ def _release(page: Page, held: list[Route]) -> None:
 CONVERTING = (
     "retry: 50\nevent: snapshot\n"
     'data: {"jobs": {"prepare": null, "render": null, "video": null}, '
-    '"billing": {"pod": false, "volume": null}, '
+    '"billing": {"pod": false, "volume": null, '
+    '"video": {"pod": false, "volume": null}}, '
     '"files": {"u1": {"file": "plain.heic", "state": "converting"}}}\n\n'
 )
 

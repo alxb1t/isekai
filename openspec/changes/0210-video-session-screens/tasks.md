@@ -9,7 +9,7 @@ The progress lines first, then the job, the dialog, the drawer, the shell, billi
 - [x] 3 — the video quote and ③ the video dialog: rows, tiles with captions, take-out, the estimate, the price, the volume line · hard
 - [x] 4 — ④ the video session in the drawer, the switch when both run, Stop, done and failed · hard
 - [x] 5 — the shell: two clocks, the JobStrip's video item, the Hub bar's video group · moderate
-- [ ] 6 — billing: the video pod and the video volume read from `video/.gpunit/`, the alert, the quiet item, the band, each holding the video slot · moderate
+- [x] 6 — billing: the video pod and the video volume read from `video/.gpunit/`, the alert, the quiet item, the band, each holding the video slot · moderate
 - [ ] 7 — the documents: J10's session part in `ui/design/spec.md`, rule 1.6's three slots, D36 in the app, the operator's pages · moderate
 
 ## 1 — `render --videos --progress json`: a `models` step and each made video's number
@@ -134,21 +134,21 @@ The progress lines first, then the job, the dialog, the drawer, the shell, billi
 
 ## 6 — billing: the video pod and the video volume
 
-- [ ] 6.1 `ui/billing.py` per [D23](design.md#d23), with `raise_video_volume`, wired by `ui/app.py`; `Billing` of `ui/shapes.py`
+- [x] 6.1 `ui/billing.py` per [D23](design.md#d23), with `raise_video_volume`, wired by `ui/app.py`; `Billing` of `ui/shapes.py`
   gains `video`; run `uv run python -m tools.derive_wire` and `uv run python -m tests.record` (`tests/record/routes.json`).
   Verify: `git grep -q "raise_video_volume" -- isekai/interface/ui/billing.py` exits `0`.
-- [ ] 6.2 `ui/routes/video_sessions.py` reads `billing.state()` and disables on the video pod alert and volume band, each
+- [x] 6.2 `ui/routes/video_sessions.py` reads `billing.state()` and disables on the video pod alert and volume band, each
   with its sentence; `ui/routes/rendering.py` keeps reading the image project alone.
   Verify: `git grep -q "billing.state" -- isekai/interface/ui/routes/video_sessions.py` exits `0`.
-- [ ] 6.3 The page reads both projects, each apart ([D23](design.md#d23)): `stores/live.ts`'s `alerting` and `billingState`,
+- [x] 6.3 The page reads both projects, each apart ([D23](design.md#d23)): `stores/live.ts`'s `alerting` and `billingState`,
   `App.vue`'s band (`gpunit-isekai-video`) and quiet item, `views/Billing.vue`'s `video/` commands, both drawers' quiet line.
   Verify: `git grep -q "gpunit-isekai-video" -- ui/src/App.vue` exits `0`.
-- [ ] 6.4 `tests/test_ui_billing.py`: its exact states gain `video`; add `a-video-volume-is-quiet-then-banded`.
+- [x] 6.4 `tests/test_ui_billing.py`: its exact states gain `video`; add `a-video-volume-is-quiet-then-banded`.
   `tests/test_ui_jobs.py`'s `make_jobs` takes `raise_video_volume`; `tests/e2e/test_import.py`'s frame gains `video`.
   Verify: `uv run pytest tests/test_ui_billing.py tests/test_ui_jobs.py` exits `0`.
-- [ ] 6.5 `tests/test_ui_api.py`: `test_billing_video_pod_holds_video_alone` (`ui:billing:a-video-pod-holds-video-alone`).
+- [x] 6.5 `tests/test_ui_api.py`: `test_billing_video_pod_holds_video_alone` (`ui:billing:a-video-pod-holds-video-alone`).
   Verify: `uv run pytest tests/test_ui_api.py -k billing_video` exits `0`.
-- [ ] 6.6 `stores/live.test.ts` holds `video` in its states. `views/Billing.test.ts` does too, and mounts `Billing.vue` and
+- [x] 6.6 `stores/live.test.ts` holds `video` in its states. `views/Billing.test.ts` does too, and mounts `Billing.vue` and
   `App.vue` for `ui:billing:the-shell-names-the-video-project` and `ui:billing:a-running-session-hides-no-other-alert`.
   Verify: `git grep -q "the-shell-names-the-video-project" -- ui/src/views/Billing.test.ts` exits `0`.
 

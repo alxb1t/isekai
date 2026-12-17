@@ -67,7 +67,10 @@ const ended = computed(() =>
     : null,
 )
 const quiet = computed(
-  () => !running.value && session.value !== null && nothingBilling(session.value.steps, billing.value),
+  () =>
+    !running.value &&
+    session.value !== null &&
+    nothingBilling(session.value.steps, billing.value, live.renderRunning),
 )
 
 /* The focus on the grids: a collection's row, a video's column. */

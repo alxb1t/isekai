@@ -196,6 +196,13 @@ export const useCollectionStore = defineStore('collection', () => {
       if (name.value !== null) void check()
     },
   )
+  /* The video project's pod or volume band holds the video offer back. */
+  watch(
+    () => `${billing.value?.video.pod} ${billing.value?.video.volume?.state}`,
+    () => {
+      if (name.value !== null) void checkVideos()
+    },
+  )
 
   return {
     name,

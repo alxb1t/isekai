@@ -12,11 +12,17 @@ import type {
   RunningSession,
 } from '../types'
 import { videoCounts } from '../videoSession'
+import type { ProjectBilling } from '../wire'
 
 /* `band` is the window volume past its end or unanswered; the wire types its state `str`. */
-/* Whether a pod may be billing or the window is past its end. */
+/* Whether one project's pod may be billing or its window is past its end. */
+function projectAlerts(found: ProjectBilling): boolean {
+  return found.pod || found.volume?.state === 'band'
+}
+
+/* Whether either project, the image's or the video's, holds such an alert. */
 export function alerting(found: Billing | null): boolean {
-  return Boolean(found && (found.pod || found.volume?.state === 'band'))
+  return found !== null && [found, found.video].some(projectAlerts)
 }
 
 /* `mm:ss` of a span in seconds. e.g. 401 -> "06:41" */
@@ -69,7 +75,7 @@ type Kind = (typeof KINDS)[number]
 const listed: [Exclude<keyof Events, Kind>] extends [never] ? true : never = true
 type Handler<K extends Kind> = (data: Events[K]) => void
 
-/* Both job slots, billing and the open import's files, live, for every screen,
+/* The job slots, billing and the open import's files, live, for every screen,
    from the page's one stream. Every connect brings a snapshot, so opening it
    again for another collection or import loses nothing. */
 export const useLiveStore = defineStore('live', () => {
@@ -258,12 +264,12 @@ export const useLiveStore = defineStore('live', () => {
   }
 })
 
-/** The billing page's state, from what is known and whether a render runs.
-    A running render that is not `confirmed` never hides an alert. */
-export function billingState(found: Billing | null, running: boolean, confirmed = true): string {
+/** One project's state on the billing page, from what is known of it and whether its
+    session runs. A running render that is not `confirmed` never hides an alert. */
+export function billingState(found: ProjectBilling | null, running: boolean, confirmed = true): string {
   if (!found) return 'pending'
   if (running && confirmed) return 'running'
-  if (alerting(found)) return 'alert'
+  if (projectAlerts(found)) return 'alert'
   if (running) return 'running'
   return found.volume ? 'open' : 'quiet'
 }

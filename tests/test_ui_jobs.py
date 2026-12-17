@@ -833,6 +833,7 @@ def test_reconnect_keeps_prepare_progress(
         volume: Volume,
         raise_volume: Callable[[], None],
         video_volume: Volume,
+        raise_video_volume: Callable[[], None],
         err: TextIO,
     ) -> Jobs:
         job = Jobs(
@@ -841,6 +842,7 @@ def test_reconnect_keeps_prepare_progress(
             volume=volume,
             raise_volume=raise_volume,
             video_volume=video_volume,
+            raise_video_volume=raise_video_volume,
             err=err,
         )
         made.append(job)
@@ -1735,6 +1737,7 @@ def test_the_billing_event_fits_its_declaration(tmp_path: Path) -> None:
     wired = bare_wiring(
         runs_root=tmp_path / "lib" / "b" / "runs",
         volume=Volume(run=run, records=records),
+        video_volume=Volume(run=run, records=tmp_path / "video"),
     )
     app = create_app(
         tmp_path / "lib",

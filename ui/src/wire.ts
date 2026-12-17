@@ -445,9 +445,13 @@ export interface BillingVolume {
   ends: string | null
 }
 
-export interface Billing {
+export interface ProjectBilling {
   pod: boolean
   volume: BillingVolume | null
+}
+
+export interface Billing extends ProjectBilling {
+  video: ProjectBilling
 }
 
 export interface BillingChecked {

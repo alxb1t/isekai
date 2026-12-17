@@ -301,10 +301,16 @@ def create_app(
         volume=wired.volume,
         raise_volume=lambda: billing.raise_volume(),
         video_volume=wired.video_volume,
+        raise_video_volume=lambda: billing.raise_video_volume(),
         err=wired.err,
     )
     billing = Billing(
-        wired.volume, root / GPUNIT_LOG, broadcast, lambda: jobs.running("render")
+        wired.volume,
+        root / GPUNIT_LOG,
+        broadcast,
+        lambda: jobs.running("render"),
+        video=wired.video_volume,
+        filming=lambda: jobs.running("video"),
     )
 
     @asynccontextmanager

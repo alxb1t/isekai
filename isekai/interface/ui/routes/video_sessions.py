@@ -62,9 +62,17 @@ class VideoSessionRoutes:
         self.surface = surface
 
     def _held(self) -> str | None:
-        """Return what holds every video session back: one running, or no key."""
+        """Return what holds every video session back: one running, billing, no key.
+
+        Billing is the video project's alone: a render's alert holds no video.
+        """
         if self.surface.jobs.running("video"):
             return "A video session is running."
+        billing = self.surface.billing.state()["video"]
+        if billing["pod"]:
+            return "A video pod may still be billing."
+        if (billing["volume"] or {}).get("state") == "band":
+            return "The video volume may still be billing."
         if not keyed(self.surface.wired.session):
             return (
                 "No RunPod key: add RUNPOD_API_KEY to .env, then start "

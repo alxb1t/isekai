@@ -138,6 +138,11 @@ button.appbar__render {
   color: var(--ink-2);
 }
 
+/* The video volume's item follows the image's, which already stands at the right. */
+.jobstrip__volume + .jobstrip__volume {
+  margin-left: 0;
+}
+
 /* — the BillingBanner: filled accent, never dismissed (§3) — */
 
 .band {

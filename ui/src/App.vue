@@ -15,6 +15,7 @@ import { type Key, keyList, shifted, useKeyStore } from './stores/keys'
 import { alerting, receipt, useLiveStore } from './stores/live'
 import type { JobSlot } from './types'
 import { HUB_SCREENS, viewKey } from './viewkey'
+import type { ProjectBilling } from './wire'
 
 /* The shell: the AppBar, the BillingBanner's slot, the route's screen and the
    JobStrip (design spec §3). Review is keyed by collection and flow, so moving to
@@ -34,6 +35,30 @@ const running = computed(() => held.value.some((slot) => slot.state === 'running
 /* `HH:MM` of a UTC time gpunit recorded, on this machine's clock. */
 const hour = (at: string | null) =>
   at ? new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : ''
+
+/* One project's band sentence, its pod before its `volume`; null without an alert. */
+function banded(found: ProjectBilling | undefined, pod: string, volume: string): string | null {
+  if (found?.pod) return pod
+  if (found?.volume?.state !== 'band') return null
+  const ended = found.volume.ends ? ` Window ended ${hour(found.volume.ends)}.` : ''
+  return `Volume ${volume} is still open past its window and is billing.${ended}`
+}
+/* The band's sentences, the image project's and the video project's apart. */
+const sentences = computed(() =>
+  [
+    banded(billing.value ?? undefined, 'A pod may still be billing.', 'gpunit-isekai'),
+    banded(billing.value?.video, 'A video pod may still be billing.', 'gpunit-isekai-video'),
+  ].filter((one) => one !== null),
+)
+/* Each project's volume open inside its window, for the strip's quiet items. */
+const windows = computed(() =>
+  [
+    { name: 'volume', found: billing.value?.volume },
+    { name: 'video volume', found: billing.value?.video.volume },
+  ].flatMap(({ name, found }) =>
+    found?.state === 'open' ? [{ name, until: hour(found.ends) }] : [],
+  ),
+)
 
 /* The strip's items: one per running job, sharing its totals and the live clock
    with its bar; with none running, each kind's last outcome. */
@@ -155,14 +180,7 @@ onUnmounted(() => window.removeEventListener('keydown', keys.press))
     </header>
     <!-- The BillingBanner: only when something may be billing; esc never closes it. -->
     <div v-if="alert" class="band" role="alert">
-      <span v-if="billing?.pod">A pod may still be billing.</span>
-      <span v-else
-        >Volume gpunit-isekai is still open past its window and is billing.<template
-          v-if="billing?.volume?.ends"
-        >
-          Window ended {{ hour(billing.volume.ends) }}.</template
-        ></span
-      >
+      <span v-for="sentence in sentences" :key="sentence">{{ sentence }}</span>
       <RouterLink :to="{ name: 'billing' }" class="band__resolve">Resolve</RouterLink>
     </div>
     <main class="app__screen">
@@ -182,11 +200,8 @@ onUnmounted(() => window.removeEventListener('keydown', keys.press))
         <span v-if="running">job · {{ slot.kind }}</span>
         <span class="jobstrip__totals" :data-job-item="slot.kind">{{ totals(slot) }}</span>
       </template>
-      <span
-        v-if="billing?.volume?.state === 'open'"
-        class="jobstrip__volume"
-        data-volume-item
-        >volume open · until {{ hour(billing.volume.ends) }}</span
+      <span v-for="one in windows" :key="one.name" class="jobstrip__volume" data-volume-item
+        >{{ one.name }} open · until {{ one.until }}</span
       >
     </footer>
   </div>

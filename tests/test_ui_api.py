@@ -36,7 +36,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -52,7 +52,7 @@ import isekai.interface.ui.app as app_module  # noqa: E402
 import isekai.interface.ui.uploads as uploads_module  # noqa: E402
 import isekai.pipeline.importing as importing_module  # noqa: E402
 import isekai.pipeline.review.records as review_records  # noqa: E402
-from isekai.boundary.gpu import Seams  # noqa: E402
+from isekai.boundary.gpu import Seams, Volume  # noqa: E402
 from isekai.foundation.artifacts import (
     APPROVED_FILE,
     DRAFT_FILE,
@@ -3779,6 +3779,63 @@ def test_video_quote_a_changed_confirmation_starts_nothing(
     assert (seen["limit"], seen["keep_open"]) == (limit, True)
     assert [Path(one).resolve() for one in seen["without"]] == [clips[1].resolve()]
     assert [one["video"] for one in seen["videos"]] == [1, 1]
+
+
+@pytest.mark.spec("ui:billing:a-video-pod-holds-video-alone")
+def test_billing_video_pod_holds_video_alone(
+    wired: Wiring,
+    made: Run,
+    tmp_path: Path,
+    schema: Schema,
+    vocabulary: Vocabulary,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    image, video = tmp_path / "image-records", tmp_path / "video-records"
+    held_apart = replace(
+        wired,
+        volume=Volume(run=NO_GPUNIT.run, records=image),
+        video_volume=Volume(run=NO_GPUNIT.run, records=video),
+    )
+    client, _, _ = _filming_two(held_apart, made, tmp_path)
+    review(made, FLOW)
+    _approved(client, made)
+    # A newer approval with no image yet, so Render has work to offer.
+    _approved_again(made, schema, vocabulary)
+
+    def held() -> tuple[str | None, str | None, str | None]:
+        """Return what holds the video quote, the video offer and the render quote."""
+        videos = client.post("/api/videos/quote", json={}).json()
+        offer = client.get(f"/api/c/{COLLECTION}/video-offer").json()
+        asked = {"collections": [COLLECTION]}
+        images = client.post("/api/render/quote", json=asked).json()
+        return videos["disabled"], offer["disabled"], images["disabled"]
+
+    video.mkdir()
+    (video / "pod").write_text("{}")
+    pod = "A video pod may still be billing."
+    assert held() == (pod, pod, None)
+    body = {"collections": [COLLECTION], "limit_s": 9999, "videos": 2}
+    refused = client.post("/api/videos/session", json=body)
+    assert (refused.status_code, refused.json()["refusal"]) == (409, pod)
+
+    # A volume past its window holds video too; an open one holds nothing.
+    (video / "pod").unlink()
+    (video / "volume").write_text(json.dumps({"ends": "2000-01-01T00:00:00Z"}))
+    band = "The video volume may still be billing."
+    assert held() == (band, band, None)
+    (video / "volume").write_text(json.dumps({"ends": "2999-01-01T00:00:00Z"}))
+    assert held() == (None, None, None)
+
+    # A render's alert holds Render, and never video.
+    image.mkdir()
+    (image / "pod").write_text("{}")
+    assert held() == (None, None, "A pod may still be billing.")
+
+    # A running video session's own pod is no alert, and hides no render's.
+    (video / "pod").write_text("{}")
+    monkeypatch.setattr(Jobs, "running", lambda self, kind: kind == "video")
+    state = cast(FastAPI, client.app).state.billing.state()
+    assert (state["pod"], state["video"]["pod"]) == (True, False)
 
 
 # --- the import sheet ---------------------------------------------------------
