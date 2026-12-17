@@ -254,7 +254,8 @@ reduced motion ─▶ no start by itself
 ```
 
 `space` leaves an ended video ended while the other has not, so the pair stays together. As in [D18](#d18), Compare's
-`space` command is offered only where a side is a video and no button or link holds focus (`isControl`).
+`space` command is offered only where a side is a video and no button or link holds focus (`isControl`). A side whose
+element holds an `error` is left out of the pair, since it never ends and would stop the other for good.
 
 `video.test.ts` reads `./views/Compare.vue?raw` under `ui:compare:space-pauses-both`, and asserts `keys: plain('Space')`
 and `!isControl(` in it.

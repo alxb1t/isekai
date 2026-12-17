@@ -16,7 +16,7 @@ export function latest(): { begin: () => () => boolean; drop: () => void } {
   }
 }
 
-/** Return what follows a deletion: `deleted` reads the Hub again, then opens it unless the scope has ended. */
+/** Return what follows a deletion: `deleted` reads the Hub again, then runs `open` unless the scope has ended. */
 export function useDeletion(after: { reload: () => Promise<unknown>; open: () => void }) {
   const leaving = latest()
   onScopeDispose(leaving.drop)

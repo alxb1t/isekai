@@ -295,6 +295,7 @@ function standIn(readyState = 4) {
     readyState,
     paused: true,
     ended: false,
+    error: null as MediaError | null,
     get currentTime() {
       return at
     },
@@ -379,6 +380,14 @@ spec('ui:compare:space-pauses-both', () => {
   pair.toggle()
   expect(both.map((one) => one.currentTime)).toEqual([0, 0])
   expect(paused()).toEqual([false, false])
+
+  // A side whose clip never loads is left out, so the other still plays again after its end.
+  const lone = [standIn(), { ...standIn(0), error: {} as MediaError }]
+  const half = together(() => lone, false)
+  half.toggle()
+  lone[0].finish()
+  half.toggle()
+  expect(lone[0].paused).toBe(false)
 
   // Compare's `space` is one command, left to a focused button or link.
   expect(compare).toContain("keys: plain('Space')")

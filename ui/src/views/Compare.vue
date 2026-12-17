@@ -74,7 +74,7 @@ const clip = (side: CompareSide, k: number) =>
 
 const videos = computed(() => sides.value.filter(([, side]) => side !== null && side.video !== null).length)
 /* The sides' element, whose videos are played together. */
-const held = useTemplateRef<HTMLElement>('sides')
+const held = useTemplateRef<HTMLElement>('pairEl')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const playing = together(() => [...(held.value?.querySelectorAll('video') ?? [])], reduced)
 
@@ -121,7 +121,7 @@ onMounted(async () => {
 <template>
   <RefusalPage v-if="refusal" :refusal="refusal" />
   <section v-else-if="pair" class="compare" data-compare-view>
-    <div ref="sides" class="compare__sides" :style="{ width }">
+    <div ref="pairEl" class="compare__sides" :style="{ width }">
       <figure
         v-for="[label, side] in sides"
         :key="label"

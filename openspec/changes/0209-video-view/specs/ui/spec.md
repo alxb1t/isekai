@@ -161,6 +161,7 @@ seed before it, else its image. A video SHALL be named with its number, in the p
 side SHALL play its clip, muted. Two videos
 SHALL start once both can play and start again together once both have ended, and one beside an image SHALL loop.
 `space` SHALL pause every video, or play them all when none plays, and under *reduce motion* they SHALL stand paused.
+A video whose clip fails to load SHALL be left out, the other playing as if alone in the pair.
 `h` `l` on a large view SHALL still step through images alone.
 
 Every video is the same length, so two started together stay together.

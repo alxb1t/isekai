@@ -97,7 +97,10 @@ export function leaveGuard(ask: () => Ask | null, show: (ask: Ask | null) => voi
 }
 
 /** What Compare asks of a video side's element, which an `HTMLVideoElement` answers. */
-export type Player = Pick<HTMLVideoElement, 'readyState' | 'paused' | 'ended' | 'currentTime' | 'play' | 'pause'>
+export type Player = Pick<
+  HTMLVideoElement,
+  'readyState' | 'paused' | 'ended' | 'error' | 'currentTime' | 'play' | 'pause'
+>
 
 /* A `readyState` at which a `canplay` has fired. */
 const CAN_PLAY = 3
@@ -106,8 +109,10 @@ const CAN_PLAY = 3
 
     `ready` starts them all once, when each can play, unless `still`; `ended` starts them all
     again once each has ended; `toggle` pauses them all where any plays, else plays each that
-    has not ended, or all from the start where all have. */
-export function together(players: () => readonly Player[], still: boolean) {
+    has not ended, or all from the start where all have. A clip that failed to load is left out. */
+export function together(sides: () => readonly Player[], still: boolean) {
+  // why: a clip that failed never ends, so waiting for it would stop the other for good
+  const players = () => sides().filter((one) => !one.error)
   let asked = still
   // why: a browser may refuse to play; the clip then stands, and `space` asks again
   const play = (all: readonly Player[]) => all.forEach((one) => void one.play().catch(() => {}))
