@@ -732,7 +732,9 @@ J10·18 ● render 06:41   ● video 12:05                                      
   `video/gpunit.toml`'s price at most. The button reads `Make videos · at most $0.77`, and is disabled with its reason
   beside it: a session running, a video pod or volume that may be billing, no key, a video the CLI refuses, its words
   under that row, an estimate past the ceiling, or `No video left to make.` A limit that grew since it was shown, or
-  another count of videos, is refused.
+  another count of videos, is refused. A video session in any process holding a named collection disables it too.
+  When every paid clip is on disk the dialog shows no estimate, price or keep-open box, reads *Every clip is already
+  on disk, so nothing is rented.*, and the button reads `Make videos`.
 - **The job** is `gpunit volume up` in `video/`, `isekai render --videos`, then `volume down` unless the box is
   ticked. When every paid clip is on disk already it opens no volume, and both volume steps read `skipped`.
 - **The drawer** is the render's, showing the video session: elapsed time against its limit, six steps always, and a

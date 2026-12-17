@@ -10,7 +10,7 @@ import { collectionsOf, useLiveStore } from './live'
 export type DrawerKind = 'render' | 'video'
 
 /* The session drawer's state, the app's rather than the open collection's: the
-   kind of session it shows (D24), and of a render the running one, else the last
+   kind of session it shows, and of a render the running one, else the last
    one this app saw end, until a reload or the next render starts. */
 export const useDrawerStore = defineStore('drawer', () => {
   const live = useLiveStore()

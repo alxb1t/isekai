@@ -3663,9 +3663,9 @@ def _taken(collection: str, run: Run, k: int) -> dict[str, Any]:
 
 @pytest.mark.spec("ui:video-quote:the-quote-is-the-verbs")
 def test_video_quote_lists_each_video_and_prices_as_the_verb(
-    wired: Wiring, made: Run, tmp_path: Path
+    wired: Wiring, made: Run, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    client, bea, _ = _filming_two(wired, made, tmp_path)
+    client, bea, clips = _filming_two(wired, made, tmp_path)
 
     quoted = client.post("/api/videos/quote", json={}).json()
     verb = VideoSession([made.path.parent, bea.path.parent])
@@ -3693,6 +3693,34 @@ def test_video_quote_lists_each_video_and_prices_as_the_verb(
     # The hub's offer counts the videos here and in every other collection.
     offer = client.get(f"/api/c/{COLLECTION}/video-offer").json()
     assert offer == {"disabled": None, "queued": 2, "others": 1}
+
+    # A refusal of the whole quote keeps the counts, and is the offer's reason.
+    def no_codec(self: FakeCodec) -> None:
+        raise Refusal("ffmpeg is not on PATH")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(FakeCodec, "check", no_codec)
+        offer = client.get(f"/api/c/{COLLECTION}/video-offer").json()
+    assert offer == {"disabled": "ffmpeg is not on PATH", "queued": 2, "others": 1}
+
+    # A damaged record refuses its own row; the rest is still priced.
+    damaged = clips[0].with_name("7.video-3.json")
+    damaged.write_text("{")
+    answered = client.post("/api/videos/quote", json={})
+    assert answered.status_code == 200
+    rows = {row["collection"]: row for row in answered.json()["collections"]}
+    assert rows[COLLECTION]["refused"].startswith("7.video-3.json: ")
+    assert answered.json()["price"] == price
+    offer = client.get(f"/api/c/{COLLECTION}/video-offer").json()
+    assert offer == {"disabled": None, "queued": 2, "others": 1}
+    damaged.unlink()
+
+    # With every paid clip on disk nothing is rented, so nothing is priced.
+    for clip in clips:
+        clip.with_suffix(".raw.mp4").write_bytes(b"paid")
+    free = client.post("/api/videos/quote", json={}).json()
+    assert free["price"] == {"about": 0, "at_most": 0, "keep_open": 0}
+    assert free["disabled"] is None
 
 
 def _refusing(*args: object) -> contextlib.AbstractContextManager[Any]:
@@ -3752,7 +3780,7 @@ def test_video_quote_a_gone_source_disables_until_taken_out(
 def test_video_quote_a_changed_confirmation_starts_nothing(
     wired: Wiring, made: Run, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    client, _, clips = _filming_two(wired, made, tmp_path)
+    client, bea, clips = _filming_two(wired, made, tmp_path)
     started: list[dict[str, Any]] = []
 
     def start(self: Jobs, collections: object, **kwargs: object) -> dict[str, Any]:
@@ -3779,6 +3807,22 @@ def test_video_quote_a_changed_confirmation_starts_nothing(
     assert (seen["limit"], seen["keep_open"]) == (limit, True)
     assert [Path(one).resolve() for one in seen["without"]] == [clips[1].resolve()]
     assert [one["video"] for one in seen["videos"]] == [1, 1]
+
+    # A collection the quote drops, every video taken out, hands the verb none of them.
+    out = [*taken, _taken(SECOND, bea, 1)]
+    emptied = {**body, "without": out, "videos": 1}
+    assert client.post("/api/videos/session", json=emptied).status_code == 200
+    assert [Path(one).resolve() for one in started[1]["without"]] == [
+        clips[1].resolve()
+    ]
+
+    # A session another process holds, which the verb would refuse, starts nothing.
+    with video_hold(tmp_path / "lib" / SECOND):
+        quoted = client.post("/api/videos/quote", json=asked).json()
+        held = client.post("/api/videos/session", json=body)
+    assert quoted["disabled"] == "A video session is running."
+    assert (held.status_code, held.json()["refusal"]) == (409, quoted["disabled"])
+    assert len(started) == 2
 
 
 @pytest.mark.spec("ui:billing:a-video-pod-holds-video-alone")

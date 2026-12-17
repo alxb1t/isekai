@@ -20,7 +20,7 @@ from isekai.pipeline.edit import image_of as edit_image_of
 
 
 class RenderRoutes:
-    """The routes that start, quote and stop the prepare and render jobs."""
+    """The routes that start and quote Prepare and Render, and stop any job."""
 
     def __init__(self, surface: Surface) -> None:
         """Hold the surface whose jobs, billing and folders the routes read."""

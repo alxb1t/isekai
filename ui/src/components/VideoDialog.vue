@@ -15,6 +15,7 @@ import {
   drawnVideos,
   makeTitle,
   outOf,
+  rentsNothing,
   videoReason,
   videoTotal,
   type VideoTile,
@@ -81,6 +82,7 @@ const reason = computed(() =>
   quote.value ? videoReason(rows.value, outKeys.value, quote.value.disabled) : null,
 )
 const total = computed(() => videoTotal(quote.value))
+const free = computed(() => rentsNothing(quote.value))
 const dollars = (amount: number) => (amount < 0.01 ? 'under $0.01' : `$${amount.toFixed(2)}`)
 const minutes = (seconds: number) => `${Math.ceil(seconds / 60)} min`
 
@@ -272,31 +274,36 @@ onMounted(async () => {
           <p v-if="row.refused" class="render-dialog__left mono">{{ row.refused }}</p>
         </section>
       </div>
-      <dl class="render-dialog__table mono">
-        <dt class="section-label">Estimate</dt>
-        <dd>
-          boot {{ clock(quote.estimate.boot_s) }} · models {{ clock(quote.estimate.models_s) }} ·
-          {{ total }} {{ noun(total, 'video') }} · teardown {{ clock(quote.estimate.teardown_s) }}
-        </dd>
-        <dd class="render-dialog__figure">{{ minutes(quote.estimate.seconds) }}</dd>
-        <dt />
-        <dd>limit, at most</dd>
-        <dd class="render-dialog__figure" data-limit>{{ clock(quote.estimate.limit_s) }}</dd>
-        <dt />
-        <dd>video/gpunit.toml's ceiling</dd>
-        <dd class="render-dialog__figure" data-ceiling>{{ clock(quote.estimate.ceiling_s) }}</dd>
-        <dt class="section-label">Price</dt>
-        <dd>the estimate, pod and volume</dd>
-        <dd class="render-dialog__figure">about {{ dollars(quote.price.about) }}</dd>
-        <dt />
-        <dd>at the limit</dd>
-        <dd class="render-dialog__figure">at most {{ dollars(quote.price.at_most) }}</dd>
-      </dl>
-      <label class="render-dialog__keep">
-        <input ref="keep" v-model="keepOpen" type="checkbox" data-keep-open />
-        Keep the volume open after the session
-        <span class="mono">{{ dollars(quote.price.keep_open) }}</span>
-      </label>
+      <p v-if="free" class="render-dialog__left mono" data-free>
+        Every clip is already on disk, so nothing is rented.
+      </p>
+      <template v-else>
+        <dl class="render-dialog__table mono">
+          <dt class="section-label">Estimate</dt>
+          <dd>
+            boot {{ clock(quote.estimate.boot_s) }} · models {{ clock(quote.estimate.models_s) }} ·
+            {{ total }} {{ noun(total, 'video') }} · teardown {{ clock(quote.estimate.teardown_s) }}
+          </dd>
+          <dd class="render-dialog__figure">{{ minutes(quote.estimate.seconds) }}</dd>
+          <dt />
+          <dd>limit, at most</dd>
+          <dd class="render-dialog__figure" data-limit>{{ clock(quote.estimate.limit_s) }}</dd>
+          <dt />
+          <dd>video/gpunit.toml's ceiling</dd>
+          <dd class="render-dialog__figure" data-ceiling>{{ clock(quote.estimate.ceiling_s) }}</dd>
+          <dt class="section-label">Price</dt>
+          <dd>the estimate, pod and volume</dd>
+          <dd class="render-dialog__figure">about {{ dollars(quote.price.about) }}</dd>
+          <dt />
+          <dd>at the limit</dd>
+          <dd class="render-dialog__figure">at most {{ dollars(quote.price.at_most) }}</dd>
+        </dl>
+        <label class="render-dialog__keep">
+          <input ref="keep" v-model="keepOpen" type="checkbox" data-keep-open />
+          Keep the volume open after the session
+          <span class="mono">{{ dollars(quote.price.keep_open) }}</span>
+        </label>
+      </template>
     </template>
     <footer class="render-dialog__actions">
       <span v-if="reason" class="render-dialog__reason">{{ reason }}</span>
@@ -310,7 +317,7 @@ onMounted(async () => {
         :disabled="!quote || reason !== null || quoting || starting"
         @click="confirm"
       >
-        Make videos<template v-if="quote"> · at most {{ dollars(quote.price.at_most) }}</template
+        Make videos<template v-if="quote && !free"> · at most {{ dollars(quote.price.at_most) }}</template
         ><KeyHint command="confirm" />
       </button>
     </footer>

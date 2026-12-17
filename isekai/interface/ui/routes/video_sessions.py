@@ -90,31 +90,32 @@ class VideoSessionRoutes:
     def read_video_offer(self, collection: str) -> dict[str, Any]:
         """Return how many videos this collection and every other queue, and why not.
 
-        It counts by the quote's own reading, which refuses as the verb would; such
-        a refusal is the reason, with nothing counted.
+        It counts by the quote's own reading of the records; a refusal of the whole
+        quote, as the verb's, is the reason beside the counts.
         """
         here = self.surface.folder(collection)
-        folders = self._collections()
-        try:
-            made = video_session.quoted_videos(
-                [one / library.RUNS for one in folders], (), self.surface.wired.session
-            )
-        except Refusal as refused:
-            return {"disabled": self._held() or str(refused), "queued": 0, "others": 0}
+        found = video_session.found_videos(
+            [one / library.RUNS for one in self._collections()], ()
+        )
         counts = {
             runs.parent.name: len(one.finish) + len(one.make)
-            for runs, one in made.found.items()
+            for runs, one in found.items()
         }
         queued = counts.get(here.name, 0)
         others = sum(counts.values()) - queued
-        idle = None if queued + others else NOTHING_QUEUED
+        try:
+            video_session.quoted(found, self.surface.wired.session)
+            idle = None if queued + others else NOTHING_QUEUED
+        except Refusal as refused:
+            idle = str(refused)
         return {"disabled": self._held() or idle, "queued": queued, "others": others}
 
     def quoted(self, names: list[str] | None, without: object) -> _Quote:
         """Return the quote of one video session over `names`, less `without`.
 
         With no names, every collection, in the Library's order. A row is kept while
-        it holds a video or a refusal.
+        it holds a video or a refusal. With every video's clip on disk nothing is
+        rented, so every price is 0.
         """
         if names is None:
             folders = {one.name: one for one in self._collections()}
@@ -147,6 +148,9 @@ class VideoSessionRoutes:
             )
         else:
             idle = None
+        free = bool(videos) and not any(one.make for one in made.found.values())
+        # What the verb's hold would refuse, after the app had opened the volume.
+        filmed = next(filter(None, map(self.surface.filming, folders)), None)
         answer = {
             "collections": rows,
             "estimate": {
@@ -158,20 +162,22 @@ class VideoSessionRoutes:
                 "ceiling_s": price.ceiling_s,
             },
             "price": {
-                "about": price.at(estimate.seconds),
-                "at_most": price.at(estimate.limit_s),
-                "keep_open": price.keep_open,
+                "about": 0 if free else price.at(estimate.seconds),
+                "at_most": 0 if free else price.at(estimate.limit_s),
+                "keep_open": 0 if free else price.keep_open,
             },
-            "disabled": self._held() or refused or idle,
+            "disabled": self._held() or filmed or refused or idle,
         }
-        kept = {row["collection"] for row in rows}
-        return _Quote(
-            {name: one for name, one in folders.items() if name in kept},
-            videos,
-            taken,
-            estimate.limit_s,
-            answer,
-        )
+        names_kept = {row["collection"] for row in rows}
+        kept = {name: one for name, one in folders.items() if name in names_kept}
+        # The verb refuses a `--without` naming no video of the roots it is given.
+        roots = [(one / library.RUNS).resolve() for one in kept.values()]
+        passed = [
+            clip
+            for clip in taken
+            if any(clip.resolve().is_relative_to(root) for root in roots)
+        ]
+        return _Quote(kept, videos, passed, estimate.limit_s, answer)
 
     def post_video_quote(self, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         """Quote one video session of the named collections, its limit and its price.

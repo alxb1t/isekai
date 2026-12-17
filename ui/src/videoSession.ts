@@ -77,6 +77,9 @@ export function videoReason(
 export const videoTotal = (quote: VideoQuote | null): number =>
   quote?.collections.reduce((sum, row) => sum + row.videos.length, 0) ?? 0
 
+/** Return whether `quote` rents nothing: every clip it makes is on disk, so it is priced 0. */
+export const rentsNothing = (quote: VideoQuote | null): boolean => quote?.price.at_most === 0
+
 /** Return the dialog's title. e.g. 2 -> "Make 2 videos" */
 export const makeTitle = (count: number): string => `Make ${count} ${noun(count, 'video')}`
 
@@ -131,7 +134,7 @@ const making = (session: JobSession, running: boolean): boolean =>
 /** Return `session`'s videos as a grid per collection.
 
     The first waiting video is running while the session makes its videos; once the job
-    ended, each still waiting is queued again (0210 design D19). */
+    ended, each still waiting is queued again. */
 export function sessionGrids(session: JobSession, running: boolean): SessionGrid[] {
   const videos = session.videos ?? []
   const next = making(session, running) ? videos.findIndex((one) => one.state === 'waiting') : -1

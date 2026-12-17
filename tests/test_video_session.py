@@ -1092,6 +1092,15 @@ def test_free_pass_a_failed_finish_rents_nothing(tmp_path: Path) -> None:
     assert said.index(keeping) < said.index(f"deleting {first.raw}")
     assert session.records() == []
 
+    # A clip no codec can finish has its line, saying why; a disk fault has none.
+    assert session.lines("image") == []
+    short = UnfinishableClip("it holds no frame")
+    again = Session([runs], codec=FakeCodec(fails={first.clip.name: short}))
+    assert again.run() == 1
+    (why,) = _refused(again.err.getvalue())
+    assert why.startswith(f"{first.clip} was not finished (it holds no frame)")
+    assert again.lines("image") == [_unmade_line(first, 1, why)]
+
 
 def _stale_by(change: str, video: Video) -> None:
     """Make `video` stale by `change`: its source gone or changed, recipe or record."""

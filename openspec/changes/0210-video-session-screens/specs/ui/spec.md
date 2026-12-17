@@ -7,8 +7,8 @@ open the video project's volume with gpunit in `video/`, run `isekai render --vi
 --progress json` over the chosen collections with a `--without` per video taken out, and close the volume unless kept,
 opening none when every video is already on disk. Stop SHALL interrupt the child, a stopping server SHALL wait for it
 as for a render and name the video volume's `volume down` when its window is not closed, and each line the child
-reports SHALL move its video. While it runs, a delete of a render with videos and an approval's cancel in its
-collections SHALL be refused.
+reports SHALL move its video. While it runs, a delete of a render with videos, an approval's cancel and a
+video's take-back, discard and queue-again in its collections SHALL be refused.
 
 The app runs stages only as the CLI's children, so a session from a page does what the terminal does. A video pod and
 a render pod are separate, so neither job waits for the other, and a clip already paid for costs no volume.
@@ -64,8 +64,11 @@ The system SHALL open, on `⇧V` on a hub with videos queued, a dialog over the 
 with queued videos in the Library's order, each ticked, with a tile per video captioned by its source's name and
 motion; `×` or `⌫` SHALL take a video out of this session alone, and each untick or take-out SHALL quote again. The
 quote SHALL be free and made by the verb's own checks, estimate, limit and price, and the button SHALL be disabled,
-its reason beside it, while a video session runs, no key stands, a video is refused, the limit would pass the ceiling
-or nothing is ticked. Its `Mod+↵` SHALL confirm, refused when the limit grew or the count of videos changed.
+its reason beside it, while a video session runs, no key stands, a video is refused, the limit would pass the ceiling,
+nothing is ticked or a video session of any process holds a named collection. Its `Mod+↵` SHALL confirm, refused when
+the limit grew or the count of videos changed. A session whose every clip is on disk SHALL be quoted at no cost, and
+the dialog SHALL say nothing is rented. A refusal of the whole quote SHALL keep the hub's counts of queued videos, as
+its reason.
 
 The price is agreed where it is read. One function prices the dialog and the session, so they cannot disagree, and a
 video taken out stays queued for a later session.

@@ -7,6 +7,7 @@ import {
   makeTitle,
   NOTHING_LEFT,
   outOf,
+  rentsNothing,
   tile,
   videoKey,
   videoReason,
@@ -75,6 +76,15 @@ spec('ui:video-quote:the-dialog-confirms-what-it-shows', () => {
   const baked = tile(video('my c', 2, 'f', 3))
   expect(baked.src).toBe('/api/c/my%20c/renders/d1/f/v1/7/edit/3/thumb')
   expect(baked.motion).toBe('its own prompt')
+})
+
+spec('ui:video-quote:the-quote-is-the-verbs', () => {
+  // A quote priced at nothing rents nothing: every clip is on disk.
+  const rows = [row('a', [video('a', 1)])]
+  expect(rentsNothing(quoteOf(rows))).toBe(false)
+  const free = { ...quoteOf(rows), price: { about: 0, at_most: 0, keep_open: 0 } }
+  expect(rentsNothing(free)).toBe(true)
+  expect(rentsNothing(null)).toBe(false)
 })
 
 spec('ui:video-quote:an-emptied-row-reads-all-removed', () => {

@@ -133,16 +133,18 @@ A line names its video by `digest`, `flow`, `version`, `seed` and `video`. The p
 when it is the first of them while the pod is ready and the models are landed, and as queued again once the job ended.
 
 A line names no collection, so it moves the first listed video with its names that is still `waiting`. While the job
-runs, `surface.filming` answers for each of its `collections`, as `rendering` does, so no render with videos is deleted
-and no approval cancelled while the volume comes up.
+runs, `surface.filming` answers for each of its `collections`, as `rendering` does, so no render with videos is deleted,
+no approval cancelled and no video taken back, discarded or queued again while the volume comes up.
 
 ### D20
 
-`quoted_videos` raises what the verb raises before it rents, and returns each record's refusal beside the videos.
+`quoted_videos` raises what the verb raises before it rents, and returns each record's refusal beside the videos. The
+hub's offer counts the videos beside such a raise, and the dialog's route also disables while a video session holds a
+named collection.
 
 ### D21
 
-The steps of a session that opens no volume read `skipped` for `volume up` and `volume down`.
+The steps of a session that opens no volume read `skipped` for `volume up` and `volume down`. Its quote prices it 0.
 
 ### D22
 

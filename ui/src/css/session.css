@@ -219,7 +219,7 @@ button.session__tile {
   contain: inline-size;
 }
 
-/* The switch between a render and a video session, while both run (0210 design D24). */
+/* The switch between a render and a video session, while both run. */
 .drawer__switch {
   display: flex;
   align-items: center;

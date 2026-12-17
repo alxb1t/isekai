@@ -25,6 +25,7 @@ from isekai.foundation.refusal import Refusal  # noqa: E402
 from isekai.foundation.run import FRAME_NAME, Run, edit_files, open_run  # noqa: E402
 from isekai.interface.ui import HOST  # noqa: E402
 from isekai.interface.ui.app import create_app  # noqa: E402
+from isekai.interface.ui.jobs import Jobs  # noqa: E402
 from isekai.interface.ui.videos import (  # noqa: E402
     Listed,
     listed,
@@ -561,6 +562,37 @@ def test_video_again_refuses_a_video_not_failed_or_changed(
 
     assert refused.status_code == 409
     assert said in refused.json()["refusal"]
+    assert snapshot(served.run.path) == before
+
+
+@pytest.mark.spec_exempt("structural: the video slot holds before the verb's lock does")
+@pytest.mark.parametrize(
+    ("method", "tail", "outcome"),
+    [
+        ("DELETE", "", "queued"),
+        ("POST", "/discard", "made"),
+        ("POST", "/again", "failed"),
+    ],
+)
+def test_video_writes_are_refused_while_the_video_job_holds_the_collection(
+    method: str,
+    tail: str,
+    outcome: VideoOutcome,
+    served: Served,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _recorded(served, outcome)
+    sent = _shown(served)
+    before = snapshot(served.run.path)
+    # The job holds its slot while the volume comes up; no verb holds the lock yet.
+    running = {"state": "running", "collection": "b", "collections": ["b"]}
+    monkeypatch.setattr(Jobs, "slot", lambda self, kind: running)
+
+    at = f"{served.at}/videos/1{tail}"
+    refused = served.client.request(method, at, json=sent)
+
+    assert refused.status_code == 409
+    assert "A video session is running." in refused.json()["refusal"]
     assert snapshot(served.run.path) == before
 
 

@@ -7,7 +7,7 @@ import KeyHint from './KeyHint.vue'
 
 /* The session drawer's switch, in each drawer's head while a render and a video session
    both run: each one's clock, the shown one marked, and `⇧G` and `⇧V`, which the drawer
-   declares from `drawer.switches` (0210 design D24). */
+   declares from `drawer.switches`. */
 const drawer = useDrawerStore()
 const live = useLiveStore()
 const { kind, both } = storeToRefs(drawer)

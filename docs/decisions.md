@@ -667,7 +667,7 @@ the vendored sheet's own, is the default. `⇧T` chooses one, and the browser ke
 
 ### D63 · The wire is declared in shapes.py and held by tests
 
-**Each JSON answer of the UI server is a `TypedDict` in `isekai/interface/ui/shapes.py`; `ANSWERS` maps `"<METHOD> <path template>"`, as `tests/record/routes.json` keys it, to the answer's declaration; `tests/test_ui_shapes.py` holds each against its recorded shape; a handler keeps its annotation and no route passes `response_model`.**
+**Each JSON answer of the UI server is a `TypedDict` in `isekai/interface/ui/shapes.py` or a module it imports; `ANSWERS` maps `"<METHOD> <path template>"`, as `tests/record/routes.json` keys it, to the answer's declaration; `tests/test_ui_shapes.py` holds each against its recorded shape; a handler keeps its annotation and no route passes `response_model`.**
 
 - **Why:** the page's types were written by hand beside the server and drifted; one declaration in Python is a fact a test can hold the server to. FastAPI would validate and serialise an answer by a declared type, so a declaration stays apart from the handlers.
 - **Accepts:** the page's types are derived from the declarations after it. Reopen when a handler is annotated with a declared type.

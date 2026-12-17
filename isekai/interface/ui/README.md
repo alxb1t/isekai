@@ -32,15 +32,18 @@ hub ─ ⇧V ─▶ quote ─▶ confirm ─▶ volume up in video/ ─▶ rende
   and version, less what `without` takes out, and one estimate, limit and price at most. The confirmation carries
   `images` and `bakes` beside the limit, and a quote taken again that differs is refused; a session of bakes alone
   runs. The offer of `GET …/render` carries `bakes` and `other_bakes`, which the Render bar counts beside images.
-  Only `POST /api/render` rents: `gpunit volume up --yes`, then `isekai render --limit … --session <id>
+  Of the render's routes, only `POST /api/render` rents: `gpunit volume up --yes`, then `isekai render --limit … --session <id>
   --progress json <runs>… --without …`, then `volume down` unless the window is kept.
 - **The video session** has the third slot, its prose logged as `[video] …`. `GET /api/c/{collection}/video-offer`
-  counts the queued videos, here and elsewhere, and says why no session starts. `POST /api/videos/quote` takes
-  `render --videos`'s own quote, less what `without` takes out, and rents nothing. `POST /api/videos/session` rents:
+  counts the queued videos, here and elsewhere, and says why no session starts,
+  keeping the counts beside a refusal. `POST /api/videos/quote` takes
+  `render --videos`'s own quote, less what `without` takes out, and rents nothing; it is priced 0 when every clip
+  is on disk, and disabled while a video session of any process holds a collection. `POST /api/videos/session` rents:
   it quotes again, refuses a longer limit or another count of videos, then runs `gpunit volume up` in `video/`,
   `isekai render --videos …` and `volume down` unless kept, opening no volume when every paid clip is on disk. Stop
   is `POST /api/jobs/video/stop`. The slot holds the videos as quoted, moved by the child's lines; while it runs, a
-  delete of a render with videos and an approval's cancel in its collections are refused.
+  delete of a render with videos, an approval's cancel and a video's take-back, discard and queue-again in its
+  collections are refused.
 - **Delete** on a render's large view, `⇧⌫`, asks first; Yes is `DELETE …/renders/{digest}/{flow}/{version}/{seed}`, refused
   while this server's render slot runs or a session of any process holds the collection, then the Hub opens on the cell.
 - **Sessions** are read from the records the render verb writes, `<collection>/sessions/<id>.json`:

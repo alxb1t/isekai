@@ -136,11 +136,15 @@ def _session(
             except (Refusal, OSError) as fault:
                 keeping = again(roots, [*asked.without, video.clip], videos=True)
                 raw = shlex.quote(str(video.raw))
-                raise Refusal(
+                why = (
                     f"{video.clip} was not finished ({fault}), so nothing was "
                     f"rented; `{keeping}` keeps it out of the session, or deleting "
                     f"{raw} lets a session render the video again"
-                ) from None
+                )
+                # A clip no codec can finish has its line; a disk fault has none.
+                if isinstance(fault, UnfinishableClip):
+                    steps.unmade(_made(video), total, why)
+                raise Refusal(why) from None
             print(f"made {video.clip}", file=wired.err)
             steps.image(_made(video), total, video.run.path.parent)
         if not found.make:
@@ -226,14 +230,23 @@ def quoted_videos(
     It refuses what the verb refuses before it reads a video, and holds each root's
     refusals beside its videos; only the videos to make are priced.
     """
-    _ready(seams)
-    found = {
+    return quoted(found_videos(roots, without), seams)
+
+
+def found_videos(roots: Sequence[Path], without: Sequence[Path]) -> dict[Path, "Found"]:
+    """Return each root's videos to finish or make, less `without`, and refusals."""
+    return {
         runs: _found(
             [runs],
             [one for one in without if one.resolve().is_relative_to(runs.resolve())],
         )
         for runs in roots
     }
+
+
+def quoted(found: dict[Path, "Found"], seams: Seams) -> Quoted:
+    """Return the quote of `found`, refused while the port or the codec refuses."""
+    _ready(seams)
     made = [video for one in found.values() for video, _ in one.make]
     return Quoted(found, priced(made, gpu.bounds(VIDEO).ceiling_s))
 
