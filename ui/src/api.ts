@@ -71,11 +71,11 @@ async function request<T>(
   return (await response.json()) as T
 }
 
-function get<T>(url: string): Promise<T> {
+export function get<T>(url: string): Promise<T> {
   return request<T>(url)
 }
 
-function send<T>(
+export function send<T>(
   url: string,
   method: string,
   body: unknown,

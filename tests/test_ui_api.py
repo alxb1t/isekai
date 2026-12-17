@@ -92,6 +92,7 @@ from isekai.foundation.run import (  # noqa: E402
     open_run,
     versions,
 )
+from isekai.foundation.video import load_recipe  # noqa: E402
 from isekai.interface.cli import build_parser, dispatch  # noqa: E402
 from isekai.interface.ui import HOST, events, library  # noqa: E402
 from isekai.interface.ui.app import authorities, create_app  # noqa: E402
@@ -139,6 +140,8 @@ from tests.stages import (  # noqa: E402
     sheet,
 )
 from tests.test_ui_shapes import faults  # noqa: E402
+from tests.test_video_session import FakeCodec  # noqa: E402
+from tests.test_video_session import Session as VideoSession  # noqa: E402
 
 FLOW = "summon-anime-wai"
 COLLECTION = "2026-10-19"
@@ -3583,6 +3586,199 @@ def test_bake_offer_a_photograph_taken_out_leaves_the_quote_with_its_bakes(
     assert (row["images"], len(row["bakes"])) == (1, 1)
     assert out["collections"] == []
     assert out["disabled"] == render_module.NOTHING_SHORT
+
+
+# --- the video dialog's quote and its confirmation ------------------------------
+
+SECOND = "second"
+
+
+def _queued(run: Run, k: int, motion: str) -> Path:
+    """Queue video `k` of seed 7 under version 1 of `run`, its still on disk.
+
+    Return its clip's path.
+    """
+    group = run.directory(FLOW, "outputs", "001")
+    group.mkdir(parents=True, exist_ok=True)
+    still = group / "7.png"
+    if not still.is_file():
+        still.write_bytes(png_bytes(416, 608))
+    recipe = load_recipe("loop-wan")
+    body: VideoRecord = {
+        "schema": VIDEO_FILE.schema,
+        "recipe": recipe.id,
+        "recipe_digest": recipe.digest,
+        "source": still.name,
+        "source_sha256": run_module.digest_of(still.read_bytes()),
+        "size": [208, 304],
+        "prompt": f"she moves: {motion}",
+        "motion": motion,
+        "edited": False,
+        "seed": k,
+        "outcome": "queued",
+        "at": "2026-12-16T09:12:00Z",
+    }
+    replace_record(
+        run_module.video_file(group, 7, k, run_module.VIDEO_RECORD), VIDEO_FILE, body
+    )
+    return run_module.video_file(group, 7, k, run_module.VIDEO_CLIP)
+
+
+def _filming_two(
+    wired: Wiring, made: Run, tmp_path: Path
+) -> tuple[TestClient, Run, list[Path]]:
+    """Return a keyed client over two collections with videos queued, and the clips.
+
+    `COLLECTION` queues two videos of ada's seed 7, `SECOND` one of bea's.
+    """
+    seams = Seams(
+        environ={"RUNPOD_API_KEY": "k"}, busy=lambda port: False, codec=FakeCodec()
+    )
+    client = _client(replace(wired, session=seams), made, tmp_path, drafted=False)
+    _source(made)
+    other = tmp_path / "lib" / SECOND
+    (other / "sources").mkdir(parents=True)
+    photo = other / "sources" / "bea.jpg"
+    photo.write_bytes(jpeg_bytes(1200, 932))
+    bea = open_run(photo, other / "runs")
+    clips = [
+        _queued(made, 1, "breathing"),
+        _queued(made, 2, "a slight head tilt"),
+        _queued(bea, 1, "camera only"),
+    ]
+    return client, bea, clips
+
+
+def _taken(collection: str, run: Run, k: int) -> dict[str, Any]:
+    """Return the dialog's entry taking video `k` of `run`'s seed 7 out."""
+    return {
+        "collection": collection,
+        "run": run.id,
+        "flow": FLOW,
+        "version": 1,
+        "seed": "7",
+        "video": k,
+    }
+
+
+@pytest.mark.spec("ui:video-quote:the-quote-is-the-verbs")
+def test_video_quote_lists_each_video_and_prices_as_the_verb(
+    wired: Wiring, made: Run, tmp_path: Path
+) -> None:
+    client, bea, _ = _filming_two(wired, made, tmp_path)
+
+    quoted = client.post("/api/videos/quote", json={}).json()
+    verb = VideoSession([made.path.parent, bea.path.parent])
+    verb.run(open_session=_refusing)
+
+    rows = {row["collection"]: row for row in quoted["collections"]}
+    first, second = rows[COLLECTION], rows[SECOND]
+    assert len(quoted["collections"]) == 2
+    assert [(one["name"], one["motion"]) for one in first["videos"]] == [
+        ("ada.jpg", "breathing"),
+        ("ada.jpg", "a slight head tilt"),
+    ]
+    assert [(one["name"], one["motion"]) for one in second["videos"]] == [
+        ("bea.jpg", "camera only")
+    ]
+    assert {one["state"] for one in first["videos"] + second["videos"]} == {"waiting"}
+    assert quoted["disabled"] is None
+    estimate, price = quoted["estimate"], quoted["price"]
+    printed = verb.err.getvalue()
+    assert f"session limit {estimate['limit_s']}s" in printed
+    assert (
+        f"3 video(s), about {round(estimate['seconds'] / 60)} min and "
+        f"${price['about']:.2f}, at most ${price['at_most']:.2f}"
+    ) in printed
+    # The hub's offer counts the videos here and in every other collection.
+    offer = client.get(f"/api/c/{COLLECTION}/video-offer").json()
+    assert offer == {"disabled": None, "queued": 2, "others": 1}
+
+
+def _refusing(*args: object) -> contextlib.AbstractContextManager[Any]:
+    """Refuse to open a session, as gpunit does with no card in stock."""
+    raise Refusal("no card in 'gpus' was placed")
+
+
+@pytest.mark.spec("ui:video-quote:a-video-taken-out-is-not-quoted")
+def test_video_quote_leaves_a_video_taken_out_queued(
+    wired: Wiring, made: Run, tmp_path: Path
+) -> None:
+    client, _, clips = _filming_two(wired, made, tmp_path)
+    asked: dict[str, Any] = {"collections": [COLLECTION]}
+
+    whole = client.post("/api/videos/quote", json=asked).json()
+    out = client.post(
+        "/api/videos/quote", json={**asked, "without": [_taken(COLLECTION, made, 2)]}
+    ).json()
+
+    (row,) = out["collections"]
+    assert [one["video"] for one in row["videos"]] == [1]
+    timing = render_module.load_timing()
+    assert whole["estimate"]["seconds"] - out["estimate"]["seconds"] == (
+        timing.per_video_s
+    )
+    record = clips[1].with_suffix(run_module.VIDEO_RECORD)
+    assert read(record, VIDEO_FILE)["outcome"] == "queued"
+    # An entry naming no video the collection holds is refused, by what it names.
+    stray = client.post(
+        "/api/videos/quote", json={**asked, "without": [_taken(COLLECTION, made, 9)]}
+    )
+    assert stray.status_code == 409
+    assert "does not hold" in stray.json()["refusal"]
+
+
+@pytest.mark.spec("ui:video-quote:a-refused-video-disables")
+def test_video_quote_a_gone_source_disables_until_taken_out(
+    wired: Wiring, made: Run, tmp_path: Path
+) -> None:
+    client, bea, clips = _filming_two(wired, made, tmp_path)
+    clips[2].with_name("7.png").unlink()
+
+    refused = client.post("/api/videos/quote", json={}).json()
+    lifted = client.post(
+        "/api/videos/quote", json={"without": [_taken(SECOND, bea, 1)]}
+    ).json()
+
+    gone = f"{clips[2].name}: its source 7.png is gone"
+    assert refused["disabled"].startswith(gone)
+    rows = {row["collection"]: row["refused"] for row in refused["collections"]}
+    assert rows == {COLLECTION: None, SECOND: refused["disabled"]}
+    assert lifted["disabled"] is None
+    assert [row["collection"] for row in lifted["collections"]] == [COLLECTION]
+
+
+@pytest.mark.spec("ui:video-quote:a-changed-quote-is-refused")
+def test_video_quote_a_changed_confirmation_starts_nothing(
+    wired: Wiring, made: Run, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _, clips = _filming_two(wired, made, tmp_path)
+    started: list[dict[str, Any]] = []
+
+    def start(self: Jobs, collections: object, **kwargs: object) -> dict[str, Any]:
+        started.append({"collections": collections, **kwargs})
+        return {}
+
+    monkeypatch.setattr(Jobs, "video", start)
+    taken = [_taken(COLLECTION, made, 2)]
+    asked = {"collections": [COLLECTION, SECOND], "without": taken, "keep_open": True}
+    limit = client.post("/api/videos/quote", json=asked).json()["estimate"]["limit_s"]
+    body = {**asked, "limit_s": limit, "videos": 2}
+
+    shorter = client.post("/api/videos/session", json={**body, "limit_s": limit - 1})
+    more = client.post("/api/videos/session", json={**body, "videos": 3})
+
+    assert shorter.status_code == 409
+    assert f"its limit is now {limit}s, not {limit - 1}s" in shorter.json()["refusal"]
+    assert more.status_code == 409
+    assert "it now makes 2 videos, not 3" in more.json()["refusal"]
+    assert started == []
+    # The confirmation as shown starts the session over what it showed.
+    assert client.post("/api/videos/session", json=body).status_code == 200
+    (seen,) = started
+    assert (seen["limit"], seen["keep_open"]) == (limit, True)
+    assert [Path(one).resolve() for one in seen["without"]] == [clips[1].resolve()]
+    assert [one["video"] for one in seen["videos"]] == [1, 1]
 
 
 # --- the import sheet ---------------------------------------------------------

@@ -15,6 +15,8 @@ its new digest.
 - The app holds a third job slot, the video session's: `render --videos` as its child, between the video project's
   `volume up` and `volume down`, with none when every paid clip is on disk; its lines move each video, and Stop and a
   stopping server treat it as a render (0210 D19, D21, D22).
+- `⇧V` on the hub opens the video dialog: the queued videos by collection, each taken out by `×` or `⌫`, quoted by
+  the verb's own checks and price; `⌘↵` starts the session in the video slot (0210 D20, D22).
 
 ## [0.92.0] - 2026-12-17
 

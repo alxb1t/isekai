@@ -254,3 +254,30 @@
 .render-dialog__bake-remove:hover {
   color: var(--ink);
 }
+
+/* The video dialog's tiles (J10·10): the Render dialog's, each over a two-line caption. */
+.video-dialog__tile {
+  flex: none;
+  width: var(--tile-width);
+  margin: 0;
+  border-radius: 3px;
+}
+
+.video-dialog__tile:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.video-dialog__caption {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--ink-2);
+}
+
+.video-dialog__caption span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

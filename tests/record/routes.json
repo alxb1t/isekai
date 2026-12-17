@@ -427,6 +427,14 @@
     "media_type": "image/jpeg",
     "status": 200
   },
+  "GET /api/c/{collection}/video-offer": {
+    "shape": {
+      "disabled": "null",
+      "others": "int",
+      "queued": "int"
+    },
+    "status": 200
+  },
   "GET /api/fields": {
     "shape": {
       "fields": {
@@ -802,6 +810,47 @@
       "size": [
         "int"
       ]
+    },
+    "status": 200
+  },
+  "POST /api/videos/quote": {
+    "shape": {
+      "collections": [
+        {
+          "collection": "str",
+          "refused": "null",
+          "videos": [
+            {
+              "collection": "str",
+              "digest": "str",
+              "edit": "null",
+              "flow": "str",
+              "message": "null",
+              "motion": "str",
+              "name": "str",
+              "run": "str",
+              "seed": "str",
+              "state": "str",
+              "version": "int",
+              "video": "int"
+            }
+          ]
+        }
+      ],
+      "disabled": "null",
+      "estimate": {
+        "boot_s": "float",
+        "ceiling_s": "int",
+        "limit_s": "int",
+        "models_s": "float",
+        "seconds": "float",
+        "teardown_s": "float"
+      },
+      "price": {
+        "about": "float",
+        "at_most": "float",
+        "keep_open": "float"
+      }
     },
     "status": 200
   },

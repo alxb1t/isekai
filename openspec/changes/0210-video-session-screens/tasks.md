@@ -6,7 +6,7 @@ The progress lines first, then the job, the dialog, the drawer, the shell, billi
 
 - [x] 1 — `render --videos --progress json`: a `models` step and each made video's number · moderate
 - [x] 2 — the video job slot: the CLI's child, the video volume from `video/`, Stop · hard
-- [ ] 3 — the video quote and ③ the video dialog: rows, tiles with captions, take-out, the estimate, the price, the volume line · hard
+- [x] 3 — the video quote and ③ the video dialog: rows, tiles with captions, take-out, the estimate, the price, the volume line · hard
 - [ ] 4 — ④ the video session in the drawer, the switch when both run, Stop, done and failed · hard
 - [ ] 5 — the shell: two clocks, the JobStrip's video item, the Hub bar's video group · moderate
 - [ ] 6 — billing: the video pod and the video volume read from `video/.gpunit/`, the alert, the quiet item, the band, each holding the video slot · moderate
@@ -68,34 +68,34 @@ The progress lines first, then the job, the dialog, the drawer, the shell, billi
 
 ## 3 — the video quote and ③ the video dialog
 
-- [ ] 3.1 `isekai/interface/video_session.py`: add `priced`, which `_rented` uses, and `quoted_videos`, which runs the
+- [x] 3.1 `isekai/interface/video_session.py`: add `priced`, which `_rented` uses, and `quoted_videos`, which runs the
   verb's codec and port checks, `_found` and `priced` ([D20](design.md#d20)).
   Verify: `git grep -q "quoted_videos" -- isekai/interface/video_session.py` exits `0`.
-- [ ] 3.2 `ui/shapes_video.py` gains `VideoRow`, `VideoQuote`, `VideoEstimate`, `VideoPrice` and `VideoRunOffer`
+- [x] 3.2 `ui/shapes_video.py` gains `VideoRow`, `VideoQuote`, `VideoEstimate`, `VideoPrice` and `VideoRunOffer`
   ([the shapes](design.md#the-shapes)); run `uv run python -m tools.derive_wire`.
   Verify: `git grep -q "VideoQuote" -- ui/src/wireVideo.ts` exits `0`.
-- [ ] 3.3 New `isekai/interface/ui/routes/video_sessions.py`: `VideoSessionRoutes` with those routes, disabled and
+- [x] 3.3 New `isekai/interface/ui/routes/video_sessions.py`: `VideoSessionRoutes` with those routes, disabled and
   refused as `ui:video-quote:` says; `ui/app.py` mounts it and lists them in its docstring.
   Verify: `grep -q "VideoSessionRoutes" isekai/interface/ui/routes/video_sessions.py` exits `0`.
-- [ ] 3.4 `tests/test_ui_api.py`: `test_video_quote_…` tests for `ui:video-quote:` `the-quote-is-the-verbs`,
+- [x] 3.4 `tests/test_ui_api.py`: `test_video_quote_…` tests for `ui:video-quote:` `the-quote-is-the-verbs`,
   `a-video-taken-out-is-not-quoted`, `a-refused-video-disables` and `a-changed-quote-is-refused`.
   Verify: `uv run pytest tests/test_ui_api.py -k video_quote` exits `0`.
-- [ ] 3.5 New `ui/src/videoSessionApi.ts` (offer, `quoteVideos`, start), over the request helpers `ui/src/api.ts` then
+- [x] 3.5 New `ui/src/videoSessionApi.ts` (offer, `quoteVideos`, start), over the request helpers `ui/src/api.ts` then
   exports; new `ui/src/videoSession.ts` for the dialog's ticks, take-outs and confirmation.
   Verify: `grep -q "quoteVideos" ui/src/videoSessionApi.ts` exits `0`.
-- [ ] 3.6 New `ui/src/components/VideoDialog.vue`: 720 px, `Make N video(s)`, a row per collection, `all removed`, 96×128
+- [x] 3.6 New `ui/src/components/VideoDialog.vue`: 720 px, `Make N video(s)`, a row per collection, `all removed`, 96×128
   tiles with `×` and caption, estimate, price, *Keep the volume open*, `⌘↵`, `h j k l`, `⌫`, `esc`; `css/dialogs.css`.
   Verify: `grep -q "all removed" ui/src/components/VideoDialog.vue ui/src/videoSession.ts` exits `0`.
-- [ ] 3.7 `ui/src/stores/collection.ts` holds the video offer and dialog; new `ui/src/composables/useHubVideo.ts` declares
+- [x] 3.7 `ui/src/stores/collection.ts` holds the video offer and dialog; new `ui/src/composables/useHubVideo.ts` declares
   `⇧V` `make videos` and closes the dialog on leaving; `views/Hub.vue`, near its cap, calls it and shows `VideoDialog`.
   Verify: `grep -q "make videos" ui/src/composables/useHubVideo.ts` exits `0`.
-- [ ] 3.8 New `ui/src/components/VideoDialog.test.ts` (`the-dialog-confirms-what-it-shows`,
+- [x] 3.8 New `ui/src/components/VideoDialog.test.ts` (`the-dialog-confirms-what-it-shows`,
   `an-emptied-row-reads-all-removed`) and, in `stores/collection.test.ts`, `the-dialog-opens-over-queued-videos`.
   Verify: `uv run python -m tools.test_ui ui/src/components/VideoDialog.test.ts` exits `0`.
-- [ ] 3.9 Name `video_sessions.py` in `isekai/interface/README.md`'s `ui/routes/` row; run
+- [x] 3.9 Name `video_sessions.py` in `isekai/interface/README.md`'s `ui/routes/` row; run
   `uv run python -m tools.derive_imported_by`.
   Verify: `git grep -q "video_sessions" -- isekai/interface/README.md` exits `0`.
-- [ ] 3.10 `ui/shapes.py`: `ANSWERS` names `video-offer` and `videos/quote`, `UNRECORDED` `videos/session`; in `tests/record.py`
+- [x] 3.10 `ui/shapes.py`: `ANSWERS` names `video-offer` and `videos/quote`, `UNRECORDED` `videos/session`; in `tests/record.py`
   `CALLS` and `CHILD_ROUTES` take them alike; `tests/e2e/wiring.py`'s `SESSION` takes a codec double; run `uv run python -m tests.record`.
   Verify: `uv run pytest tests/test_record.py tests/test_ui_shapes.py` exits `0`.
 

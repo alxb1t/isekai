@@ -14,3 +14,37 @@ export interface SessionVideo {
   state: 'waiting' | 'made' | 'failed'
   message: string | null
 }
+
+export interface VideoRow {
+  collection: string
+  videos: SessionVideo[]
+  refused: string | null
+}
+
+export interface VideoEstimate {
+  seconds: number
+  limit_s: number
+  boot_s: number
+  models_s: number
+  teardown_s: number
+  ceiling_s: number
+}
+
+export interface VideoPrice {
+  about: number
+  at_most: number
+  keep_open: number
+}
+
+export interface VideoQuote {
+  collections: VideoRow[]
+  estimate: VideoEstimate
+  price: VideoPrice
+  disabled: string | null
+}
+
+export interface VideoRunOffer {
+  disabled: string | null
+  queued: number
+  others: number
+}

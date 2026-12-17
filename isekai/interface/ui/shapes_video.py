@@ -26,3 +26,47 @@ class SessionVideo(TypedDict):
     motion: str | None
     state: Literal["waiting", "made", "failed"]
     message: str | None
+
+
+class VideoRow(TypedDict):
+    """One collection's part of a video quote: its videos, and its first refusal."""
+
+    collection: str
+    videos: list[SessionVideo]
+    refused: str | None
+
+
+class VideoEstimate(TypedDict):
+    """A video quote's seconds, its limit, its parts and the spec's ceiling."""
+
+    seconds: float
+    limit_s: int
+    boot_s: float
+    models_s: float
+    teardown_s: float
+    ceiling_s: int
+
+
+class VideoPrice(TypedDict):
+    """A video quote's price, about, at most, and with the volume kept open."""
+
+    about: float
+    at_most: float
+    keep_open: float
+
+
+class VideoQuote(TypedDict):
+    """One video session as the video dialog quotes it."""
+
+    collections: list[VideoRow]
+    estimate: VideoEstimate
+    price: VideoPrice
+    disabled: str | None
+
+
+class VideoRunOffer(TypedDict):
+    """How many videos this collection and every other queue, and why none is made."""
+
+    disabled: str | None
+    queued: int
+    others: int

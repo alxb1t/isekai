@@ -41,6 +41,21 @@ def _opened(
     yield _Session()
 
 
+class _Codec:
+    """A codec that is found; these tests make no video, so no clip is read."""
+
+    def check(self) -> None:
+        pass
+
+    def read(self, clip: Path, width: int, height: int) -> bytes:
+        raise AssertionError(f"no clip is read here: {clip.name}")
+
+    def write(
+        self, path: Path, frames: bytes, width: int, height: int, fps: int
+    ) -> None:
+        raise AssertionError(f"no video is written here: {path.name}")
+
+
 def _gpunit(argv: Sequence[str], say: Say) -> GpunitExit:
     """Answer every gpunit verb as done, saying its line."""
     say(f"fake gpunit {' '.join(argv)}")
@@ -48,7 +63,8 @@ def _gpunit(argv: Sequence[str], say: Say) -> GpunitExit:
 
 
 # A render on these rents nothing and answers at once with an image that decodes;
-# the key is a stand-in, so Render is offered.
+# the key is a stand-in, so Render is offered, and the codec is found, so a video
+# is quoted on a machine without ffmpeg.
 SESSION = Seams(
     open_session=_opened,
     environ={"RUNPOD_API_KEY": "e2e"},
@@ -57,6 +73,7 @@ SESSION = Seams(
     ),
     busy=lambda port: False,
     kill=lambda: None,
+    codec=_Codec(),
 )
 
 

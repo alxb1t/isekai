@@ -5,10 +5,10 @@ exercised by the main suite whether or not a server is installed. The modules of
 `routes/` import FastAPI and this module mounts them, so
 `tests/test_ui_api.py` opens with an `importorskip` for it. They hold the
 vocabulary, tattoo library and place routes, `HubRoutes`, `StagingRoutes`,
-`ImageRoutes`, `VideoRoutes`, `SourceRoutes`, `RenderRoutes`, `StreamRoutes` and
-`ReviewRoutes`; `create_app` takes what a test replaces, builds the surface and
-mounts each, while the guard, the refusal handler and the catch-alls are this
-module's own.
+`ImageRoutes`, `VideoRoutes`, `SourceRoutes`, `RenderRoutes`, `VideoSessionRoutes`,
+`StreamRoutes` and `ReviewRoutes`; `create_app` takes what a test replaces, builds
+the surface and mounts each, while the guard, the refusal handler and the catch-alls
+are this module's own.
 
 **What this module owns, and what it does not.** It owns the guard on every
 request, the mounting of each resource and the built bundle, and turning a
@@ -40,9 +40,12 @@ and `python -m isekai`'s import graph never reaches it at all.
 ```
 GET  /api/library
 GET  /api/c/{collection}/hub   ·   POST …/assign        {sources, flow, remove}
-POST /api/c/{collection}/prepare   ·   POST /api/jobs/{prepare,render}/stop
+POST /api/c/{collection}/prepare   ·   POST /api/jobs/{prepare,render,video}/stop
 GET  /api/c/{collection}/render  ·  POST …/render{/quote,}
      {keep_open, limit_s, images, bakes}
+GET  /api/c/{collection}/video-offer   ·   POST /api/videos/quote
+     {collections, without}
+POST /api/videos/session   {collections, without, limit_s, videos, keep_open}
 GET  /api/sessions/running   ·   GET /api/c/{collection}/sessions/{id}
 POST /api/billing/check
 POST /api/staging   ·   PUT, GET and DELETE …/{id}/files/{name}, and GET its /thumb
@@ -116,6 +119,7 @@ from isekai.interface.ui.routes.sources import mount as sources_mount
 from isekai.interface.ui.routes.staging import mount as staging_mount
 from isekai.interface.ui.routes.stream import mount as stream_mount
 from isekai.interface.ui.routes.tattoos import mount as tattoo_mount
+from isekai.interface.ui.routes.video_sessions import mount as video_session_mount
 from isekai.interface.ui.routes.videos import mount as videos_mount
 from isekai.interface.ui.routes.vocabulary import mount as vocabulary_mount
 from isekai.interface.ui.surface import Held, Surface
@@ -196,6 +200,7 @@ MOUNTS: tuple[Callable[[FastAPI, Surface], None], ...] = (
     tattoo_mount,
     place_mount,
     render_mount,
+    video_session_mount,
     stream_mount,
     review_mount,
 )

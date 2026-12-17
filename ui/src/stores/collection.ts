@@ -3,6 +3,8 @@ import { computed, ref, watch, type Ref } from 'vue'
 import { planOf } from '../bars'
 import { hub as readHub, renderOffer } from '../api'
 import type { HubCell, HubInfo, JobSlot, RenderOffer } from '../types'
+import { videoOffer as readVideoOffer } from '../videoSessionApi'
+import type { VideoRunOffer } from '../wireVideo'
 import { useLiveStore } from './live'
 
 const NO_OFFER: RenderOffer = {
@@ -14,14 +16,16 @@ const NO_OFFER: RenderOffer = {
   refused: null,
 }
 
+const NO_VIDEOS: VideoRunOffer = { disabled: null, queued: 0, others: 0 }
+
 /* A cell's key in the maps of refusals and running stages. */
 export function at(name: string, flow: string): string {
   return `${name}|${flow}`
 }
 
 /* The open collection, one copy for every screen of it: its hub, the stages running
-   in its cells and their refusals, and its Render offer and dialog, which has no
-   URL of its own (design spec §1 rule 8). */
+   in its cells and their refusals, and its Render and video offers and dialogs, which
+   have no URL of their own (design spec §1 rule 8). */
 export const useCollectionStore = defineStore('collection', () => {
   const live = useLiveStore()
   const { jobs, billing, renderRunning, activeRender } = storeToRefs(live)
@@ -33,6 +37,8 @@ export const useCollectionStore = defineStore('collection', () => {
   const refusals = ref<Record<string, string>>({})
   const offer = ref<RenderOffer>({ ...NO_OFFER })
   const dialog = ref(false)
+  const videoOffer = ref<VideoRunOffer>({ ...NO_VIDEOS })
+  const videoDialog = ref(false)
   /* The hub's focus, by its spot's name, written on every move: the Back button and a
      tab switch come back to it. */
   const focus = ref<{ hub: string | null }>({ hub: null })
@@ -49,8 +55,9 @@ export const useCollectionStore = defineStore('collection', () => {
   const preparing = computed(
     () => jobs.value.prepare?.state === 'running' && jobs.value.prepare.collection === name.value,
   )
-  /* The newest offer request; an answer to an older one is dropped. */
+  /* The newest offer requests; an answer to an older one is dropped. */
   let asked = 0
+  let videosAsked = 0
 
   /* Hold `collection`, or none off a collection's screens; another collection starts from nothing. */
   function open(collection: string | null): void {
@@ -61,8 +68,11 @@ export const useCollectionStore = defineStore('collection', () => {
     refusals.value = {}
     offer.value = { ...NO_OFFER }
     dialog.value = false
+    videoOffer.value = { ...NO_VIDEOS }
+    videoDialog.value = false
     focus.value = { hub: null }
     asked += 1
+    videosAsked += 1
   }
 
   /* Read the held collection with `read` into `into`, unless another collection is held by then. */
@@ -100,6 +110,29 @@ export const useCollectionStore = defineStore('collection', () => {
   function closeDialog(): void {
     dialog.value = false
     void check()
+  }
+
+  /* Read the video offer again. One that cannot be read is refused, so its reason shows. */
+  async function checkVideos(): Promise<void> {
+    const mine = ++videosAsked
+    let found: VideoRunOffer
+    try {
+      found = await readVideoOffer(name.value ?? '')
+    } catch (reason) {
+      found = { ...videoOffer.value, disabled: (reason as Error).message }
+    }
+    if (mine === videosAsked) videoOffer.value = found
+  }
+
+  /* Open the video dialog over the videos queued here or in another collection. */
+  function openVideoDialog(): void {
+    const { queued, others, disabled } = videoOffer.value
+    if (queued + others > 0 && disabled === null) videoDialog.value = true
+  }
+
+  function closeVideoDialog(): void {
+    videoDialog.value = false
+    void checkVideos()
   }
 
   /* Put `found` on its source's cell. */
@@ -145,6 +178,11 @@ export const useCollectionStore = defineStore('collection', () => {
     void check()
     if (move === 'ended') ended()
   })
+  /* A video session that starts or ends changes the video offer: it holds the dialog back,
+     and a made video is queued no more. */
+  watch(() => jobs.value.video, (slot, before) => {
+    if (moved(slot, before) !== null) void checkVideos()
+  })
   /* A landed image is short no more, so the bar's waiting count is read again. */
   watch(
     () => plan.value?.done,
@@ -166,6 +204,8 @@ export const useCollectionStore = defineStore('collection', () => {
     refusals,
     offer,
     dialog,
+    videoOffer,
+    videoDialog,
     focus,
     rendering,
     plan,
@@ -175,6 +215,9 @@ export const useCollectionStore = defineStore('collection', () => {
     check,
     openDialog,
     closeDialog,
+    checkVideos,
+    openVideoDialog,
+    closeVideoDialog,
     apply,
   }
 })

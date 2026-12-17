@@ -734,6 +734,8 @@ ANSWERS: dict[str, Any] = {
     f"POST {COLLECTION}/tattoos/{{name}}/bake": BakeQueued,
     f"GET {COLLECTION}/render": RenderOffer,
     "POST /api/render/quote": Quote,
+    f"GET {COLLECTION}/video-offer": shapes_video.VideoRunOffer,
+    "POST /api/videos/quote": shapes_video.VideoQuote,
     "POST /api/billing/check": BillingChecked,
 }
 
@@ -742,6 +744,7 @@ UNRECORDED: dict[str, Any] = {
     f"POST {COLLECTION}/prepare": JobStarted,
     "POST /api/jobs/{kind}/stop": JobStarted,
     "POST /api/render": JobStarted,
+    "POST /api/videos/session": JobStarted,
     "GET /api/sessions/running": RunningSessions,
     f"GET {COLLECTION}/sessions/{{name}}": ServedSession,
 }

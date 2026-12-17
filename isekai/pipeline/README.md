@@ -49,7 +49,7 @@ independent, and neither reads the other's output
 | `sheet.py` | `interface/drafting.py`, `interface/verbs/runner.py` | — |
 | `review/` | `interface/drafting.py`, `interface/ui/app.py`, `interface/ui/library.py`, `interface/ui/routes/images.py`, `interface/ui/routes/reviewing.py`, `interface/ui/shapes.py`, `interface/verbs/drafts.py`, `interface/verbs/runner.py` | — |
 | `edit.py` | `interface/plan.py`, `interface/ui/routes/place.py`, `interface/ui/routes/rendering.py`, `interface/verbs/edits.py` | — |
-| `video.py` | `interface/plan.py`, `interface/run_view.py`, `interface/ui/routes/videos.py`, `interface/ui/videos.py`, `interface/verbs/videos.py`, `interface/video_session.py` | — |
+| `video.py` | `interface/plan.py`, `interface/run_view.py`, `interface/ui/routes/video_sessions.py`, `interface/ui/routes/videos.py`, `interface/ui/videos.py`, `interface/verbs/videos.py`, `interface/video_session.py` | — |
 | `proposing.py` | `interface/wiring.py` | — |
 | `tattoos.py` | `interface/ui/routes/place.py`, `interface/ui/routes/tattoos.py`, `interface/ui/shapes.py` | — |
 | `generate.py` | `interface/plan.py`, `interface/ui/library.py`, `interface/ui/routes/reviewing.py`, `interface/ui/surface.py`, `interface/verbs/generate.py` | — |
