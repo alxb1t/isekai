@@ -40,7 +40,10 @@ import KeyHint from '../components/KeyHint.vue'
 import RenderBar from '../components/RenderBar.vue'
 import RenderDialog from '../components/RenderDialog.vue'
 import RefusalPage from '../components/RefusalPage.vue'
+import VideoDialog from '../components/VideoDialog.vue'
+import VideoGroup from '../components/VideoGroup.vue'
 import { useEdges } from '../composables/useEdges'
+import { useHubVideo } from '../composables/useHubVideo'
 import { restoredSpot, useHubFocus } from '../composables/useHubFocus'
 import { useKeys } from '../composables/useKeys'
 import { at, useCollectionStore } from '../stores/collection'
@@ -70,6 +73,7 @@ const modal = ref<{ title: string; digest: string; grid: CellGrid } | null>(null
 const store = useCollectionStore()
 const { hub: info, running, refusals, offer, dialog, rendering, plan, preparing: busy } =
   storeToRefs(store)
+const { videoDialog, videoBar } = useHubVideo()
 
 /* Render opens only from its own bar: while changes wait, Prepare holds it. */
 function openRender(): void {
@@ -383,6 +387,7 @@ onUnmounted(() => {
       @close="modal = null"
     />
     <RenderDialog v-if="dialog" @close="store.closeDialog" />
+    <VideoDialog v-if="videoDialog" @close="store.closeVideoDialog" />
     <div class="hub__head">
       <span class="mono">
         {{ sources.length }} {{ noun(sources.length, 'source') }} ×
@@ -527,7 +532,7 @@ onUnmounted(() => {
       </template>
     </div>
     <RenderBar
-      v-if="shown === 'render' || shown === 'session'"
+      v-if="shown !== 'prepare' && (shown !== null || videoBar)"
       :images="offer.images"
       :others="offer.others"
       :bakes="offer.bakes"
@@ -535,8 +540,11 @@ onUnmounted(() => {
       :disabled="offer.disabled"
       :refused="offer.refused"
       :rendering="rendering"
+      :videos="videoBar"
       @open="openRender"
-    />
+    >
+      <template #default="{ accent }"><VideoGroup :accent="accent" /></template>
+    </RenderBar>
     <div
       v-else-if="shown === 'prepare'"
       class="prepare-bar"

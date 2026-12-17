@@ -493,6 +493,7 @@ CHILD_ROUTES = frozenset(
     {
         "POST /api/c/{collection}/prepare",
         "POST /api/render",
+        "POST /api/videos/session",
         "GET /api/sessions/running",
         "GET /api/c/{collection}/sessions/{name}",
         "GET /events",
@@ -855,8 +856,15 @@ CALLS += [
     Call("POST", "/api/jobs/{kind}/stop", lambda done, seen: {"kind": "render"}),
     Call("GET", f"{RENDER}/videos/offer", _render()),
     Call("POST", f"{RENDER}/videos", _render(), _video_body),
-    # After the queue, so the detail lists a video and its shape is recorded.
+    # After the queue, so the detail and the quote list a video and its shape is
+    # recorded.
     Call("GET", RENDER, _render()),
+    Call("GET", "/api/c/{collection}/video-offer", _render()),
+    Call(
+        "POST",
+        "/api/videos/quote",
+        body=lambda done, seen: {"collections": [done.collection.name]},
+    ),
     Call("GET", f"{RENDER}/videos/{{n}}", _render(n="1")),
     # The made video `served` writes, before its render is deleted.
     Call("GET", f"{RENDER}/videos/{{n}}/clip", _render(flow=OTHER_FLOW, n="1")),

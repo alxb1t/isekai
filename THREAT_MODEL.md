@@ -48,7 +48,8 @@ guardrails; a link here names the decision in force.
   metered or a person's go, and commits no secret, pod id or real path.
 - **`isekai render` and `gpunit`.** The one act that makes a pod, and it hands `.env` to gpunit. Free work runs first.
   The app's Render runs it as a child after its quote ([D4](docs/decisions.md#d4--the-ui-runs-stages-only-as-the-clis-children)).
-  `render --videos` makes the video pod from `video/gpunit.toml`; the app does not start it.
+  `render --videos` makes the video pod from `video/gpunit.toml`; the app starts it in its video slot, after the video
+  dialog's quote.
 - **An upload.** A file imported into the library is a source: it is stripped and verified before it is kept, or left
   out unless the operator imports it as it is. The upload to the pod carries what decodes the image and its orientation.
 - **A tattoo's removal.** `DELETE /api/tattoos/{name}` deletes one folder of the library's `.tattoos/`, found from a

@@ -21,11 +21,13 @@ Vue 3 single-file components, plain CSS, no component library — the stack `ui/
    An action with nothing to do is absent, not disabled.
 5. **A refusal** is a 7×7 accent square, the reason in `ink`, then the fix in `ink-2`. A command or an offered value
    inside the fix is mono, `accent-ink`.
-6. **Two job slots, one Prepare and one render**; a job of either kind waits only for its own. While a job runs,
-   only actions that would start another of its kind are disabled. An unresolved billing alert holds the render
-   slot until gpunit confirms the pod or volume gone.
-7. **No money after the Render quote**.
-8. **The URL is real**. Overlays keep the URL of the page beneath. The Render dialog has no URL.
+6. **Three job slots, one Prepare, one render and one video**; a job of each kind waits only for its own. While a
+   job runs, only actions that would start another of its kind are disabled. An unresolved billing alert holds what
+   it names, until gpunit confirms it gone: a pod holds Render; a video pod, or the video volume past its window or
+   unanswered, holds *Make videos*.
+7. **No money after a quote**. A price shows in the Render dialog and the video dialog, where it is agreed to.
+8. **The URL is real**. Overlays keep the URL of the page beneath. The Render dialog and the video dialog have no
+   URL.
 9. **A refusal's text is the CLI's, verbatim**. The UI invents no command.
 10. **Count labels use the singular noun at one and the plural otherwise**: `1 source`, `0 sources`, `3 sources`.
 11. **A dialog holds the focus** while open — on its first control, the page behind inert — and gives it back on close.
@@ -88,24 +90,28 @@ timer mono 40px/500.
 - **AppBar**, `ground-deep`, bottom border `line`. The wordmark goes Home. The place is mono 12px `ink-2`: `library`
   on Home, else the collection name. Tabs only inside a collection; the active one has a 2px accent underline. The Review
   tab counts the collection's unapproved sheets in mono 11 `accent-ink`, and opens the collection's Review. The flow
-  switcher is a segmented control; Review drops `all`. The `?` button at its right end, after the running render,
-  opens the key list, as `⌃/` does; no screen draws a key bar. The key list is a modal dialog, centred over most of
-  the window, a column per scope — everywhere's, then the screen's; `⌃/`, `esc` and the backdrop close it.
-- **BillingBanner**, a filled accent band, text `band` at 600. Three variants: the volume past its window, a pod
-  that may be billing, a volume that may be billing. esc never closes it.
+  switcher is a segmented control; Review drops `all`. A running session has its clock here, `● render 06:41` and
+  `● video 12:05`, each opening the drawer on it. The `?` button at its right end, after the clocks, opens the key
+  list, as `⌃/` does; no screen draws a key bar. The key list is a modal dialog, centred over most of the window, a
+  column per scope — everywhere's, then the screen's; `⌃/`, `esc` and the backdrop close it.
+- **BillingBanner**, a filled accent band, text `band` at 600, a sentence per project that alerts: the image
+  project's, then the video project's. A sentence says a pod may still be billing, `A pod may still be billing.` or
+  `A video pod may still be billing.`, else that a volume, `gpunit-isekai` or `gpunit-isekai-video`, is still open
+  past its window. esc never closes it.
 - **JobStrip**, `ground-deep`, mono 11px: one dot, then one item per running job, each a label (`job · prepare`)
-  and its totals (`tag 6 of 6 · caption 3 of 6 · sheet 0 of 6 · 00:35`, `image 1 of 2 · 06:41 of ≤10:30`); with none
-  running, each kind's last receipt. The dot: hollow idle, accent running, accent square unresolved. Prepare keeps each
-  stage's total fixed, counts each cell once as it completes that stage, and ticks elapsed time every second from its
-  original start. On the right, while the volume is open, the quiet item
-  `volume open · until 19:38 · close`.
+  and its totals (`tag 6 of 6 · caption 3 of 6 · sheet 0 of 6 · 00:35`, `image 1 of 2 · 06:41 of ≤10:30`,
+  `video 1 of 2 · 14:10 of ≤42:00`, with `models` before the time while they land); with none running, each kind's
+  last receipt, `last: video · 1 failed` for a session not stopped that left a video unmade. The dot: hollow idle,
+  accent running, accent square unresolved. Prepare keeps each stage's total fixed, counts each cell once as it
+  completes that stage, and ticks elapsed time every second from its original start. On the right, a quiet item per
+  open volume, `volume open · until 19:38` and `video volume open · until 21:10`.
 
 ## 4 · Routes
 
 | route | screen | opens over it |
 |---|---|---|
 | `/` | Home | the New collection sheet |
-| `/c/<collection>/hub` | Hub | the Add sources sheet, the Prepare bar, the Render dialog |
+| `/c/<collection>/hub` | Hub | the Add sources sheet, the Prepare bar, the Render dialog, the video dialog |
 | `/c/<collection>/review` | Review's head, replaced by its sheet's URL | — |
 | `/c/<collection>/review/<run>/<flow>` | Review | the cheatsheet, the viewer, *Side by side* |
 | `/c/<collection>/renders/<run>/<flow>/<version>/<seed>` | large view | *Draft from this*, *Compare with…* |
@@ -129,7 +135,8 @@ timer mono 40px/500.
 - `<step>` is `tattoo`, `outline`, `photo`, `render` or `review`; any other step redirects to `tattoo` of the same
   render, and a step the tattoo's mode skips redirects to the step the mode takes in its place: `photo` of a cut or of
   a tattoo not on this photo goes to `render`. A step or tattoo change keeps the placement screen mounted.
-- While a render runs, every screen shows `● render 06:41`, its clock, opening the render drawer, which holds no URL.
+- While a render or a video session runs, every screen shows its clock, `● render 06:41` or `● video 12:05`, which
+  opens the session drawer on it; the drawer holds no URL.
 
 ## 5 · The journeys
 
@@ -232,7 +239,7 @@ y_long_name            │                                  │
   is absent. While a render runs it shows the session's totals, `image 2 of 4 · 06:41 of ≤10:30`, the images
   short outside its plan, `1 image waits` or `n images wait for the next session`, and `Session ⌃;`, in place of the
   count and Render. Its line, and the drawer's bar, are as wide as the images done over those asked; the drawer keeps
-  `06:41 of 13:30 at most` as text.
+  `06:41 of 13:30 at most` as text. The bar also holds the video group, after the render's (J10).
 - **The grid:** columns `250px 1fr 1fr…`, full width, no sidebar. Rows at least 84px. The source cell is the grid's
   first column, `h` from the first flow cell, and a column itself: the file's stem in mono 13, its first line level
   with the cells' tick line, the size in the viewer's title, then a 96×128 thumbnail at the cell's foot, a
@@ -364,7 +371,7 @@ J4·2  RENDER SESSION · STARTED 15:21:12 · 4 SHEETS
   and `↵` opens the viewer over the row, each image named `summon-anime-wai · v1`. `⇧H` opens the focused image's collection's hub. Stop goes straight to
   teardown; finished images are kept.
 - **Done** is the step list all confirmed, the count and the duration, and `Nothing is billing.` only when both
-  teardown steps are confirmed.
+  teardown steps are confirmed, gpunit records no pod or volume of either project, and no video session runs.
 
 ### J5 · Revise one image
 
@@ -499,6 +506,9 @@ J7·1  LIBRARY · 4 collections · newest activity first                     [ N
   `Volume gpunit-isekai is still open past its window and is billing.`, `window ended 19:38`,
   `or uv run --env-file .env gpunit volume down`, **Close volume** (the same command). gpunit confirms → J7·1.
 - **A volume that may be billing** after a session is J8b's shape with `uv run --env-file .env gpunit volume down`.
+- **The video project's pod and volume** take J8b's and J8c's shapes, judged apart from the image's. `/billing`
+  names their commands, `uv run --directory video --env-file ../.env gpunit down` and `… gpunit volume down`, and a
+  running session hides its own project's state alone.
 
 ### J9 · Place a tattoo
 
@@ -570,8 +580,8 @@ J9·4  place a tattoo · summon-anime-wai · v1 · seed 1840266731      ① tatt
 
 ### J10 · A video
 
-A video: compose its prompt, queue it free, see it, take it back; once made, play it, delete it, make another and
-compare it. The app runs no video session, which `isekai render --videos` does from the terminal.
+A video: compose its prompt, queue it free, see it, take it back; run a video session that makes every queued one;
+once made, play it, delete it, make another and compare it.
 
 | frame | trigger | URL |
 |---|---|---|
@@ -588,6 +598,11 @@ compare it. The app runs no video session, which `isekai render --videos` does f
 | J10·11 make a video, filled from video 1 | ⇧V Make another | `…/v1/1840266731/video?from=1` |
 | J10·12 Compare's pick, a tile per made video after its image | ⇧C on video 1's view | `…/v1/1840266731/video/1` |
 | J10·13 Compare, video 2 on the left and video 1 on the right | ↵ on `v1 · video 2` | `…/v1/1840266731/compare/summon-anime-wai/v1/1840266731?n=1&withN=2` |
+| J10·14 the video dialog: 2 videos, 28 min, limit 42 min, about $0.52 | ⇧V on a hub with videos queued | `…/c/2026-10-19/hub` — the dialog has none |
+| J10·15 the video session, video 1 of 2 | ⌘↵ Make videos | the drawer over the hub |
+| J10·16 a made video's player over the drawer | ↵ on a made tile | same |
+| J10·17 done: `Nothing is billing.` | the last video lands; teardown and volume down confirm | same |
+| J10·18 the hub while a render and a video session run: a clock for each, the job strip, the bar's video group | — | `…/c/2026-10-19/hub` |
 
 ```
 J10·3  ┌──────────────────────┬────────────────────────────────────────────┐
@@ -672,6 +687,73 @@ J10·7  ┌───────────────────────
 - **The badge**: a render's tile on the Hub and in the cell modal reads `1 video` or `2 videos` at its top, over the
   image, counting every video of its seed. A render with no video has no badge.
 
+```
+J10·14 VIDEO · ON A RENTED GPU                             Make 2 videos
+       ☑ 2026-10-19 2 videos                                a row per collection
+           summon-anime-wai 2 videos                        a tile per video, by flow
+           [▒▒×]        [▒▒×]                              × takes the video out
+           00003        00003                               its source
+           breathing    hair in a breeze                    its motion
+       ESTIMATE  boot 08:00 · models 06:00 · 2 videos · teardown 02:00     28 min
+                 limit, at most                                            42:00
+                 video/gpunit.toml's ceiling                              120:00
+       PRICE     the estimate, pod and volume                        about $0.52
+                 at the limit                                      at most $0.77
+       ☐ Keep the volume open after the session                            $0.02
+                                [ Cancel esc ]  [ Make videos · at most $0.77 ⌘↵ ]
+
+J10·15 VIDEO SESSION · 2026-10-19 · 1 OF 2 VIDEOS MADE
+       14:10 of 42:00 at most      [▰▰▰▰▰▰▱▱▱▱▱▱]  videos reported over asked
+       ● volume up      done
+       ● pod boot       ready
+       ● models         done
+       ◐ videos         video 1 of 2
+       ○ teardown
+       ○ volume down
+       2026-10-19                                            a grid per collection
+       [made]        [running]                               a tile per video, in the order made
+       00003         00003
+       breathing     hair in a breeze
+                                                             [ Stop session now ]
+
+J10·18 ● render 06:41   ● video 12:05                                        app bar
+       job · video   video 1 of 2 · 14:10 of ≤42:00                          job strip
+       image 2 of 4 · 06:41 of ≤10:30 │ video 1 of 2 · 14:10 of ≤42:00   [ Session ⌃; ]
+```
+
+- **What the session makes**: a row per collection with videos queued, in the Library's order, each ticked. Unticking
+  a row quotes the rest again. A tile's `×`, or `⌫` on a focused tile, takes that video out of this session, and it
+  stays queued; a row with none left reads *all removed* and cannot be ticked. A video with no motion is captioned
+  `its own prompt`.
+- **The dialog** opens on `⇧V` while a video is queued and nothing holds *Make videos*. It is titled *Make 1 video*
+  or *Make 2 videos*; once the quote lands the first tile takes the focus, and `h j k l` and the arrows move across
+  the tiles.
+- **The quote** is `render --videos`'s own: the boot, the models' landing and each video, at
+  `video/gpunit.toml`'s price at most. The button reads `Make videos · at most $0.77`, and is disabled with its reason
+  beside it: a session running, a video pod or volume that may be billing, no key, a video the CLI refuses, its words
+  under that row, an estimate past the ceiling, or `No video left to make.` A limit that grew since it was shown, or
+  another count of videos, is refused. A video session in any process holding a named collection disables it too.
+  When every paid clip is on disk the dialog shows no estimate, price or keep-open box, reads *Every clip is already
+  on disk, so nothing is rented.*, and the button reads `Make videos`.
+- **The job** is `gpunit volume up` in `video/`, `isekai render --videos`, then `volume down` unless the box is
+  ticked. When every paid clip is on disk already it opens no volume, and both volume steps read `skipped`.
+- **The drawer** is the render's, showing the video session: elapsed time against its limit, six steps always, and a
+  grid per collection, a tile per video in the order made, reading `waiting`, `running`, `made` or `failed`. A failed
+  video's words stand under the grids. `h` `l` move among tiles, `j` `k` among collections, `↵` plays a made video
+  over the drawer, `space` pauses it, and `esc` closes the player, then the drawer.
+- **Both running**: the drawer's head reads `render ● 06:41 ⇧G │ video ● 12:05 ⇧V`, and either key switches.
+  `⌃;` opens the drawer on the kind shown last, else on the session started last.
+- **Stop and the end**: *Stop session now* goes to teardown, and finished videos are kept. An ended session reads how
+  it ended, when, and `1 of 2 made`; after a stop or a failure the rest read `queued again`. `Nothing is billing.`
+  shows once teardown and volume down are confirmed, no pod or volume of either project is recorded, and no render
+  runs.
+- **The slot** keeps an ended session until another video session starts or the server stops. A video session run
+  from the terminal is drawn nowhere; its pod and volume still show in billing.
+- **The hub bar's video group** follows the render's: `2 videos queued`, `+1 in other collections` and *Make videos*
+  `⇧V`, or, while a session runs, its totals under its own line. It is absent with no video queued and no session
+  running. *Make videos* takes the accent only when the bar offers no *Render*, and one `Session ⌃;` button serves
+  both kinds.
+
 ## 6 · States no journey draws
 
 | screen | state | what shows |
@@ -690,6 +772,13 @@ J10·7  ┌───────────────────────
 | Hub | the collection is gone | a full-page refusal, `Back to the library ⇧L` |
 | Render | refused before billing | the CLI's refusal: no GPU free, no key in `.env`; `nothing billed` when true |
 | Render | disabled | `A pod may still be billing.` |
+| Hub | a video session running | its totals, `video 1 of 2 · 14:10 of ≤42:00`, and `Session ⌃;`; no *Make videos* |
+| Hub | *Make videos* disabled | `A video pod may still be billing.` or `The video volume may still be billing.` beside it; *Render* stays offered |
+| video dialog | a video the CLI refuses | its words under the row, *Make videos* disabled; taking the video out lifts it |
+| video dialog | every video taken out | each row `all removed`, `No video left to make.` |
+| video drawer | a video left unmade | its tile `failed`, the CLI's words under the grids |
+| video drawer | stopped | the rest `queued again`, `stopped 14:02 · 1 of 2 made` |
+| video drawer | no session in the slot | `No video session running.` |
 | large view | a missing image, its record kept | `its record is there, its image is gone`, the path in the fix |
 | large view | a deleted render | `no render is here, its record and its image are gone` |
 | a video's view | a made video whose clip is gone | `missing · its record is there, its clip is gone`, the `discard` that deletes it, the still, no player |
@@ -707,24 +796,28 @@ is Ctrl off macOS. Inside a text field only esc, ⌘↵, ⌘Z, ⇧⌘Z, ⌘K, �
 
 | where | keys |
 |---|---|
-| everywhere | ⇧L the library · ⇧H Hub · ⇧R Review's head · ⇧T the theme dialog · ⌃; the render drawer, from a field too · ⌃/ the key list, from a field too · ⌘↵ the outlined action · esc leaves a field, then closes an overlay, never a billing alert |
+| everywhere | ⇧L the library · ⇧H Hub · ⇧R Review's head · ⇧T the theme dialog · ⌃; the session drawer, from a field too · ⌃/ the key list, from a field too · ⌘↵ the outlined action · esc leaves a field, then closes an overlay, never a billing alert |
 | Home | ⇧N New collection · j k or ↓↑ ↵ the library |
-| Hub | h j k l or ←↓↑→ cells, the source column first · space tick / untick, or a column for the selected rows · ⇧J ⇧K or ⇧↓↑ select rows · ↵ the cell's action, on the source the viewer · in the viewer, ← → h l step, ↵ full size, j k or ↓↑ scroll it · in the cell modal, h j k l or ←↓↑→ move, l and h going on across rows, ↵ the large view, esc closes · ⌘↵ Prepare · ⇧A Add sources · ⇧G Render · esc clears the selection |
+| Hub | h j k l or ←↓↑→ cells, the source column first · space tick / untick, or a column for the selected rows · ⇧J ⇧K or ⇧↓↑ select rows · ↵ the cell's action, on the source the viewer · in the viewer, ← → h l step, ↵ full size, j k or ↓↑ scroll it · in the cell modal, h j k l or ←↓↑→ move, l and h going on across rows, ↵ the large view, esc closes · ⌘↵ Prepare · ⇧A Add sources · ⇧G Render · ⇧V Make videos · esc clears the selection |
 | Review | the panes: the rail, the photograph, the sheet, ④ — on macOS ⌃H ⌃L alone, from a field or not, elsewhere h l or ←→ · ⌃J ⌃K the fields from a field on macOS · j k or ↓↑ in each: the input, a scroll, the rows, ④'s grid of − + and its slots, from a slot too · h l or ←→ across − + on macOS · ⇧J ⇧K or ⇧↓↑ the rail, the sheet scrolled to its centre · ⌃P the photograph, on a revision or a draft from an image Side by side, from a field too, ← → its photographs · ⌘↵ Approve · ⌘Z ⇧⌘Z · ⌘K the tag cheatsheet · autocomplete ↑↓ ↵ esc · ⌘↓ walk refusals, when built · ⇧↵ take every suggested spelling · the collapsed caption, its key named when built |
 | Large view | h l or ←→ the photograph's row · j k or ↓↑ the chain's views · ⇧D Draft from this · ⇧C Compare with… · ⇧P Place a tattoo · ⇧V Make a video, on a finished video Make another · space play or pause a made video · ⇧⌫ Delete the render, on a finished video's view the video · esc back to the hub · in its pick, h j k l or the arrows, ↵ compare, esc close · in compare, space pause or play the videos, `\` swap, esc back |
 | Make a video | j k or ↓↑ the motions · ⇧R the composed prompt, not Review's head here · ⇧N a new seed · ⌘↵ Queue, from the prompt too · esc back to the still |
 | Placement | ⌘Z ⇧⌘Z undo and redo · ↵ closes the outline · the everywhere keys stay |
-| Drawer | h l or ←→ photographs · j k or ↓↑ rows, held at the photographs' row · ↵ the viewer over the row · ⇧H its collection's hub · ⌃; or esc close |
+| Drawer, a render | h l or ←→ photographs · j k or ↓↑ rows, held at the photographs' row · ↵ the viewer over the row · ⇧H its collection's hub · ⇧G ⇧V switch while both run · ⌃; or esc close |
+| Drawer, a video session | h l or ←→ videos · j k or ↓↑ collections · ↵ play a made video · space play or pause it · ⇧G ⇧V switch while both run · esc close the player, then the drawer · ⌃; close |
+| Video dialog | h j k l or the arrows the tiles · ⌫ take the video out · ⌘↵ confirm · esc cancel |
 | dialogs | ⌘↵ confirm · ⇧↵ the secondary confirm · esc cancel, held while an import commits · ⇧A Add files…, in the import sheet |
 
-No key spends money but the Render dialog's ⌘↵, which confirms the price it quotes: ⇧G only opens the dialog.
+No key spends money but the ⌘↵ of the Render dialog and of the video dialog, each confirming the price it quotes:
+⇧G and ⇧V only open them.
 
 ## 8 · The job lifecycle and live state
 
-**Each slot, Prepare's and the render's, runs this lifecycle on its own**; neither waits on the other.
+**Each slot, Prepare's, the render's and the video session's, runs this lifecycle on its own**; none waits on
+another.
 
 ```
-idle ──confirm──▶ running ──▶ (render) teardown ──▶ done ──▶ idle
+idle ──confirm──▶ running ──▶ (rented) teardown ──▶ done ──▶ idle
                     ├─ refused before start ───────────────▶ idle      nothing written, nothing billed
                     ├─ stopped ─────────────▶ teardown or done        finished work kept
                     └─ teardown or volume unconfirmed ─▶ unresolved ──gpunit confirms gone──▶ idle
@@ -732,17 +825,19 @@ idle ──confirm──▶ running ──▶ (render) teardown ──▶ done �
 
 - **A job is the CLI**: the server runs `python -m isekai …` as a child process; Import and reading files are
   not jobs. A job outlives the tab; stopping the server sends each running job SIGINT at once, so `render` tears
-  down.
+  down, and waits for each rented session's teardown and window close.
 - **Progress is the CLI's**: stage verbs and `render` take `--progress json` and print one JSON line per step
   (`{"cell": …, "step": "caption", "state": "running"}`, `{"image": 2, "of": 4}`,
   `{"step": "teardown", "state": "confirmed"}`). The server reads the child's stdout; the human output still goes to
-  `log.txt`, each line naming its job — `[prepare] …`, `[render] …` — and the UI never parses it.
-- **The page is told over SSE**: one stream, `/events`, a full snapshot on every connect — both job slots, the
+  `log.txt`, each line naming its job — `[prepare] …`, `[render] …`, `[video] …` — and the UI never parses it.
+  `render --videos` adds a `models` step and a line per video, made or not, naming its number.
+- **The page is told over SSE**: one stream, `/events`, a full snapshot on every connect — the three job slots, the
   open collection's cells, the open import's files, billing state — then only changes. The stream names the page's
   collection and its open import, and opens again when either changes. Actions are HTTP POSTs.
 - **The hub's cells** are a listing of `runs/`, read again on each progress event.
-- **gpunit is asked** every ~30 s while a session runs or an alert is unresolved, on Check again, and once at
-  server start. The volume item and its band run on a timer from the window's end gpunit recorded locally. Idle, the
+- **The video session's videos** are the job's own, moved by the child's lines; no `video-sessions/` record is read.
+- **gpunit is asked** of each project apart, every ~30 s while its session runs or its alert is unresolved, on Check
+  again, and once at server start. The volume item and its band run on a timer from the window's end gpunit recorded locally. Idle, the
   app reaches nothing.
 - **Ollama is probed** only when Prepare starts.
 
@@ -773,3 +868,4 @@ endings once, for both surfaces. The key is `RUNPOD_API_KEY` in `.env` (`.env.ex
 | **bakes** | the bake's route `…/<seed>/edit/:k` and its view; the chain and the photograph's thumbnail on the large view; bakes in the Render bar and the dialog, their `×`, the titles and the confirmation that carries them (J4·1, J5) |
 | **video queue** | J10: *Make a video* `⇧V`, the make-a-video screen and its Leave dialog, the videos in the chain and `j` `k` over it, a video's view with *Take back*, and the video badge on the Hub and in the cell modal |
 | **video view** | J10·7–J10·13: a made video's player, the failed and missing views, *Queue again*, *Delete this video?*, *Make another*, videos in Compare, and *Delete this render?* naming bakes and videos |
+| **video session** | J10·14–J10·18: the video dialog, the video slot and its drawer, the switch when both run, the app bar's video clock, the job strip's video item, the Hub bar's video group, and the video project's billing |

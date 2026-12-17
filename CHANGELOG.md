@@ -10,6 +10,27 @@ its new digest.
 
 ## [Unreleased]
 
+## [0.93.0] - 2026-12-17
+
+Gate: local 1m43s · CI not read under mf-ship · 0.92.0: local 1m34s · CI not read under mf-ship
+
+- `render --videos --progress json` reports the models landing as a step of its own and names each video's number; a
+  video left unmade gets a line saying why, so whoever watches does not take it for running (0210 D17, D18).
+- The app holds a third job slot, the video session's: `render --videos` as its child, between the video project's
+  `volume up` and `volume down`, with none when every paid clip is on disk; its lines move each video, and Stop and a
+  stopping server treat it as a render (0210 D19, D21, D22).
+- `⇧V` on the hub opens the video dialog: the queued videos by collection, each taken out by `×` or `⌫`, quoted by
+  the verb's own checks and price; `⌘↵` starts the session in the video slot (0210 D20, D22).
+- The session drawer draws a video session too: its steps, a tile per video, made, running, failed with the CLI's words
+  or queued again after a stop, and a made one's player on `↵`. `⌃;` opens on the session shown last, and `⇧G` and `⇧V`
+  switch while both run (0210 D24).
+- Every screen shows a clock for each running session, the job strip reads the video job, and the hub's bar holds the
+  queued videos with *Make videos*, or the running session's totals, so a billing session is seen anywhere (0210 D19).
+- Billing reads the video project's records too, so a video pod or volume left behind is named in the app and holds
+  the video button alone; a volume a session closed is told to the page without asking gpunit (0210 D23).
+- The design spec, the decisions, the threat model and the operator's pages say a video session runs from the app, its
+  dialog's confirmation spending money, so no page still sends it to the terminal alone (0210 D14).
+
 ## [0.92.0] - 2026-12-17
 
 Gate: local 1m34s · CI not read under mf-ship · 0.91.0: local 1m40s · CI not read under mf-ship

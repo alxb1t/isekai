@@ -5,6 +5,7 @@ imports no third-party package at module scope (D20).
 """
 
 import dataclasses
+import functools
 import os
 import re
 import signal
@@ -22,6 +23,9 @@ from isekai.boundary.comfy import ComfyClient, ComfyTransport
 from isekai.boundary.ffmpeg import Codec, Ffmpeg
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import REPOSITORY
+
+# The folder gpunit runs in for a video session, holding its spec and its records.
+VIDEO_PROJECT = REPOSITORY / "video"
 
 # How long ComfyUI gets to answer through the tunnel, and how often it is asked.
 WAIT_S = 300
@@ -228,8 +232,8 @@ class GpunitExit:
 Gpunit = Callable[[Sequence[str], Say], GpunitExit]
 
 
-def run_gpunit(argv: Sequence[str], say: Say) -> GpunitExit:
-    """Run `gpunit <argv>` in the repository on its `.env`, saying each line it writes.
+def run_gpunit(argv: Sequence[str], say: Say, folder: Path = REPOSITORY) -> GpunitExit:
+    """Run `gpunit <argv>` in `folder` on the repository's `.env`, saying each line.
 
     gpunit reads no `.env`, where the key lives, so it is handed one. It runs in
     its own session, so a Ctrl-C at the caller's terminal never cuts a create or
@@ -240,7 +244,7 @@ def run_gpunit(argv: Sequence[str], say: Say) -> GpunitExit:
     refused = None
     with subprocess.Popen(
         [sys.executable, "-m", "gpunit", *argv],
-        cwd=REPOSITORY,
+        cwd=folder,
         env=_dotenv(),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -277,6 +281,14 @@ class Volume:
     def status(self, say: Say) -> GpunitExit:
         """Ask gpunit what it holds; it sweeps a window past its end."""
         return self.run(["status", "--json"], say)
+
+
+def video_volume() -> Volume:
+    """Return the video project's window volume, through gpunit run in `video/`."""
+    return Volume(
+        run=functools.partial(run_gpunit, folder=VIDEO_PROJECT),
+        records=VIDEO_PROJECT / ".gpunit",
+    )
 
 
 def _dotenv() -> dict[str, str]:

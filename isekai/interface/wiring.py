@@ -106,8 +106,10 @@ class Wiring:
     probe: Callable[[], None] = ollama.probe
     # What a render session rents through, and the window volume around it, so a
     # render child and the render job run on doubles under `ISEKAI_WIRING` (D41).
+    # `video_volume` is the video project's, which the video job opens and closes.
     session: gpu.Seams = dataclasses.field(default_factory=gpu.Seams)
     volume: gpu.Volume = dataclasses.field(default_factory=gpu.Volume)
+    video_volume: gpu.Volume = dataclasses.field(default_factory=gpu.video_volume)
     # The pose finder and the segmenter behind the proposed pairs, as a thunk: the
     # models open on the first ask. Absent for a front end that proposes nothing.
     proposer: Callable[[], Proposer] | None = None

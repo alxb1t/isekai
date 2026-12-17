@@ -1,8 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
 import { spec } from '../test/spec'
-import type { RunningSession } from '../types'
-import { billingState, useLiveStore } from './live'
+import type { JobSlot, RunningSession } from '../types'
+import { billingState, receipt, useLiveStore } from './live'
 
 /* A stream that records where it was opened and whether it was closed, and
    sends what a test hands it to the store's listeners. */
@@ -60,10 +60,99 @@ spec('ui:events:a-job-event-fills-its-kinds-slot', () => {
   const session = { id: 's', started: '', ended: null, limit: 1, of: 1, steps: {}, images: [] }
   const render = { ...slot, kind: 'render', session }
 
-  stream.send('snapshot', { jobs: { prepare, render: null }, billing: { pod: false, volume: null } })
+  stream.send('snapshot', {
+    jobs: { prepare, render: null, video: null },
+    billing: { pod: false, volume: null, video: { pod: false, volume: null } },
+  })
   stream.send('job', render)
 
-  expect(live.jobs).toEqual({ prepare, render })
+  expect(live.jobs).toEqual({ prepare, render, video: null })
+})
+
+/* A render job of one image, running since `started`. */
+const rendering = (started: string): JobSlot => ({
+  kind: 'render',
+  state: 'running',
+  collection: 'a',
+  flow: null,
+  stage: null,
+  message: null,
+  session: { id: 'r', started, ended: null, limit: 630, of: 1, steps: {}, images: [] },
+})
+
+/* A video job since 14:00 with a video in each of `states`, its models step `models`. */
+const filming = (
+  states: ('waiting' | 'made' | 'failed')[],
+  models = 'done',
+  state: 'running' | 'done' | 'failed' | 'stopped' = 'running',
+): JobSlot => ({
+  kind: 'video',
+  state,
+  collection: 'a',
+  flow: null,
+  stage: null,
+  message: null,
+  session: {
+    id: 'v',
+    started: '2026-12-17T14:00:00Z',
+    ended: null,
+    limit: 1710,
+    of: states.length,
+    steps: { models },
+    images: [],
+    videos: states.map((one, at) => ({
+      collection: 'a',
+      run: 'r1',
+      digest: 'd1',
+      flow: 'f',
+      version: 1,
+      seed: '7',
+      video: at + 1,
+      edit: null,
+      name: 'ada.jpg',
+      motion: null,
+      state: one,
+      message: null,
+    })),
+  },
+})
+
+spec('ui:video-shell:each-running-session-has-a-clock', () => {
+  vi.setSystemTime('2026-12-17T14:12:05Z')
+  const live = useLiveStore()
+  expect(live.clocks).toEqual({ render: null, video: null })
+
+  live.hold(rendering('2026-12-17T14:05:24Z'))
+  live.hold(filming(['waiting']))
+  expect(live.clocks).toEqual({ render: '06:41', video: '12:05' })
+
+  // An ended session bills no more, so it has no clock.
+  live.hold(filming(['made'], 'done', 'done'))
+  expect(live.clocks).toEqual({ render: '06:41', video: null })
+})
+
+spec('ui:video-shell:the-strip-reads-the-video-job', () => {
+  vi.setSystemTime('2026-12-17T14:05:40Z')
+  const live = useLiveStore()
+  expect(live.videoTotals(filming(['waiting', 'waiting'], 'starting'))).toBe(
+    'video 0 of 2 · models · 05:40 of ≤28:30',
+  )
+
+  vi.advanceTimersByTime(510_000)
+  expect(live.videoTotals(filming(['made', 'made']))).toBe('video 2 of 2 · 14:10 of ≤28:30')
+  // A video left unmade is reported too.
+  expect(live.videoTotals(filming(['failed', 'waiting']))).toBe('video 1 of 2 · 14:10 of ≤28:30')
+  // Another kind's job, and an ended one, read no video totals.
+  expect(live.videoTotals(rendering('2026-12-17T14:00:00Z'))).toBe('')
+  expect(live.videoTotals(filming(['made'], 'done', 'done'))).toBe('')
+
+  // Idle, the job's outcome, and of a session not stopped how many videos failed.
+  expect(receipt(filming(['made', 'made'], 'done', 'done'))).toBe('last: video · done')
+  expect(receipt(filming(['made', 'waiting'], 'done', 'stopped'))).toBe('last: video · stopped')
+  expect(receipt(filming(['failed', 'waiting'], 'done', 'stopped'))).toBe('last: video · stopped')
+  expect(receipt(filming(['made', 'failed'], 'done', 'failed'))).toBe('last: video · 1 failed')
+  expect(receipt(filming(['waiting'], 'failed', 'failed'))).toBe('last: video · failed')
+  expect(receipt({ ...rendering(''), state: 'done' })).toBe('last: render · done')
 })
 
 spec('ui:sessions:a-terminal-render-stays-live', async () => {
@@ -85,7 +174,7 @@ spec('ui:sessions:a-terminal-render-stays-live', async () => {
   const live = useLiveStore()
   live.follow({ collection: null })
   await vi.advanceTimersByTimeAsync(0)
-  expect(live.jobs).toEqual({ prepare: null, render: null })
+  expect(live.jobs).toEqual({ prepare: null, render: null, video: null })
   expect(live.renderRunning).toBe(true)
   expect(live.activeRender).toEqual({
     collections: ['b'],
@@ -110,7 +199,7 @@ spec('ui:sessions:a-terminal-render-stays-live', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => answer))
   await vi.advanceTimersByTimeAsync(2000)
   expect(live.sessionsRefusal).toBe('x.json: damaged')
-  const pod = { pod: true, volume: null }
+  const pod = { pod: true, volume: null, video: { pod: false, volume: null } }
   expect(billingState(pod, live.renderRunning, live.renderConfirmed)).toBe('alert')
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ sessions: records }) })))
   records = []

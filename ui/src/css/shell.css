@@ -53,12 +53,17 @@
   border-bottom-color: var(--accent);
 }
 
-/* The running render, at the bar's far end, on every screen. */
+/* Each running session, at the bar's far end, on every screen. */
 .appbar__render {
   margin-left: auto;
   font-size: 12px;
   color: var(--accent-ink);
   text-decoration: none;
+}
+
+/* The first of them takes the space; the rest stand beside it. */
+.appbar__render ~ .appbar__render {
+  margin-left: 0;
 }
 
 button.appbar__render {
@@ -131,6 +136,11 @@ button.appbar__render {
 .jobstrip__volume {
   margin-left: auto;
   color: var(--ink-2);
+}
+
+/* The video volume's item follows the image's, which already stands at the right. */
+.jobstrip__volume + .jobstrip__volume {
+  margin-left: 0;
 }
 
 /* — the BillingBanner: filled accent, never dismissed (§3) — */

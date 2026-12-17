@@ -159,6 +159,15 @@ class VideoRoutes:
         at = f"{flow} {version} · {seed}"
         return image.parent, numbered(image.parent, seed, n, at)
 
+    def _unheld(self, collection: str, act: str) -> None:
+        """Refuse to `act` while a video session holds `collection`.
+
+        The video job holds it from before its volume is up, when no verb's lock is.
+        """
+        held = self.surface.filming(collection)
+        if held is not None:
+            raise Refusal(f"{held} Wait for it to end, then {act} again.")
+
     def read_video(
         self,
         collection: str,
@@ -219,6 +228,7 @@ class VideoRoutes:
         """Take queued video `n` back, as `discard` does, if it is the one shown."""
         shown = _shown(payload)
         group, k = self._video(collection, digest, flow, version, seed, n)
+        self._unheld(collection, "take the video back")
         take_back(video_file(group, seed, k, VIDEO_CLIP), **shown)
         return {"deleted": True}
 
@@ -236,6 +246,7 @@ class VideoRoutes:
         """Delete finished video `n`, as `discard` does, if it is the one shown."""
         shown = _shown(payload)
         group, k = self._video(collection, digest, flow, version, seed, n)
+        self._unheld(collection, "delete the video")
         discard(video_file(group, seed, k, VIDEO_CLIP), **shown)
         return {"deleted": True}
 
@@ -253,6 +264,7 @@ class VideoRoutes:
         """Queue failed video `n` again, if it is the one shown; answer its number."""
         shown = _shown(payload)
         group, k = self._video(collection, digest, flow, version, seed, n)
+        self._unheld(collection, "queue the video")
         queue_again(video_file(group, seed, k, VIDEO_CLIP), **shown)
         return {"k": k}
 

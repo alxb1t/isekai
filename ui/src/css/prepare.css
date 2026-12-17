@@ -109,10 +109,57 @@
   color: var(--ink);
 }
 
+/* The bar's groups while it holds a video group, the render's and the video's, each the
+   bar's height, with its own line along the top edge while it runs. */
+.prepare-bar__group {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin-block: -10px;
+  padding-block: 10px;
+}
+
+/* A bar with no video group lays the render's parts out as its own. */
+.prepare-bar__group--solo {
+  display: contents;
+}
+
+.prepare-bar__group + .prepare-bar__group {
+  padding-left: 12px;
+  border-left: 1px solid var(--line-control);
+}
+
+/* A running group holds text alone, so the clip that keeps its sliding line inside cuts no
+   button's focus ring. */
+.prepare-bar__group--running {
+  clip-path: inset(0);
+}
+
+.prepare-bar__group--running::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 30%;
+  height: 2px;
+  background: var(--accent);
+  animation: import-running 1.6s ease-in-out infinite;
+}
+
+.prepare-bar__group--sized::before {
+  width: var(--progress);
+  animation: none;
+}
+
 /* Reduced motion stops every running signal; the clocks still tick. It stays last, so it follows
    every rule that starts one. */
 @media (prefers-reduced-motion: reduce) {
   .prepare-bar.running::before,
+  .prepare-bar__group--running::before,
   .session__fill--sliding,
   .hub__segment--running,
   .import__bar--running .import__fill {

@@ -58,6 +58,7 @@ export type { SessionImage } from './wire'
 export type { JobSession as RenderSession } from './wire'
 export type { JobsKind as JobKind } from './wire'
 export type { Job as JobSlot } from './wire'
+export type { SessionVideo } from './wireVideo'
 export type { JobStage as StageCount } from './wire'
 
 export type { QuotedBake as QuoteBake } from './wire'

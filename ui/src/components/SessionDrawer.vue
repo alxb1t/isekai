@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { progress } from '../bars'
 import { photoUrl, sourceAt, sourceThumbAt, thumbAt } from '../api'
+import DrawerSwitch from './DrawerSwitch.vue'
 import ImageViewer from './ImageViewer.vue'
 import KeyHint from './KeyHint.vue'
 import { useEdges } from '../composables/useEdges'
@@ -14,7 +15,8 @@ import { type Focus, type Move, moved } from '../grid'
 import { asked, first, grid, lasted, located, outcome, same, stacked } from '../sessions'
 import { useDrawerStore } from '../stores/drawer'
 import { type Key, isControl, plain, shifted } from '../stores/keys'
-import { alerting, clock, collectionsOf, useLiveStore } from '../stores/live'
+import { clock, collectionsOf, useLiveStore } from '../stores/live'
+import { nothingBilling } from '../videoSession'
 import { noun } from '../words'
 
 /* The render drawer (design spec J4·2, J4·3): the shown session, from the records
@@ -44,7 +46,6 @@ const slot = computed(() => {
   return shown && same(target.value, shown) ? held : null
 })
 const running = computed(() => record.value?.outcome === 'running' || slot.value?.state === 'running')
-const alert = computed(() => alerting(billing.value))
 
 /* Each collection's record, in the order the session renders them. */
 const held = computed(() =>
@@ -94,9 +95,14 @@ const listed = computed(() => {
   ]
 })
 
-/* Only when both teardown steps are confirmed and gpunit holds nothing. */
-const quiet = computed(
-  () => steps.value.teardown === 'done' && volume.value['volume down'] === 'done' && !alert.value,
+/* Only when both teardown steps are confirmed, gpunit holds nothing of either project and
+   no video session runs. */
+const quiet = computed(() =>
+  nothingBilling(
+    { teardown: steps.value.teardown ?? '', 'volume down': volume.value['volume down'] ?? '' },
+    billing.value,
+    jobs.value.video?.state === 'running',
+  ),
 )
 /* Why it failed: the record's word, else the job's before the record was written. */
 const failure = computed(() =>
@@ -214,6 +220,7 @@ useKeys('overlay', [
     run: drawer.close,
     inField: true,
   },
+  ...drawer.switches,
 ])
 
 useHeldFocus(dialog, drawer.close)
@@ -242,6 +249,7 @@ onMounted(() => {
 
 <template>
   <dialog ref="dialog" class="drawer" aria-label="Render session" data-drawer @cancel.prevent>
+    <DrawerSwitch />
     <section v-if="record || slot" class="session" :data-session="target?.id">
       <span class="section-label">
         Render session · {{ collections.join(' · ') }} · {{ of }} {{ noun(of, 'image') }}

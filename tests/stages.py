@@ -396,5 +396,6 @@ def bare_wiring(**fields: object) -> Wiring:
         out=io.StringIO(),
         err=io.StringIO(),
         volume=NO_GPUNIT,
+        video_volume=NO_GPUNIT,
     )
     return replace(bare, **fields)

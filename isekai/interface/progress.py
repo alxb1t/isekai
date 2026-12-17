@@ -8,9 +8,11 @@ One JSON line per event on stdout, its prose on stderr. Three kinds:
     image  {"step": "image", "n": 1, "of": 2, "run": "0d4b…_ada", "digest": "ab12",
             "flow": "summon-anime-wai", "version": 2, "seed": "42", "state": "done"}
 
-A verb writes an item line through `Reporter.item`; a render session writes step and
-image lines through `Steps`, which reads each child's render line back through
-`_Images`. The app's job loops read all three through `progress_line`.
+A verb writes an item line through `Reporter.item`; a session writes step and image
+lines through `Steps`, which reads each `generate` child's render line back through
+`_Images`. A video's image line names its `video` too, and reads `failed` with a
+`message` when the video was left unmade. The app's job loops read every kind through
+`progress_line`.
 This module imports the standard library alone: `python -m isekai` loads it under `-S`.
 """
 
@@ -34,12 +36,13 @@ Stage = Literal["tag", "caption", "sheet", "render", "edit", "review", "approve"
 START = "start"
 DONE = "done"
 REFUSED = "refused"
+FAILED = "failed"
 ItemState = Literal["start", "done", "refused"]
 
 POD = "pod"
 TEARDOWN = "teardown"
 IMAGE = "image"
-StepName = Literal["pod", "teardown", "image"]
+StepName = Literal["pod", "models", "teardown", "image"]
 StepState = Literal["starting", "ready", "lost", "refused", "done", "failed"]
 
 # What an image line names of the image a render landed, after its run.
@@ -68,7 +71,7 @@ class StepLine(TypedDict):
 
 
 class ImageLine(TypedDict):
-    """A session's line for the next image a render landed, of the session's total."""
+    """A session's line for its next image or video, of the session's total."""
 
     step: Literal["image"]
     n: int
@@ -78,7 +81,9 @@ class ImageLine(TypedDict):
     flow: str | None
     version: int | None
     seed: str | None
-    state: Literal["done"]
+    video: NotRequired[int]
+    state: Literal["done", "failed"]
+    message: NotRequired[str]
 
 
 class Recorder(Protocol):
@@ -145,9 +150,18 @@ class Steps:
         """Print the next image's line, of `total`, naming its run, flow and seed."""
         if self.record is not None and runs is not None:
             self.record.image(item, runs)
+        self._next(item, total, state=DONE)
+
+    def unmade(self, item: Mapping[str, Any], total: int, message: str) -> None:
+        """Print the next line, of `total`, for a video left unmade, saying why."""
+        self._next(item, total, state=FAILED, message=message)
+
+    def _next(self, item: Mapping[str, Any], total: int, **outcome: str) -> None:
         self._n += 1
         named = {key: item.get(key) for key in ("run", *LANDED)}
-        self._line(step=IMAGE, n=self._n, of=total, **named, state=DONE)
+        if "video" in item:
+            named["video"] = item["video"]
+        self._line(step=IMAGE, n=self._n, of=total, **named, **outcome)
 
 
 class _Images(io.TextIOBase):

@@ -184,13 +184,16 @@ def recent_videos(runs: Path) -> list[float]:
     """Return the seconds of the newest made videos under `runs`.
 
     Newest first by when each record was written, so only those `RECENT` takes are
-    read.
+    read. A damaged one is passed over: the session refuses it by its own row.
     """
     found = [video.record for video in videos_of(runs) if video.record.is_file()]
     found.sort(key=lambda path: path.stat().st_mtime, reverse=True)
     taken: list[float] = []
     for path in found:
-        body = read(path, VIDEO_FILE)
+        try:
+            body = read(path, VIDEO_FILE)
+        except Refusal:
+            continue
         if body["outcome"] == "made" and "duration" in body:
             taken.append(body["duration"])
             if len(taken) == RECENT:

@@ -1,13 +1,16 @@
-"""What may be billing, read from gpunit's own records under `.gpunit/`.
+"""What may be billing, read from each project's gpunit records.
 
+The image project keeps its records under `.gpunit/`, the video project under
+`video/.gpunit/`; each has a pod and a volume of its own, and is judged apart.
 gpunit records each pod and window volume it creates; reading those records adds
-no state to disagree with them. gpunit is asked for its status only at start,
-every half minute while a session runs or an alert is open, and on Check again.
+no state to disagree with them. gpunit is asked for a project's status only at
+start, every half minute while its session runs or its alert is open, and on
+Check again.
 
 ```
-pod or pending, no session running    ─▶ the pod alert; Render disabled
-volume, its end in the future          ─▶ the quiet item, until `ends`
-volume past its end · volume.pending   ─▶ the band
+pod or pending, no session of its own   ─▶ the pod alert; its button disabled
+volume, its end in the future           ─▶ the quiet item, until `ends`
+volume past its end · volume.pending    ─▶ the band
 the job's open or close went unanswered ─▶ the band, until gpunit holds no volume
 ```
 """
@@ -16,6 +19,7 @@ import contextlib
 import json
 import threading
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -60,6 +64,20 @@ def _ends(path: Path) -> str | None:
     return ends if isinstance(ends, str) else None
 
 
+def _alerts(found: dict[str, Any]) -> bool:
+    """Return whether one project's state holds an alert: a pod, or a volume band."""
+    return found["pod"] or (found["volume"] or {}).get("state") == "band"
+
+
+@dataclass
+class _Project:
+    """One gpunit project: its volume, whether its session runs, its raised alert."""
+
+    volume: Volume
+    running: Callable[[], bool]
+    raised: bool = False
+
+
 class Billing:
     """The billing state the page shows, and when gpunit is asked again."""
 
@@ -70,25 +88,38 @@ class Billing:
         broadcast: Broadcast,
         running: Callable[[], bool],
         *,
+        video: Volume,
+        filming: Callable[[], bool],
         now: Callable[[], str] = utc_now,
     ) -> None:
-        """Read `volume`'s records, asking gpunit through it; append to `log`."""
-        self._volume = volume
+        """Read each project's records, asking gpunit through its volume.
+
+        `volume` and `running` are the image project's, `video` and `filming` the
+        video project's; what gpunit prints is appended to `log`.
+        """
+        self._image = _Project(volume, running)
+        self._video = _Project(video, filming)
         self._log = log
         self._broadcast = broadcast
-        self._running = running
         self._now = now
-        self._raised = False
+        self._told: dict[str, Any] | None = None
         self._lock = threading.Lock()
         self._stop = threading.Event()
 
     def state(self) -> dict[str, Any]:
-        """Return the billing state from the records as they are now."""
+        """Return each project's billing state from the records as they are now.
+
+        The image project's stands at the top, the video project's under `video`.
+        """
+        return {**self._read(self._image), "video": self._read(self._video)}
+
+    def _read(self, project: _Project) -> dict[str, Any]:
+        """Return one project's billing state."""
         with self._lock:
-            raised = self._raised
+            raised = project.raised
         return read(
-            self._volume.records,
-            running=self._running(),
+            project.volume.records,
+            running=project.running(),
             raised=raised,
             now=self._now(),
         )
@@ -96,39 +127,61 @@ class Billing:
     def alerting(self) -> bool:
         """Return whether a pod may be billing or a volume is past its window."""
         found = self.state()
-        return found["pod"] or (found["volume"] or {}).get("state") == "band"
+        return _alerts(found) or _alerts(found["video"])
 
     def raise_volume(self) -> None:
-        """Raise the volume alert: the job's open or close went unanswered."""
+        """Raise the volume alert: the render job's open or close went unanswered."""
+        self._raise(self._image)
+
+    def raise_video_volume(self) -> None:
+        """Raise the video volume's alert: the video job's went unanswered."""
+        self._raise(self._video)
+
+    def _raise(self, project: _Project) -> None:
+        """Raise one project's volume alert, and tell every page."""
         with self._lock:
-            self._raised = True
+            project.raised = True
         self.publish()
 
     def check(self) -> dict[str, Any]:
-        """Ask gpunit, then read its records; an alert clears only on their word."""
-        with self._log.open("a", encoding="utf-8") as log:
-            self._volume.status(lambda line: print(line, file=log))
-        records = self._volume.records
-        with self._lock:
-            if self._raised and not any(
-                (records / name).exists() for name in ("volume", "volume.pending")
-            ):
-                self._raised = False
+        """Ask gpunit of each project; an alert clears only on its records' word."""
+        for project in (self._image, self._video):
+            self._sweep(project)
         return self.publish()
 
-    def _ask(self, *, due: bool = False) -> None:
-        """Ask through `check`; a raise costs this ask alone.
+    def _sweep(self, project: _Project) -> None:
+        """Ask gpunit what one project holds, then clear a raise it denies."""
+        with self._log.open("a", encoding="utf-8") as log:
+            project.volume.status(lambda line: print(line, file=log))
+        records = project.volume.records
+        with self._lock:
+            if project.raised and not any(
+                (records / name).exists() for name in ("volume", "volume.pending")
+            ):
+                project.raised = False
 
-        `due` asks only while a session runs or an alert is open, the test inside
-        the guard, so a raise in reading the records costs this interval alone.
+    def _ask(self, *, due: bool = False) -> None:
+        """Ask of each project apart; a raise costs that project's ask alone.
+
+        `due` asks of a project only while its session runs or its alert is open,
+        the test inside the guard, so a raise in reading its records costs this
+        interval alone. Records that changed since the pages were last told, as a
+        job closing its volume leaves them, are published with no ask.
         """
+        asked = False
+        for project in (self._image, self._video):
+            with contextlib.suppress(Exception):
+                if not due or project.running() or _alerts(self._read(project)):
+                    self._sweep(project)
+                    asked = True
         with contextlib.suppress(Exception):
-            if not due or self._running() or self.alerting():
-                self.check()
+            if asked or self.state() != self._told:
+                self.publish()
 
     def publish(self) -> dict[str, Any]:
         """Tell every page the billing state, and return it."""
         found = self.state()
+        self._told = found
         self._broadcast.publish("billing", found)
         return found
 

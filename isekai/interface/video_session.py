@@ -35,7 +35,13 @@ from isekai.foundation.library import video_hold
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import REPOSITORY, command
 from isekai.foundation.video import load_recipe
-from isekai.interface.plan import estimate_videos, load_timing, recent_videos
+from isekai.interface.plan import (
+    Estimate,
+    Timing,
+    estimate_videos,
+    load_timing,
+    recent_videos,
+)
 from isekai.interface.progress import Steps
 from isekai.interface.render import (
     PodBody,
@@ -58,8 +64,7 @@ from isekai.pipeline.video import (
     videos_of,
 )
 
-# The folder gpunit runs in for a video session, holding its spec and its records.
-VIDEO = REPOSITORY / "video"
+VIDEO = gpu.VIDEO_PROJECT
 # The spec's name, as a refusal names it.
 VIDEO_SPEC = "video/gpunit.toml"
 # The local side of `video/gpunit.toml`'s port; a test holds the two equal.
@@ -113,12 +118,7 @@ def _session(
             f"{asked.requests[0]} names images, and --videos makes the queued videos "
             f"alone; render the images apart, and the videos with `{retry}`"
         )
-    if seams.busy(VIDEO_PORT):
-        raise Refusal(
-            f"127.0.0.1:{VIDEO_PORT} already answers, so a video session may be "
-            f"running; lsof -iTCP:{VIDEO_PORT} -sTCP:LISTEN shows what holds it"
-        )
-    seams.codec.check()
+    _ready(seams)
     ceiling_s = gpu.bounds(VIDEO).ceiling_s
     _limit(asked.limit, ceiling_s, VIDEO_SPEC)
     with contextlib.ExitStack() as held:
@@ -136,11 +136,15 @@ def _session(
             except (Refusal, OSError) as fault:
                 keeping = again(roots, [*asked.without, video.clip], videos=True)
                 raw = shlex.quote(str(video.raw))
-                raise Refusal(
+                why = (
                     f"{video.clip} was not finished ({fault}), so nothing was "
                     f"rented; `{keeping}` keeps it out of the session, or deleting "
                     f"{raw} lets a session render the video again"
-                ) from None
+                )
+                # A clip no codec can finish has its line; a disk fault has none.
+                if isinstance(fault, UnfinishableClip):
+                    steps.unmade(_made(video), total, why)
+                raise Refusal(why) from None
             print(f"made {video.clip}", file=wired.err)
             steps.image(_made(video), total, video.run.path.parent)
         if not found.make:
@@ -150,6 +154,101 @@ def _session(
         made = [video for video, _ in found.make]
         rented = Rented(made, total, retry, ceiling_s)
         return _rented(rented, asked, wired, seams, steps)
+
+
+def _ready(seams: Seams) -> None:
+    """Refuse while the video port answers, or no codec can finish a clip."""
+    if seams.busy(VIDEO_PORT):
+        raise Refusal(
+            f"127.0.0.1:{VIDEO_PORT} already answers, so a video session may be "
+            f"running; lsof -iTCP:{VIDEO_PORT} -sTCP:LISTEN shows what holds it"
+        )
+    seams.codec.check()
+
+
+@dataclass(frozen=True)
+class Price:
+    """A video pod's estimate, its figures, its ceiling, and its dollars an hour.
+
+    The hour holds the pod at `video/gpunit.toml`'s `max_hourly` and the volume at
+    `config/render.json`'s rate; `keep_open` is the volume's window kept after.
+    """
+
+    estimate: Estimate
+    timing: Timing
+    ceiling_s: int
+    hourly: float
+    keep_open: float
+
+    def at(self, seconds: float) -> float:
+        """Return what `seconds` of the session cost.
+
+        e.g. 1800 at 1.2 an hour -> 0.6
+        """
+        return seconds / 3600 * self.hourly
+
+
+def priced(videos: Sequence[Video], ceiling_s: int) -> Price:
+    """Return the price of a video pod making `videos`, its models landed (D26).
+
+    Each runs root's videos take its recorded median or `per_video_s`; the verb and
+    the app's quote both price here.
+    """
+    timing = load_timing()
+    held = Counter(video.run.path.parent for video in videos)
+    guess = estimate_videos(
+        held, {runs: recent_videos(runs) for runs in held}, timing, ceiling_s
+    )
+    bound = gpu.bounds(VIDEO)
+    if bound.max_hourly is None or bound.volume_ceiling_s is None:
+        raise Refusal(
+            f"{VIDEO_SPEC} sets no max_hourly or volume_ceiling, so no price is a "
+            f"bound; restore them with `git checkout -- {VIDEO_SPEC}`"
+        )
+    return Price(
+        guess,
+        timing,
+        ceiling_s,
+        bound.max_hourly + timing.volume_rate,
+        bound.volume_ceiling_s / 3600 * timing.volume_rate,
+    )
+
+
+@dataclass(frozen=True)
+class Quoted:
+    """What a video session over some runs roots would do, by root, and its price."""
+
+    found: dict[Path, "Found"]
+    price: Price
+
+
+def quoted_videos(
+    roots: Sequence[Path], without: Sequence[Path], seams: Seams
+) -> Quoted:
+    """Return the quote of one video session over `roots`, less `without`, free.
+
+    It refuses what the verb refuses before it reads a video, and holds each root's
+    refusals beside its videos; only the videos to make are priced.
+    """
+    return quoted(found_videos(roots, without), seams)
+
+
+def found_videos(roots: Sequence[Path], without: Sequence[Path]) -> dict[Path, "Found"]:
+    """Return each root's videos to finish or make, less `without`, and refusals."""
+    return {
+        runs: _found(
+            [runs],
+            [one for one in without if one.resolve().is_relative_to(runs.resolve())],
+        )
+        for runs in roots
+    }
+
+
+def quoted(found: dict[Path, "Found"], seams: Seams) -> Quoted:
+    """Return the quote of `found`, refused while the port or the codec refuses."""
+    _ready(seams)
+    made = [video for one in found.values() for video, _ in one.make]
+    return Quoted(found, priced(made, gpu.bounds(VIDEO).ceiling_s))
 
 
 def _collection(runs: Path) -> Path:
@@ -225,13 +324,14 @@ def _stale(video: Video, body: VideoRecord) -> str | None:
 
 
 def _made(video: Video) -> dict[str, object]:
-    """Return what a made video's line names, as a render's image line does."""
+    """Return what a video's line names: a render's image fields, and its number."""
     return {
         "run": video.run.id,
         "digest": video.run.digest,
         "flow": video.flow,
         "version": int(video.group.name),
         "seed": str(video.seed),
+        "video": video.k,
     }
 
 
@@ -253,28 +353,16 @@ def _rented(
     The limit is `--limit`, or the estimate's; the price is at `video/gpunit.toml`'s
     `max_hourly` with the volume's rate, about at the estimate and at most at the limit.
     """
-    timing = load_timing()
     held: dict[Path, list[Video]] = {}
     for video in work.videos:
         held.setdefault(video.run.path.parent, []).append(video)
-    guess = estimate_videos(
-        {runs: len(videos) for runs, videos in held.items()},
-        {runs: recent_videos(runs) for runs in held},
-        timing,
-        work.ceiling_s,
-    )
+    price = priced(work.videos, work.ceiling_s)
+    guess = price.estimate
     limit = asked.limit or guess.limit_s
-    bound = gpu.bounds(VIDEO)
-    if bound.max_hourly is None:
-        raise Refusal(
-            f"{VIDEO_SPEC} sets no max_hourly, so no price is a bound; restore it "
-            f"with `git checkout -- {VIDEO_SPEC}`"
-        )
-    hourly = bound.max_hourly + timing.volume_rate
     print(f"session limit {limit}s", file=wired.err)
     print(
         f"{len(work.videos)} video(s), about {round(guess.seconds / 60)} min and "
-        f"${guess.seconds / 3600 * hourly:.2f}, at most ${limit / 3600 * hourly:.2f}",
+        f"${price.at(guess.seconds):.2f}, at most ${price.at(limit):.2f}",
         file=wired.err,
     )
     if guess.seconds > limit:
@@ -348,14 +436,17 @@ def video_pod(
 ) -> int:
     """Return the exit of `body` on a video pod, run once the video's models landed.
 
-    The models land after the endpoint answers and before the pod steps `ready`.
-    When no try lands them the session ends, refused, naming `retry`.
+    The pod steps `ready` when the endpoint answers, then `models` `starting`, then
+    `done`. When no try lands them `models` steps `failed` and the session ends,
+    refused, naming `retry`.
     """
 
     def say(line: str) -> None:
         print(line, file=wired.err)
 
     def landed(session: Pod, client: ComfyTransport, server: str) -> bool:
+        steps.step("pod", "ready")
+        steps.step("models", "starting")
         try:
             land_models(
                 session.ssh,
@@ -365,8 +456,9 @@ def video_pod(
                 pause_s=seams.retry_s,
             )
         except Refusal as refused:
+            steps.step("models", "failed")
             raise Refusal(f"{refused}; `{retry}` lands them in a new session") from None
-        steps.step("pod", "ready")
+        steps.step("models", "done")
         return body(session, client, server)
 
     return in_pod(
@@ -396,10 +488,10 @@ def make_videos(
 
     A video the endpoint fails is recorded `failed`, one a transient failure stops
     stays queued, and either has the endpoint asked again; one whose finish fails
-    keeps its raw file and stays queued. Each goes on to the next video and the body
-    says something failed. An endpoint that no longer answers, or a disk that takes
-    no clip or record, ends the session, naming `retry`, and the videos after it
-    stay queued.
+    keeps its raw file and stays queued. Each has a line saying why, goes on to the
+    next video, and the body says something failed. An endpoint that no longer
+    answers, or a disk that takes no clip or record, ends the session, naming
+    `retry`, and the videos after it stay queued.
     """
 
     def say(line: str) -> None:
@@ -420,11 +512,16 @@ def make_videos(
             "makes every video not yet made"
         )
 
+    def unmade(video: Video, why: str) -> None:
+        say(f"refused: {why}")
+        steps.unmade(_made(video), total, why)
+
     def not_sampled(video: Video, record: VideoRecord, refused: Refusal) -> None:
         if isinstance(refused, TransportFailure) and refused.kind == "transient":
-            say(
-                f"refused: {video.clip}: {refused}; it stays queued, and `{retry}` "
-                "makes it in a new session"
+            unmade(
+                video,
+                f"{video.clip}: {refused}; it stays queued, and `{retry}` "
+                "makes it in a new session",
             )
             return
         try:
@@ -433,7 +530,7 @@ def make_videos(
             raise unwritten(
                 f"{video.clip}: {refused}; it could not be recorded failed", fault
             ) from None
-        say(f"refused: {video.clip}: {refused}; it is recorded failed")
+        unmade(video, f"{video.clip}: {refused}; it is recorded failed")
 
     def body(session: Pod, client: ComfyTransport, server: str) -> bool:
         ran_on = answered(client)
@@ -461,13 +558,14 @@ def make_videos(
             try:
                 finish(video, kept, codec, now=now())
             except UnfinishableClip as fault:
-                say(f"refused: {video.clip} was not finished ({fault})")
+                unmade(video, f"{video.clip} was not finished ({fault})")
                 failed = True
                 continue
             except (Refusal, OSError) as fault:
-                say(
-                    f"refused: {video.clip} was not finished ({fault}); its clip is "
-                    f"kept as {video.raw.name}, and `{retry}` finishes it free"
+                unmade(
+                    video,
+                    f"{video.clip} was not finished ({fault}); its clip is "
+                    f"kept as {video.raw.name}, and `{retry}` finishes it free",
                 )
                 failed = True
                 continue

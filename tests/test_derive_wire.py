@@ -6,13 +6,15 @@ import pytest
 from _pytest.mark import ParameterSet
 
 from isekai.interface.ui.shapes import EVENTS
-from tools.derive_wire import derive
+from tools.derive_wire import derive, derive_video
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WIRE = REPO_ROOT / "ui/src/wire.ts"
 SHAPES = "isekai/interface/ui/shapes.py"
+VIDEO_SHAPES = "isekai/interface/ui/shapes_video.py"
 PRELUDE = "from typing import Any, Literal, NotRequired, TypedDict\n\n"
 HEADER = "/* Written by `tools/derive_wire.py` from `isekai/interface/ui/shapes.py`. */"
+VIDEO_HEADER = HEADER.replace("shapes.py", "shapes_video.py")
 NO_EVENTS = "export interface Events {\n}"
 
 
@@ -368,9 +370,38 @@ def test_a_form_outside_the_grammar_is_refused_naming_the_class_and_the_field(
     assert str(refused.value) == message
 
 
+@pytest.mark.spec_exempt("structural: the video's classes go to a file of their own")
+def test_a_class_of_the_video_shapes_is_imported_and_written_apart(
+    tmp_path: Path,
+) -> None:
+    files = {
+        SHAPES: PRELUDE
+        + "from isekai.interface.ui import shapes_video\n\n"
+        + "class Holder(TypedDict):\n    clips: list[shapes_video.Clip]\n",
+        VIDEO_SHAPES: PRELUDE
+        + "class Clip(TypedDict):\n    n: int\n\n\n"
+        + "class Unnamed(TypedDict):\n    state: Literal['made']\n",
+    }
+    root = _tree(tmp_path, files)
+
+    assert derive(root) == _text(
+        "import type { Clip } from './wireVideo'",
+        "export interface Holder {\n  clips: Clip[]\n}",
+    )
+    # Each class of the video's shapes, in source order, named or not.
+    assert derive_video(root) == "\n\n".join(
+        [
+            VIDEO_HEADER,
+            "export interface Clip {\n  n: number\n}",
+            "export interface Unnamed {\n  state: 'made'\n}\n",
+        ]
+    )
+
+
 @pytest.mark.spec_exempt("structural: the committed wire is what the tool writes")
 def test_the_committed_wire_is_the_one_the_tool_writes() -> None:
     assert derive(REPO_ROOT) == WIRE.read_text()
+    assert derive_video(REPO_ROOT) == (REPO_ROOT / "ui/src/wireVideo.ts").read_text()
 
 
 @pytest.mark.spec_exempt("structural: the file's events are the server's events")

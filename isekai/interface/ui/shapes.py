@@ -11,7 +11,7 @@ entry point and its tests read it whether or not a server is installed.
 from typing import Any, Literal, NotRequired, TypedDict
 
 from isekai.foundation import artifacts
-from isekai.interface.ui import jobs, library
+from isekai.interface.ui import jobs, library, shapes_video
 from isekai.pipeline import importing, tattoos
 from isekai.pipeline.review import Status
 from isekai.shared import proposal
@@ -538,11 +538,17 @@ class BillingVolume(TypedDict):
     ends: str | None
 
 
-class Billing(TypedDict):
-    """Whether a pod may still bill and the volume's window."""
+class ProjectBilling(TypedDict):
+    """Whether one gpunit project's pod may still bill and its volume's window."""
 
     pod: bool
     volume: BillingVolume | None
+
+
+class Billing(ProjectBilling):
+    """The image project's billing state, and the video project's apart."""
+
+    video: ProjectBilling
 
 
 class BillingChecked(TypedDict):
@@ -567,7 +573,10 @@ class JobProgress(TypedDict):
 
 
 class JobSession(TypedDict):
-    """A render's session as the page draws it: its steps, its images, its limit."""
+    """A rented session as the page draws it: its steps, its images, its limit.
+
+    A video session's `videos` are its own, `since` when its last line was read.
+    """
 
     id: str
     started: str
@@ -576,6 +585,8 @@ class JobSession(TypedDict):
     ended: str | None
     steps: dict[str, str]
     images: list[artifacts.SessionImage]
+    videos: NotRequired[list[shapes_video.SessionVideo]]
+    since: NotRequired[str]
 
 
 class Job(TypedDict):
@@ -729,6 +740,8 @@ ANSWERS: dict[str, Any] = {
     f"POST {COLLECTION}/tattoos/{{name}}/bake": BakeQueued,
     f"GET {COLLECTION}/render": RenderOffer,
     "POST /api/render/quote": Quote,
+    f"GET {COLLECTION}/video-offer": shapes_video.VideoRunOffer,
+    "POST /api/videos/quote": shapes_video.VideoQuote,
     "POST /api/billing/check": BillingChecked,
 }
 
@@ -737,6 +750,7 @@ UNRECORDED: dict[str, Any] = {
     f"POST {COLLECTION}/prepare": JobStarted,
     "POST /api/jobs/{kind}/stop": JobStarted,
     "POST /api/render": JobStarted,
+    "POST /api/videos/session": JobStarted,
     "GET /api/sessions/running": RunningSessions,
     f"GET {COLLECTION}/sessions/{{name}}": ServedSession,
 }

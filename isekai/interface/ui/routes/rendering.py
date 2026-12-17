@@ -20,7 +20,7 @@ from isekai.pipeline.edit import image_of as edit_image_of
 
 
 class RenderRoutes:
-    """The routes that start, quote and stop the prepare and render jobs."""
+    """The routes that start and quote Prepare and Render, and stop any job."""
 
     def __init__(self, surface: Surface) -> None:
         """Hold the surface whose jobs, billing and folders the routes read."""
@@ -47,7 +47,9 @@ class RenderRoutes:
     def post_stop(self, kind: str) -> dict[str, Any]:
         """Interrupt `kind`'s running stage; no later one starts, the other runs on."""
         if kind not in KINDS:
-            raise Refusal(f"there is no {kind} job: stop `prepare` or `render`")
+            raise Refusal(
+                f"there is no {kind} job: stop `prepare`, `render` or `video`"
+            )
         return {"job": self.surface.jobs.stop(kind)}
 
     def quoted(
