@@ -25,6 +25,7 @@ import { useKeys } from '../composables/useKeys'
 import { useCollectionStore } from '../stores/collection'
 import { plain, shifted } from '../stores/keys'
 import type { Bake, RenderDetail } from '../types'
+import { videoOffered, videoTo } from '../video'
 import { offerTo } from '../viewkey'
 
 /* An image's large view (design spec J5·2): the image on `ground-media`, the
@@ -32,6 +33,7 @@ import { offerTo } from '../viewkey'
    drafts a flow from it, its own a revision (J5·3); ⇧C compares it with any
    image of its source, the photograph among them, picked in a grid (J5·8).
    ⇧P opens the placement screen's first step on it. ⇧⌫ asks, then deletes the render and opens the Hub on its cell.
+   ⇧V opens the make-a-video screen of the image shown, a render's or a baked bake's.
    `h` `l` walk the photograph's row; esc goes back to the Hub, on the shown image's cell.
    With `k` it is a bake's view: the bake's image and record, and none of the writes, *Place a tattoo* among them. */
 const props = defineProps<{
@@ -161,6 +163,13 @@ useKeys('screen', [
     when: () => offered(props.k) && detail.value !== null,
   },
   {
+    id: 'make-video',
+    keys: [shifted('KeyV')],
+    label: 'make a video',
+    run: () => void router.push(videoTo(props)),
+    when: () => detail.value !== null && videoOffered(props.k, bake.value),
+  },
+  {
     id: 'delete',
     keys: [shifted('Backspace')],
     label: 'delete this render',
@@ -237,6 +246,11 @@ onMounted(async () => {
         <div v-if="offered(k)" class="large__group">
           <RouterLink class="btn btn-secondary" :to="offerTo(props)" data-place
             >Place a tattoo<KeyHint command="place"
+          /></RouterLink>
+        </div>
+        <div v-if="videoOffered(k, bake)" class="large__group">
+          <RouterLink class="btn btn-secondary" :to="videoTo(props)" data-make-video
+            >Make a video<KeyHint command="make-video"
           /></RouterLink>
         </div>
         <div v-if="offered(k)" class="large__group">

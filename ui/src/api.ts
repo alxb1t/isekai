@@ -38,6 +38,9 @@ import type {
   TakenOut,
   Tattoo,
   TattooList,
+  VideoAsk,
+  VideoOffer,
+  VideoQueued,
 } from './types'
 import { tattoosPath } from './tattoos'
 
@@ -344,6 +347,16 @@ export function bakeDetail(place: RenderPlace, k: number): Promise<Bake> {
 /* Delete the render and its thumbnails; refused while a render runs for its collection. */
 export function deleteRender(place: RenderPlace): Promise<{ deleted: boolean }> {
   return request(renderAt(place), { method: 'DELETE' })
+}
+
+/* What a video of the render, or of its baked edit `edit`, can be asked with; it writes nothing. */
+export function videoOffer(place: RenderPlace, edit: number | null): Promise<VideoOffer> {
+  return get(`${renderAt(place)}/videos/offer${edit === null ? '' : `?edit=${edit}`}`)
+}
+
+/* Queue the video `ask` words, as `isekai video` does; a refusal is the verb's own. */
+export function queueVideo(place: RenderPlace, ask: VideoAsk): Promise<VideoQueued> {
+  return send(`${renderAt(place)}/videos`, 'POST', ask)
 }
 
 /** Return `place` beside `other`, another image of its source, else its photograph. */

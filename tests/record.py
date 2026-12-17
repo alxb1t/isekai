@@ -57,7 +57,8 @@ FLOWS = (
 )
 SEED = 42
 EDIT_SEED = 5
-SIDE = 400
+# A multiple of 32, so a video can be queued of the render.
+SIDE = 416
 SKIN = (200, 150, 120)
 SAMPLED = (10, 200, 30)
 CROP_SIDE = 1216
@@ -689,6 +690,18 @@ def _stage1_body(done: Done, seen: Seen) -> dict[str, object]:
     return {"pairs": _pairs(6, ONTO_PHOTO), "not_on_photo": False}
 
 
+def _video_body(done: Done, seen: Seen) -> dict[str, object]:
+    offer = seen[f"GET {RENDER}/videos/offer"]
+    motion, prompt = next(iter(offer["prompts"].items()))
+    return {
+        "motion": motion,
+        "prompt": prompt,
+        "edited": False,
+        "seed": offer["seed"],
+        "edit": None,
+    }
+
+
 def _draft_body(done: Done, seen: Seen) -> dict[str, object]:
     image = {"digest": done.run.digest, "flow": FIRST_FLOW, "version": 1}
     return {"flow": DRAFT_FLOW, "images": [{**image, "seed": str(SEED)}]}
@@ -775,6 +788,8 @@ CALLS += [
     ),
     Call("POST", "/api/billing/check"),
     Call("POST", "/api/jobs/{kind}/stop", lambda done, seen: {"kind": "render"}),
+    Call("GET", f"{RENDER}/videos/offer", _render()),
+    Call("POST", f"{RENDER}/videos", _render(), _video_body),
 ]
 
 CALLS += [

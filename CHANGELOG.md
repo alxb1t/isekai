@@ -15,6 +15,8 @@ its new digest.
   queued video stale (0208 D2, D17, D19, D27).
 - The app's server queues a video and takes a queued one back by running the CLI's own verb as a child; a made or
   failed video, or one whose paid clip waits, is refused, naming what to run (0208 D20, D22).
+- *Make a video* (`⇧V`) on a render or a baked bake opens a screen to choose a motion, word its
+  prompt, draw a seed and queue it free; leaving with an edited prompt asks first (0208 D21, D23).
 
 ## [0.90.0] - 2026-12-17
 

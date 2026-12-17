@@ -222,6 +222,22 @@ class Deleted(TypedDict):
     deleted: bool
 
 
+class VideoOffer(TypedDict):
+    """Each motion's composed prompt, the clip's shape and a fresh seed."""
+
+    prompts: dict[str, str]
+    size: list[int]
+    fps: int
+    frames: int
+    seed: str
+
+
+class VideoQueued(TypedDict):
+    """The number of the video just queued."""
+
+    k: int
+
+
 class Budget(TypedDict):
     """The prompt's token budget for a draft."""
 
@@ -655,6 +671,8 @@ ANSWERS: dict[str, Any] = {
     f"GET {RENDER}/compare/photo": Comparison,
     f"GET {RENDER}/edit/{{k}}": Bake,
     f"DELETE {RENDER}": Deleted,
+    f"GET {RENDER}/videos/offer": VideoOffer,
+    f"POST {RENDER}/videos": VideoQueued,
     f"GET {REVIEW}": InputDetail,
     f"PUT {REVIEW}/draft": DraftSaved,
     f"POST {REVIEW}/approve": Approval,

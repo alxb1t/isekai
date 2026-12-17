@@ -1,21 +1,39 @@
-"""The app's videos: queued and taken back through the CLI's own child."""
+"""The app's videos: their routes, and the CLI's own child they queue and take back."""
 
+import dataclasses
+import json
 import shlex
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from isekai.foundation.artifacts import (
+pytest.importorskip("fastapi")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from isekai.foundation.artifacts import (  # noqa: E402
+    EDIT_FILE,
     VIDEO_FILE,
     VideoOutcome,
     VideoRecord,
     read,
     replace,
 )
-from isekai.foundation.refusal import Refusal
-from isekai.foundation.run import FRAME_NAME
-from isekai.interface.ui.videos import queue, take_back
-from tests.images import png_bytes
+from isekai.foundation.flow import Schema, load_flow  # noqa: E402
+from isekai.foundation.refusal import Refusal  # noqa: E402
+from isekai.foundation.run import FRAME_NAME, Run, edit_files, open_run  # noqa: E402
+from isekai.interface.ui import HOST  # noqa: E402
+from isekai.interface.ui.app import create_app  # noqa: E402
+from isekai.interface.ui.videos import queue, take_back  # noqa: E402
+from isekai.pipeline.caption import FakeReader  # noqa: E402
+from isekai.pipeline.generate import prepare  # noqa: E402
+from isekai.pipeline.review import approve, review  # noqa: E402
+from isekai.shared.vocabulary import Vocabulary  # noqa: E402
+from tests.conftest import snapshot  # noqa: E402
+from tests.fakes import FakeComfyClient  # noqa: E402
+from tests.images import jpeg_bytes, png_bytes  # noqa: E402
+from tests.stages import bare_wiring, caption, render, sheet  # noqa: E402
 
 FLOW = "summon-anime-wai"
 # A prompt that opens as a flag does, which the child must read as a prompt.
@@ -145,3 +163,160 @@ def test_take_back_of_no_video_is_refused_naming_its_path(tmp_path: Path) -> Non
 
     assert str(refused.value).startswith(f"{clip}: is not a video's path")
     assert _names(image.parent) == ["42.png"]
+
+
+@dataclasses.dataclass(frozen=True)
+class Served:
+    """The app over one render of seed 42 and its bake, and the render's address."""
+
+    client: TestClient
+    run: Run
+    at: str
+    group: Path
+
+
+@pytest.fixture
+def served(tmp_path: Path, schema: Schema, vocabulary: Vocabulary) -> Served:
+    """Serve a library holding an 832x1216 render and a 640x960 bake of it."""
+    library = tmp_path / "lib"
+    (library / "b" / "sources").mkdir(parents=True)
+    photo = tmp_path / "ada.jpg"
+    photo.write_bytes(jpeg_bytes(1200, 900))
+    run = open_run(photo, library / "b" / "runs")
+    caption(run, FakeReader(prose="Dark brown hair, brown eyes."))
+    sheet(run, schema, vocabulary)
+    review(run, FLOW)
+    approve(run, FLOW, schema, vocabulary)
+    flow = load_flow(FLOW)
+    prepare(run, {FLOW: flow})
+    pod = FakeComfyClient(view_bytes=png_bytes(832, 1216))
+    render(run, flow, pod, seeds=[42], poll=0)
+    group = run.directory(FLOW, "outputs", "001")
+    image, record, _ = edit_files(group, 42, 1)
+    body = {"schema": EDIT_FILE.schema, "edit": "tattoo", "source": "42.png"}
+    record.write_text(json.dumps(body))
+    image.write_bytes(png_bytes(640, 960))
+
+    wired = bare_wiring(runs_root=library / "b" / "runs")
+    bundle = tmp_path / "dist"
+    bundle.mkdir()
+    (bundle / "index.html").write_text("<!doctype html>")
+    app = create_app(
+        library,
+        wired,
+        flows=(FLOW,),
+        bundle=bundle,
+        wire=lambda runs: dataclasses.replace(wired, runs_root=runs),
+        host=HOST,
+        port=8765,
+    )
+    return Served(
+        TestClient(app, base_url=f"http://{HOST}:8765"),
+        run,
+        f"/api/c/b/renders/{run.digest}/{FLOW}/v1/42",
+        group,
+    )
+
+
+@pytest.mark.spec("ui:video:the-offer-is-served")
+def test_offer_is_served_for_a_render_and_its_bake_and_writes_nothing(
+    served: Served,
+) -> None:
+    before = snapshot(served.run.path)
+
+    render_offer = served.client.get(f"{served.at}/videos/offer").json()
+    bake_offer = served.client.get(f"{served.at}/videos/offer?edit=1").json()
+
+    assert list(render_offer["prompts"]) == [
+        "breathing",
+        "hair in a breeze",
+        "a slight head tilt",
+        "a blink and a smile",
+        "camera only",
+    ]
+    assert render_offer["prompts"]["camera only"].startswith(
+        "Anime illustration, Live2D style, very limited motion. "
+    )
+    assert (render_offer["size"], bake_offer["size"]) == ([416, 608], [320, 480])
+    assert (render_offer["fps"], render_offer["frames"]) == (32, 160)
+    assert str(int(render_offer["seed"])) == render_offer["seed"]
+    assert bake_offer["prompts"] == render_offer["prompts"]
+    assert snapshot(served.run.path) == before
+
+
+@pytest.mark.spec_exempt("structural: an offer of no such bake is refused by name")
+def test_offer_of_a_bake_the_render_lacks_is_refused(served: Served) -> None:
+    refused = served.client.get(f"{served.at}/videos/offer?edit=7")
+
+    assert refused.status_code == 409
+    assert "holds no bake '7'" in refused.json()["refusal"]
+
+
+# A body the page could send for the render's bake.
+BODY: dict[str, Any] = {
+    "motion": "breathing",
+    "prompt": PROMPT,
+    "edited": True,
+    "seed": "18446744073709551615",
+    "edit": 1,
+}
+
+
+@pytest.mark.spec("ui:video:queue-runs-the-verb")
+def test_queue_route_queues_the_bake_it_names_and_answers_its_number(
+    served: Served,
+) -> None:
+    queued = served.client.post(f"{served.at}/videos", json=BODY)
+
+    assert (queued.status_code, queued.json()) == (200, {"k": 1})
+    sent = read(served.group / "42.video-1.json", VIDEO_FILE)
+    assert (sent["source"], sent["prompt"], sent["seed"], sent["edited"]) == (
+        "42.edit-1.png",
+        PROMPT,
+        18446744073709551615,
+        True,
+    )
+
+
+@pytest.mark.spec_exempt("structural: a malformed body is refused, never failed")
+@pytest.mark.parametrize(
+    ("key", "value", "said"),
+    [
+        ("motion", None, "motion"),
+        ("motion", "a\x00b", "motion"),
+        ("prompt", 3, "prompt"),
+        ("prompt", "a\x00b", "prompt"),
+        ("prompt", "a\ud800b", "prompt"),
+        ("edited", "yes", "edited"),
+        ("seed", 5, "seed"),
+        ("seed", "18446744073709551616", "seed"),
+        ("edit", True, "edit"),
+        ("edit", 0, "edit"),
+        ("edit", "1", "edit"),
+    ],
+)
+def test_queue_route_refuses_a_malformed_body_and_writes_nothing(
+    key: str, value: object, said: str, served: Served
+) -> None:
+    before = snapshot(served.run.path)
+
+    # A lone surrogate travels escaped, as `json.dumps` writes it.
+    refused = served.client.post(
+        f"{served.at}/videos",
+        content=json.dumps({**BODY, key: value}),
+        headers={"content-type": "application/json"},
+    )
+
+    assert refused.status_code == 409
+    assert refused.json()["refusal"].startswith(said)
+    assert snapshot(served.run.path) == before
+
+
+@pytest.mark.spec_exempt("structural: a body lacking a key is refused by name")
+def test_queue_route_refuses_a_body_lacking_a_key(served: Served) -> None:
+    body = {key: value for key, value in BODY.items() if key != "seed"}
+
+    refused = served.client.post(f"{served.at}/videos", json=body)
+
+    assert refused.status_code == 409
+    assert "the request lacks seed" in refused.json()["refusal"]

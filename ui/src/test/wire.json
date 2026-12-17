@@ -43,6 +43,14 @@
       "keys": ["digest", "flow", "version", "seed", "edit", "pairs", "limb", "exclusions"],
       "server": "BAKE_KEYS",
       "optional": ["edit"]
+    },
+    {
+      "builder": "queueVideo",
+      "method": "POST",
+      "path": "/api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos",
+      "keys": ["motion", "prompt", "edited", "seed", "edit"],
+      "server": "VIDEO_KEYS",
+      "optional": ["edit"]
     }
   ]
 }

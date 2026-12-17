@@ -261,6 +261,24 @@
     "media_type": "image/jpeg",
     "status": 200
   },
+  "GET /api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos/offer": {
+    "shape": {
+      "fps": "int",
+      "frames": "int",
+      "prompts": {
+        "a blink and a smile": "str",
+        "a slight head tilt": "str",
+        "breathing": "str",
+        "camera only": "str",
+        "hair in a breeze": "str"
+      },
+      "seed": "str",
+      "size": [
+        "int"
+      ]
+    },
+    "status": 200
+  },
   "GET /api/c/{collection}/review/{digest}/{flow}": {
     "shape": {
       "approved": "str",
@@ -610,6 +628,12 @@
       "refusal": "str"
     },
     "status": 409
+  },
+  "POST /api/c/{collection}/renders/{digest}/{flow}/{version}/{seed}/videos": {
+    "shape": {
+      "k": "int"
+    },
+    "status": 200
   },
   "POST /api/c/{collection}/review/{digest}/{flow}/approve": {
     "shape": {

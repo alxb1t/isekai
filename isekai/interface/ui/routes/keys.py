@@ -26,3 +26,6 @@ PROPOSE_KEYS = ("digest", "flow", "version", "seed", "points")
 
 # What a body names to bake a tattoo.
 BAKE_KEYS = ("digest", "flow", "version", "seed", "pairs", "limb", "exclusions")
+
+# What a body names to queue a video of an image.
+VIDEO_KEYS = ("motion", "prompt", "edited", "seed")

@@ -6,7 +6,7 @@ The phases of [design](design.md): the backend's offer, the CLI's child, the scr
 
 - [x] 1 — the motions, the sentence about the still, and the offer ① reads: motions, prompt, size line, a new seed · moderate
 - [x] 2 — the request through `isekai video` as the CLI's child, its refusals, and *Take back* through `isekai discard` · moderate
-- [ ] 3 — ① make a video: its routes, the motion list, the prompt's edit and its way back, the seed, *Queue*, the Leave dialog, its keys · hard
+- [x] 3 — ① make a video: its routes, the motion list, the prompt's edit and its way back, the seed, *Queue*, the Leave dialog, its keys · hard
 - [ ] 4 — ② the chain's video rows, `j k` on the chain, the queued video's view with *Take back* · moderate
 - [ ] 5 — ⑥ the Hub's badge and the cell modal's count; `isekai show` lists videos; `0206·S3` proved and closed · moderate
 - [ ] 6 — the documents: J10's queue part in `ui/design/spec.md`, the decisions, the operator's pages · moderate
@@ -43,21 +43,21 @@ The phases of [design](design.md): the backend's offer, the CLI's child, the scr
 
 ## 3 — ① make a video: its routes, the motion list, the prompt's edit and its way back, the seed, *Queue*, the Leave dialog, its keys
 
-- [ ] 3.1 Add the offer and queue [routes](design.md#the-routes) in `ui/routes/videos.py`, `VIDEO_KEYS` in
+- [x] 3.1 Add the offer and queue [routes](design.md#the-routes) in `ui/routes/videos.py`, `VIDEO_KEYS` in
   `routes/keys.py`, their mount in `ui/app.py`, their `isekai/interface/README.md` row. A `test_offer_*` binds
   `ui:video:the-offer-is-served`; rerun `tools.derive_imported_by`. Verify: `uv run pytest tests/test_ui_videos.py -k offer` exits `0`.
-- [ ] 3.2 Add `videos/offer` and the queue to `ui/shapes.py` and `CALLS` of `tests/record.py`, rerun `tests.record`
+- [x] 3.2 Add `videos/offer` and the queue to `ui/shapes.py` and `CALLS` of `tests/record.py`, rerun `tests.record`
   (`tests/record/`) and `tools.derive_wire` (`ui/src/wire.ts`), and re-export in `ui/src/types.ts`.
   Verify: `git grep -q "videos/offer" -- tests/record` exits `0`.
-- [ ] 3.3 Add `videoOffer` and `queueVideo` to `ui/src/api.ts`, the body to `ui/src/test/wire.json` and its case to
+- [x] 3.3 Add `videoOffer` and `queueVideo` to `ui/src/api.ts`, the body to `ui/src/test/wire.json` and its case to
   `ui/src/api.test.ts`. Verify: `git grep -q "queueVideo" -- ui/src/test/wire.json` exits `0`.
-- [ ] 3.4 Add `ui/src/video.ts` and `ui/src/video.test.ts`, per [the screen](design.md#the-make-a-video-screen). Its
+- [x] 3.4 Add `ui/src/video.ts` and `ui/src/video.test.ts`, per [the screen](design.md#the-make-a-video-screen). Its
   tests bind the `ui:make-video:*` keys.
   Verify: `uv run python -m tools.test_ui ui/src/video.test.ts` exits `0`.
-- [ ] 3.5 Add `ui/src/views/MakeVideo.vue`, its routes `make-video` and `make-video-bake` in `ui/src/routes.ts` and
+- [x] 3.5 Add `ui/src/views/MakeVideo.vue`, its routes `make-video` and `make-video-bake` in `ui/src/routes.ts` and
   `HUB_SCREENS`, its styles in `ui/src/css/large.css`, and a `heading` prop, its `aria-label` too, on `LeaveDialog.vue`.
   *Queue* returns to the source's large view. Verify: `git grep -q "make-video-bake" -- ui/src/routes.ts` exits `0`.
-- [ ] 3.6 Offer *Make a video* on `ui/src/views/RenderLarge.vue`, its button and `shifted('KeyV')`, on a render and a
+- [x] 3.6 Offer *Make a video* on `ui/src/views/RenderLarge.vue`, its button and `shifted('KeyV')`, on a render and a
   baked bake.
   Verify: `git grep -q "KeyV" -- ui/src/views/RenderLarge.vue` exits `0`.
 

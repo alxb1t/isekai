@@ -193,6 +193,18 @@ export interface Deleted {
   deleted: boolean
 }
 
+export interface VideoOffer {
+  prompts: Record<string, string>
+  size: number[]
+  fps: number
+  frames: number
+  seed: string
+}
+
+export interface VideoQueued {
+  k: number
+}
+
 export interface Budget {
   total: number
   per_field: Record<string, number>
