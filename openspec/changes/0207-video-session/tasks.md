@@ -6,7 +6,7 @@ From the codec to the documents; [design](design.md) says how each part is built
 
 - [x] 1 — `ffmpeg` checked, read and written; the colour match and the loop's blend · hard
 - [x] 2 — `video/gpunit.toml`, a session on it, and the models landed over SSH · hard
-- [ ] 3 — one video made: the still scaled, the graph run, the clip kept raw, then finished or failed · hard
+- [x] 3 — one video made: the still scaled, the graph run, the clip kept raw, then finished or failed · hard
 - [ ] 4 — `render --videos`: the free pass, the quote, the limit, the records, the steps, `--without`, the guards on a delete · hard
 - [ ] 5 — the documents: D26, D27 and D36 amended, the threat model, the operator's pages · moderate
 
@@ -35,15 +35,15 @@ From the codec to the documents; [design](design.md) says how each part is built
 
 ## 3 — one video made: the still scaled, the graph run, the clip kept raw, then finished or failed
 
-- [ ] 3.1 Add `Video`, `videos_of(runs)` and `source_of` to `isekai/pipeline/video.py`, per [the session](design.md#the-session),
+- [x] 3.1 Add `Video`, `videos_of(runs)` and `source_of` to `isekai/pipeline/video.py`, per [the session](design.md#the-session),
   tested as `test_found_*`. Verify: `uv run pytest tests/test_video_session.py -k found` passes.
-- [ ] 3.2 Add `sample` and `keep` there, per [making](design.md#making-a-video); bind
+- [x] 3.2 Add `sample` and `keep` there, per [making](design.md#making-a-video); bind
   `the-raw-clip-is-written-first` as `test_raw_*`, one holding the atomic write. Verify: `uv run pytest tests/test_video_session.py -k raw` passes.
-- [ ] 3.3 Add `finish` and `fail` there, and correct the docstring; bind `a-video-is-made` as `test_a_video_is_made`, and test the
+- [x] 3.3 Add `finish` and `fail` there, and correct the docstring; bind `a-video-is-made` as `test_a_video_is_made`, and test the
   refusal of too few frames as `test_few_frames_are_refused`. Verify: `uv run pytest tests/test_video_session.py -k "is_made or few_frames"` passes.
-- [ ] 3.4 Add `make_videos` to `isekai/interface/video_session.py`, `video_pod`'s body; bind `a-fault-on-the-mac-keeps-the-clip`, `a-failed-video-records-why`,
+- [x] 3.4 Add `make_videos` to `isekai/interface/video_session.py`, `video_pod`'s body; bind `a-fault-on-the-mac-keeps-the-clip`, `a-failed-video-records-why`,
   `a-silent-endpoint-ends-the-session` as `test_a_fault_*`, `test_a_failed_*`. Verify: `uv run pytest tests/test_video_session.py -k "test_a_fault or test_a_failed"` passes.
-- [ ] 3.5 Update `isekai/pipeline/README.md`'s `video.py` row, and rerun `uv run python -m tools.derive_imported_by`.
+- [x] 3.5 Update `isekai/pipeline/README.md`'s `video.py` row, and rerun `uv run python -m tools.derive_imported_by`.
   Verify: `uv run pytest tests/test_docs.py` passes.
 
 ## 4 — `render --videos`: the free pass, the quote, the limit, the records, the steps, `--without`, the guards on a delete

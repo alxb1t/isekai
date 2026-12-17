@@ -1,50 +1,275 @@
-"""A video's request: its record beside the render it is made from, free and local.
+"""A video: its request beside the render it is made from, and its making in a session.
 
 A request takes a render or an edit's image and a whole prompt, and writes one queued
-record; no endpoint is used. **Everything that can refuse is checked before anything is
+record, free and local. **Everything that can refuse is checked before anything is
 written**, since each refusal would otherwise waste a paid clip. A failed video is
 queued again only when a person asks (D21).
 
 A record takes the next number of its render's seed, and a number a concurrent request
 took is chosen again, the repeat and the image checked anew each time.
 
-Stdlib only at module scope.
+A session samples a queued video on the endpoint, keeps the pod's clip as the raw file
+before anything reads it, then finishes it here and deletes the raw file (D78).
+
+Stdlib only at module scope: numpy and Pillow are imported inside the functions.
 """
 
+import os
 import random
 import shlex
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from isekai.boundary.comfy import ComfyTransport, submit_and_wait
+from isekai.boundary.ffmpeg import Codec
 from isekai.foundation.artifacts import (
     SEED_BITS,
     VIDEO_FILE,
+    Runtime,
     VideoRecord,
     create,
     read,
     replace,
 )
+from isekai.foundation.atomic_write import write_atomically
 from isekai.foundation.discard import discard_remedy
+from isekai.foundation.flow import Workflow, graph_digest
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
     EDIT_STEM,
     VIDEO_CLIP,
+    VIDEO_RAW,
     VIDEO_RECORD,
+    VIDEO_STEM,
+    VIDEO_SUFFIXES,
+    Run,
     command,
     digest_of,
     edit_at,
+    is_video_file,
     next_video,
+    render_groups,
     rendered_at,
+    runs_in,
     video_at,
     video_file,
     video_numbers,
 )
 from isekai.foundation.video import Recipe, load_recipe
-from isekai.shared.image import dimensions_or_refuse
+from isekai.shared.finish import FADE
+from isekai.shared.finish import finish as finished_frames
+from isekai.shared.image import dimensions_or_refuse, strip_metadata, upright_image
 
 # The recipe every request is made under.
 RECIPE = "loop-wan"
+
+# The seconds a video's graph may run before the endpoint is taken to have failed it.
+VIDEO_DEADLINE = 1800.0
+# The frames a second a finished video plays at.
+FPS = 32
+# The fewest frames a clip is finished from: the loop's fade needs one past its own.
+FEWEST = FADE + 1
+
+
+@dataclass(frozen=True)
+class Video:
+    """One video of a run's render group, named by its seed and number."""
+
+    run: Run
+    flow: str
+    group: Path
+    seed: int
+    k: int
+
+    @property
+    def clip(self) -> Path:
+        """Return the finished video's path, the one a person names the video by."""
+        return video_file(self.group, self.seed, self.k, VIDEO_CLIP)
+
+    @property
+    def raw(self) -> Path:
+        """Return the path of the pod's clip, kept until the video is finished."""
+        return video_file(self.group, self.seed, self.k, VIDEO_RAW)
+
+    @property
+    def record(self) -> Path:
+        """Return the path of the video's record."""
+        return video_file(self.group, self.seed, self.k, VIDEO_RECORD)
+
+    def read(self) -> VideoRecord:
+        """Return the video's record; one that cannot be read is refused."""
+        return read(self.record, VIDEO_FILE, remedy=discard_remedy(self.clip))
+
+
+def videos_of(runs: Path) -> list[Video]:
+    """Return every video of every run under `runs`, from listings alone.
+
+    By run, flow, group, seed and number; a video holding any one file is found.
+    e.g. <run>/f/outputs/001/{42.video-2.json, 7.video-1.raw.mp4} -> [7·1, 42·2]
+    """
+    return [
+        Video(run, flow, group, seed, k)
+        for run in runs_in(runs)
+        for flow in run.flows
+        for group in render_groups(run, flow)
+        for seed, k in _numbered(group)
+    ]
+
+
+def _numbered(group: Path) -> list[tuple[int, int]]:
+    """Return the seed and number of each video holding a file in `group`, ascending.
+
+    e.g. a group holding 42.video-1.json and 7.video-3.mp4 -> [(7, 3), (42, 1)]
+    """
+    found: set[tuple[int, int]] = set()
+    for name in os.listdir(group):
+        if not is_video_file(name):
+            continue
+        for suffix in VIDEO_SUFFIXES:
+            named = VIDEO_STEM.fullmatch(name.removesuffix(suffix))
+            if name.endswith(suffix) and named:
+                found.add((int(named["seed"]), int(named["k"])))
+    return sorted(found)
+
+
+def source_of(video: Video, body: VideoRecord) -> Path:
+    """Return the image `video` is made from, refusing one gone or changed since.
+
+    The record names a file of the video's own group; any other name is refused, as
+    the source is uploaded to a rented machine.
+    e.g. a record whose source is 42.edit-1.png -> outputs/001/42.edit-1.png
+    """
+    name = body["source"]
+    discarding = command("discard", shlex.quote(str(video.clip.absolute())))
+    if name in ("", ".", "..") or "/" in name or "\\" in name:
+        raise Refusal(
+            f"{video.record}: names its source {name!r}, which is not one plain "
+            f"filename of its group; run `{discarding}`, then request it anew"
+        )
+    source = video.group / name
+    if source.is_symlink() or not source.is_file():
+        raise Refusal(
+            f"{video.clip.name}: its source {name} is gone; run `{discarding}`, then "
+            "request a video of an image on disk"
+        )
+    if digest_of(source.read_bytes()) != body["source_sha256"]:
+        raise Refusal(
+            f"{video.clip.name}: its source {name} has changed since the video was "
+            f"requested; run `{discarding}`, then request it anew"
+        )
+    return source
+
+
+@dataclass(frozen=True)
+class Sampled:
+    """What the endpoint gave a video: the clip, the graph's digest, the seconds."""
+
+    clip: bytes
+    graph_sha256: str
+    duration: float
+
+
+def _patched(recipe: Recipe, body: VideoRecord, still: str, prefix: str) -> Workflow:
+    """Return the recipe's graph with the still, the size, the prompt and seed set."""
+    graph = recipe.graph()
+    width, height = body["size"]
+
+    def patch(role: str, **inputs: object) -> None:
+        graph[recipe.node(role)]["inputs"].update(inputs)
+
+    patch("still", image=still)
+    patch("half", width=width, height=height)
+    patch("loop", width=width, height=height)
+    patch("positive", text=body["prompt"])
+    patch("sample_high", noise_seed=body["seed"])
+    patch("sample_low", noise_seed=body["seed"])
+    patch("save", filename_prefix=prefix)
+    return graph
+
+
+def sample(
+    client: ComfyTransport,
+    video: Video,
+    body: VideoRecord,
+    *,
+    poll: float = 1.0,
+    deadline: float = VIDEO_DEADLINE,
+    clock: Callable[[], float] = time.monotonic,
+) -> Sampled:
+    """Run `video`'s graph on `client` and return the clip it gave, writing nothing.
+
+    The source is uploaded with its metadata stripped, and the recipe's graph patched
+    with it, the size, the prompt, the seed and the output's name alone.
+    e.g. 42.video-1, queued -> the clip's bytes, the graph's digest and 231.4 s
+    """
+    source = source_of(video, body)
+    stem = video.clip.stem
+    stored = client.upload_image(f"{stem}{source.suffix}", strip_metadata(source))
+    graph = _patched(load_recipe(body["recipe"]), body, stored, stem)
+    started = clock()
+    clip = submit_and_wait(client, graph, poll, deadline)
+    return Sampled(clip, graph_digest(graph), round(clock() - started, 1))
+
+
+def keep(
+    video: Video, body: VideoRecord, sampled: Sampled, runtime: Runtime
+) -> VideoRecord:
+    """Write the pod's clip as `video`'s raw file, then record what shaped it.
+
+    The raw file is written whole or not at all, so no session finds half a clip; the
+    video stays queued until it is finished. Return the record as written.
+    """
+    write_atomically(video.raw, sampled.clip, make_parent=False)
+    kept: VideoRecord = {
+        **body,
+        "graph_sha256": sampled.graph_sha256,
+        "runtime": runtime,
+        "duration": sampled.duration,
+    }
+    replace(video.record, VIDEO_FILE, kept)
+    return kept
+
+
+def finish(video: Video, body: VideoRecord, codec: Codec, *, now: datetime) -> Path:
+    """Finish `video`'s raw clip into its video, record it made, and delete the raw.
+
+    The frames take the colours of the source scaled to the clip's size by lanczos,
+    and the loop is closed. A clip of fewer than `FEWEST` frames is refused, and a
+    refusal leaves the raw file and the record as they were.
+    e.g. 42.video-1.raw.mp4 -> 42.video-1.mp4, the record `made`
+    """
+    import numpy as np
+    from PIL import Image
+
+    width, height = body["size"]
+    data = codec.read(video.raw, width, height)
+    frames = np.frombuffer(data, np.uint8).reshape(-1, height, width, 3)
+    if len(frames) < FEWEST:
+        raise Refusal(
+            f"{video.raw.name} holds {len(frames)} frames, and a video is finished "
+            f"from at least {FEWEST}; delete it, and a session renders the video again"
+        )
+    scaled = upright_image(source_of(video, body)).resize(
+        (width, height), Image.Resampling.LANCZOS
+    )
+    still = np.asarray(scaled, dtype=np.uint8)
+    codec.write(
+        video.clip, finished_frames(frames, still).tobytes(), width, height, FPS
+    )
+    made: VideoRecord = {**body, "outcome": "made", "at": _stamp(now)}
+    replace(video.record, VIDEO_FILE, made)
+    video.raw.unlink()
+    return video.clip
+
+
+def fail(video: Video, body: VideoRecord, reason: str, *, now: datetime) -> None:
+    """Record `video` failed for `reason`; it waits until a person queues it again."""
+    failed: VideoRecord = {**body, "outcome": "failed", "at": _stamp(now)}
+    failed["reason"] = reason
+    replace(video.record, VIDEO_FILE, failed)
 
 
 @dataclass(frozen=True)

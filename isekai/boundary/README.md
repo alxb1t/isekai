@@ -34,10 +34,10 @@ that quietly refactors is two changes wearing one name (`0024` design.md D6).
 
 | file | inside `isekai/` | outside |
 |---|---|---|
-| `comfy/` | `gpu.py`, `interface/render.py`, `interface/verbs/common.py`, `interface/verbs/edits.py`, `interface/verbs/generate.py`, `interface/video_session.py`, `interface/wiring.py`, `pipeline/edit.py`, `pipeline/generate.py` | — |
+| `comfy/` | `gpu.py`, `interface/render.py`, `interface/verbs/common.py`, `interface/verbs/edits.py`, `interface/verbs/generate.py`, `interface/video_session.py`, `interface/wiring.py`, `pipeline/edit.py`, `pipeline/generate.py`, `pipeline/video.py` | — |
 | `comfy/multipart.py` | `comfy/client.py` | — |
 | `comfy/prompt.py` | `comfy/__init__.py` | — |
-| `ffmpeg.py` | `gpu.py` | — |
+| `ffmpeg.py` | `gpu.py`, `interface/video_session.py`, `pipeline/video.py` | — |
 | `gpu.py` | `interface/render.py`, `interface/ui/billing.py`, `interface/ui/jobs.py`, `interface/ui/routes/rendering.py`, `interface/video_session.py`, `interface/wiring.py` | — |
 | `ollama.py` | `interface/wiring.py`, `pipeline/caption.py`, `pipeline/tagging.py` | — |
 | `pod_start.py` | `interface/plan.py`, `interface/render.py` | — |
