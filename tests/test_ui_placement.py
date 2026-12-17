@@ -101,6 +101,7 @@ def wired(library: Path, vocabulary: Vocabulary) -> Wiring:
         out=io.StringIO(),
         err=io.StringIO(),
         volume=NO_GPUNIT,
+        video_volume=NO_GPUNIT,
     )
 
 

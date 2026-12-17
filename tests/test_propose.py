@@ -362,6 +362,7 @@ def test_propose_wiring_a_wiring_with_none_refuses_saying_so(
         vocabulary=lambda: vocabulary,
         field_map=lambda _: FIELD_MAP,
         volume=NO_GPUNIT,
+        video_volume=NO_GPUNIT,
     )
 
     assert bare.proposer is None

@@ -5,7 +5,7 @@ The progress lines first, then the job, the dialog, the drawer, the shell, billi
 ## Progress
 
 - [x] 1 — `render --videos --progress json`: a `models` step and each made video's number · moderate
-- [ ] 2 — the video job slot: the CLI's child, the video volume from `video/`, Stop · hard
+- [x] 2 — the video job slot: the CLI's child, the video volume from `video/`, Stop · hard
 - [ ] 3 — the video quote and ③ the video dialog: rows, tiles with captions, take-out, the estimate, the price, the volume line · hard
 - [ ] 4 — ④ the video session in the drawer, the switch when both run, Stop, done and failed · hard
 - [ ] 5 — the shell: two clocks, the JobStrip's video item, the Hub bar's video group · moderate
@@ -32,37 +32,37 @@ The progress lines first, then the job, the dialog, the drawer, the shell, billi
 
 ## 2 — the video job slot: the CLI's child, the video volume from `video/`, Stop
 
-- [ ] 2.1 `isekai/boundary/gpu.py`: `run_gpunit` takes `folder`, default the repository, its `.env` unchanged; add
+- [x] 2.1 `isekai/boundary/gpu.py`: `run_gpunit` takes `folder`, default the repository, its `.env` unchanged; add
   `VIDEO_PROJECT` and `video_volume()` ([D21](design.md#d21)). `video_session.VIDEO` reads `VIDEO_PROJECT`.
   Verify: `git grep -q "video_volume" -- isekai/boundary/gpu.py` exits `0`.
-- [ ] 2.2 `isekai/interface/wiring.py`: `Wiring.video_volume`. Give a double in `tests/stages.py`, `tests/e2e/wiring.py`,
+- [x] 2.2 `isekai/interface/wiring.py`: `Wiring.video_volume`. Give a double in `tests/stages.py`, `tests/e2e/wiring.py`,
   `tests/test_ui_api.py`, `tests/test_ui_placement.py`, `tests/test_ui_propose.py`, `tests/test_ui_tattoo.py`, `tests/test_propose.py`.
   Verify: `git grep -q "video_volume" -- tests/stages.py` exits `0`.
-- [ ] 2.3 New `isekai/interface/ui/session_job.py` ([D22](design.md#d22)): move `RenderCommand`, `render_command`, `refusal` and
+- [x] 2.3 New `isekai/interface/ui/session_job.py` ([D22](design.md#d22)): move `RenderCommand`, `render_command`, `refusal` and
   `VOLUME_DOWN` from `jobs.py`, which imports them; add `video_command`, `VIDEO_VOLUME_DOWN` and the line-to-video reading.
   Verify: `grep -q "video_command" isekai/interface/ui/session_job.py` exits `0`.
-- [ ] 2.4 New `isekai/interface/ui/shapes_video.py` with `SessionVideo`; `shapes.JobSession` gains `videos` and `since`
+- [x] 2.4 New `isekai/interface/ui/shapes_video.py` with `SessionVideo`; `shapes.JobSession` gains `videos` and `since`
   ([the shapes](design.md#the-shapes)).
   Verify: `grep -q "SessionVideo" isekai/interface/ui/shapes_video.py` exits `0`.
-- [ ] 2.5 `tools/derive_wire.py` writes each class of `shapes_video.py`, `SessionVideo` first, to `ui/src/wireVideo.ts`,
+- [x] 2.5 `tools/derive_wire.py` writes each class of `shapes_video.py`, `SessionVideo` first, to `ui/src/wireVideo.ts`,
   and `wire.ts` imports what it names; cover both in `tests/test_derive_wire.py`; run `uv run python -m tools.derive_wire`.
   Verify: `grep -q "SessionVideo" ui/src/wireVideo.ts` exits `0`.
-- [ ] 2.6 `ui/jobs.py`: `Kind` gains `video`, `Jobs` `video_volume`, `raise_video_volume`, `video` and `Jobs.video`, one loop
+- [x] 2.6 `ui/jobs.py`: `Kind` gains `video`, `Jobs` `video_volume`, `raise_video_volume`, `video` and `Jobs.video`, one loop
   for both rented kinds; `filming` of `ui/surface.py` reads it ([D19](design.md#d19)); run `uv run python -m tools.derive_wire`.
   Verify: `git grep -q "raise_video_volume" -- isekai/interface/ui/jobs.py` exits `0`.
-- [ ] 2.7 `Jobs.shutdown` waits for both rented kinds and names each unclosed volume's `volume down`;
+- [x] 2.7 `Jobs.shutdown` waits for both rented kinds and names each unclosed volume's `volume down`;
   `ui/routes/rendering.py`'s `post_stop` refusal names `video`; `ui/app.py` passes `wired.video_volume`.
   Verify: `git grep -q "video_volume" -- isekai/interface/ui/app.py` exits `0`.
-- [ ] 2.8 `ui/src/types.ts` exports `SessionVideo`; `stores/live.ts`, `stores/live.test.ts` and
+- [x] 2.8 `ui/src/types.ts` exports `SessionVideo`; `stores/live.ts`, `stores/live.test.ts` and
   `composables/useReviewActions.test.ts` hold `video: null`; so does the frame `tests/e2e/test_import.py` mocks.
   Verify: `uv run python -m tools.typecheck_ui` exits `0`.
-- [ ] 2.9 `tests/test_ui_jobs.py`: its snapshot asserts and `make_jobs` take the third slot; add `test_video_job_…` tests
+- [x] 2.9 `tests/test_ui_jobs.py`: its snapshot asserts and `make_jobs` take the third slot; add `test_video_job_…` tests
   for every `ui:video-job:` scenario.
   Verify: `uv run pytest tests/test_ui_jobs.py -k video_job` exits `0`.
-- [ ] 2.10 Keep each `find` of `tests/mutants.json` that quotes `jobs.py` occurring once there, editing the entry where
+- [x] 2.10 Keep each `find` of `tests/mutants.json` that quotes `jobs.py` occurring once there, editing the entry where
   its lines move or change.
   Verify: `uv run python -c "import tools.mutate as m, pathlib as p; m.load_edits(p.Path('.'), 'tests/mutants.json')"` exits `0`.
-- [ ] 2.11 Add `ui/session_job.py` and `ui/shapes_video.py` rows to `isekai/interface/README.md`; run
+- [x] 2.11 Add `ui/session_job.py` and `ui/shapes_video.py` rows to `isekai/interface/README.md`; run
   `uv run python -m tools.derive_imported_by`.
   Verify: `git grep -q "ui/session_job.py" -- isekai/interface/README.md` exits `0`.
 

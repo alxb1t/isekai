@@ -65,7 +65,7 @@ type Handler<K extends Kind> = (data: Events[K]) => void
    again for another collection or import loses nothing. */
 export const useLiveStore = defineStore('live', () => {
   /* Each kind's job, running or ended; a job event replaces its own kind's alone. */
-  const jobs = ref<JobSlots>({ prepare: null, render: null })
+  const jobs = ref<JobSlots>({ prepare: null, render: null, video: null })
   const billing = ref<Billing | null>(null)
   /* The first snapshot has arrived: until it does, nothing is known. */
   const loaded = ref(false)

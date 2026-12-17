@@ -47,7 +47,9 @@ class RenderRoutes:
     def post_stop(self, kind: str) -> dict[str, Any]:
         """Interrupt `kind`'s running stage; no later one starts, the other runs on."""
         if kind not in KINDS:
-            raise Refusal(f"there is no {kind} job: stop `prepare` or `render`")
+            raise Refusal(
+                f"there is no {kind} job: stop `prepare`, `render` or `video`"
+            )
         return {"job": self.surface.jobs.stop(kind)}
 
     def quoted(

@@ -94,4 +94,5 @@ def fake(*, runs: Path) -> Wiring:
         probe=lambda: None,
         session=SESSION,
         volume=Volume(run=_gpunit, records=NO_RECORDS),
+        video_volume=Volume(run=_gpunit, records=NO_RECORDS),
     )

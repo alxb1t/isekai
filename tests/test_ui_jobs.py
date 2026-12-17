@@ -51,7 +51,13 @@ from isekai.interface.ui.jobs import (  # noqa: E402
     settle_s,
 )
 from isekai.interface.ui.routes.rendering import cell_event  # noqa: E402
+from isekai.interface.ui.session_job import (  # noqa: E402
+    VIDEO_VOLUME_DOWN,
+    moved,
+    video_command,
+)
 from isekai.interface.ui.shapes import EVENTS, UNRECORDED  # noqa: E402
+from isekai.interface.ui.shapes_video import SessionVideo  # noqa: E402
 from isekai.pipeline.generate import prepare  # noqa: E402
 from isekai.pipeline.review import approve, review  # noqa: E402
 from isekai.shared.vocabulary import Vocabulary  # noqa: E402
@@ -59,7 +65,7 @@ from tests.conftest import snapshot  # noqa: E402
 from tests.fakes import FakeComfyClient  # noqa: E402
 from tests.images import jpeg_bytes, photo_jpeg  # noqa: E402
 from tests.record import recorded, shape  # noqa: E402
-from tests.stages import bare_wiring, render, sheet, write_wd14  # noqa: E402
+from tests.stages import NO_GPUNIT, bare_wiring, render, sheet, write_wd14  # noqa: E402
 from tests.test_ui_shapes import faults  # noqa: E402
 
 FLOW = "summon-anime-wai"
@@ -417,7 +423,7 @@ def test_a_stage_that_fails_before_it_reports_ends_the_job_naming_the_log(
 
 
 @pytest.mark.spec("ui:events:a-connection-starts-with-a-snapshot")
-def test_a_stream_opened_for_a_collection_starts_with_both_slots_and_its_hub(
+def test_a_stream_opened_for_a_collection_starts_with_every_slot_and_its_hub(
     tmp_path: Path, vocabulary: Vocabulary
 ) -> None:
     folder, (run,) = _collection(tmp_path, "ada.jpg")
@@ -459,7 +465,7 @@ def test_a_stream_opened_for_a_collection_starts_with_both_slots_and_its_hub(
         return json.loads(data.removeprefix("data: "))
 
     first = first_frame("/events?collection=b")
-    assert first["jobs"] == {"prepare": None, "render": None}
+    assert first["jobs"] == {"prepare": None, "render": None, "video": None}
     assert first["hub"]["collection"] == "b"
     assert first["hub"]["sources"][0]["cells"][FLOW]["stage"] == "assigned"
     assert first["hub"]["sources"][0]["digest"] == run.digest
@@ -826,9 +832,17 @@ def test_reconnect_keeps_prepare_progress(
         *,
         volume: Volume,
         raise_volume: Callable[[], None],
+        video_volume: Volume,
         err: TextIO,
     ) -> Jobs:
-        job = Jobs(broadcast, probe, volume=volume, raise_volume=raise_volume, err=err)
+        job = Jobs(
+            broadcast,
+            probe,
+            volume=volume,
+            raise_volume=raise_volume,
+            video_volume=video_volume,
+            err=err,
+        )
         made.append(job)
         return job
 
@@ -1754,3 +1768,312 @@ def test_the_cell_event_fits_its_declaration(tmp_path: Path) -> None:
     )
 
     assert faults(EVENTS["cell"], shape(sent), "") == []
+
+
+# --- video ----------------------------------------------------------------------
+
+
+def _listed(run: Run, k: int, collection: str = "b") -> SessionVideo:
+    """Return video `k` of `run`'s seed 7 under version 1, `waiting`, as quoted."""
+    return SessionVideo(
+        collection=collection,
+        run=run.id,
+        digest=run.digest,
+        flow=FLOW,
+        version=1,
+        seed="7",
+        video=k,
+        edit=None,
+        name="ada.jpg",
+        motion="breathing",
+        state="waiting",
+        message=None,
+    )
+
+
+def _group(run: Run) -> Path:
+    """Return `run`'s outputs group of version 1, made."""
+    group = run.directory(FLOW, "outputs", "001")
+    group.mkdir(parents=True, exist_ok=True)
+    return group
+
+
+def _filming(record: Path, **fields: Any) -> Jobs:  # noqa: ANN401 -- Jobs' keywords
+    """Return jobs whose video session runs on `_order`'s doubles, a render on none."""
+    video_volume, command = _order(record)
+    given: dict[str, Any] = {
+        "volume": NO_GPUNIT,
+        "video_volume": video_volume,
+        "video": command,
+        "now": lambda: "ended",
+        **fields,
+    }
+    return Jobs(events.Broadcast(), lambda: None, **given)
+
+
+@pytest.mark.spec("ui:video-job:the-volume-opens-around-the-session")
+def test_video_job_opens_the_volume_runs_the_verb_and_closes_it(
+    tmp_path: Path,
+) -> None:
+    folder, (ada,) = _collection(tmp_path, "ada.jpg")
+    clip = _group(ada) / "7.video-2.mp4"
+    record = tmp_path / "acts"
+    jobs = _filming(record)
+
+    listed = [_listed(ada, 1)]
+    jobs.video(
+        {"b": folder}, limit=1500, videos=listed, keep_open=False, without=[clip]
+    )
+    jobs.wait("video", WAIT)
+
+    slot = jobs.slot("video") or {}
+    session = slot["session"]["id"]
+    assert record.read_text().splitlines() == [
+        "volume up --yes",
+        f"render 1500 {session} --without {clip}",
+        "volume down",
+    ]
+    assert (slot["state"], slot["session"]["of"]) == ("done", 1)
+    roots = [folder / "runs"]
+    parsed = build_parser().parse_args(
+        [*video_command(1500, roots, session)[3:], *without_flags([clip])]
+    )
+    assert (parsed.videos, parsed.runs, parsed.limit) == (True, roots, 1500)
+    assert parsed.without == [clip]
+
+    kept = tmp_path / "kept-acts"
+    held = _filming(kept)
+    held.video({"b": folder}, limit=1500, videos=listed, keep_open=True)
+    held.wait("video", WAIT)
+
+    slot = held.slot("video") or {}
+    assert slot["session"]["steps"]["volume down"] == "kept"
+    assert kept.read_text().splitlines() == [
+        "volume up --yes",
+        f"render 1500 {slot['session']['id']}",
+    ]
+
+
+@pytest.mark.spec("ui:video-job:free-work-opens-no-volume")
+def test_video_job_of_paid_clips_alone_opens_no_volume(tmp_path: Path) -> None:
+    folder, (ada,) = _collection(tmp_path, "ada.jpg")
+    (_group(ada) / "7.video-1.raw.mp4").write_bytes(b"paid")
+    record = tmp_path / "acts"
+    jobs = _filming(record)
+
+    jobs.video({"b": folder}, limit=1500, videos=[_listed(ada, 1)], keep_open=False)
+    jobs.wait("video", WAIT)
+
+    slot = jobs.slot("video") or {}
+    steps = slot["session"]["steps"]
+    assert (steps["volume up"], steps["volume down"]) == ("skipped", "skipped")
+    assert record.read_text().splitlines() == [f"render 1500 {slot['session']['id']}"]
+
+    # One video with no paid clip beside it rents, so the volume opens.
+    rented = tmp_path / "rented-acts"
+    both = _filming(rented)
+    videos = [_listed(ada, 1), _listed(ada, 2)]
+    both.video({"b": folder}, limit=1500, videos=videos, keep_open=False)
+    both.wait("video", WAIT)
+
+    assert rented.read_text().splitlines()[0] == "volume up --yes"
+
+
+# A video session's child: the pod and the models, one video made, the next unmade.
+FILMED = (
+    "import json, sys\n"
+    "def line(**named): print(json.dumps(named), flush=True)\n"
+    "line(step='pod', state='ready')\n"
+    "line(step='models', state='done')\n"
+    "named = dict(run=sys.argv[1], digest=sys.argv[2], flow=sys.argv[3], version=1, "
+    "seed='7')\n"
+    "line(step='image', n=1, of=2, **named, video=1, state='done')\n"
+    "line(step='image', n=2, of=2, **named, video=2, state='failed', "
+    "message='the endpoint did not answer')\n"
+)
+
+
+@pytest.mark.spec("ui:video-job:a-line-moves-its-video")
+def test_video_job_lines_move_its_videos(tmp_path: Path) -> None:
+    folder, (ada,) = _collection(tmp_path, "ada.jpg")
+    jobs = _filming(
+        tmp_path / "acts",
+        video=lambda limit, roots, session: [
+            sys.executable,
+            "-c",
+            FILMED,
+            ada.id,
+            ada.digest,
+            FLOW,
+        ],
+    )
+
+    videos = [_listed(ada, 1), _listed(ada, 2)]
+    jobs.video({"b": folder}, limit=1500, videos=videos, keep_open=False)
+    jobs.wait("video", WAIT)
+
+    slot = jobs.slot("video") or {}
+    session = slot["session"]
+    assert [(one["state"], one["message"]) for one in session["videos"]] == [
+        ("made", None),
+        ("failed", "the endpoint did not answer"),
+    ]
+    assert (session["steps"]["models"], session["images"]) == ("done", [])
+    assert session["since"] == "ended"
+    # The quote's list is the caller's: the job moves its own copy.
+    assert [one["state"] for one in videos] == ["waiting", "waiting"]
+    assert faults(EVENTS["job"], shape(slot), "") == []
+
+
+@pytest.mark.spec("ui:video-job:a-line-moves-its-video")
+def test_video_job_a_line_moves_the_first_waiting_video_it_names(
+    tmp_path: Path,
+) -> None:
+    _, (ada,) = _collection(tmp_path, "ada.jpg")
+    # A line names no collection: the same names in two collections are two videos.
+    videos = [_listed(ada, 1), _listed(ada, 1, "c"), _listed(ada, 2)]
+    named = {"digest": ada.digest, "flow": FLOW, "version": 1, "seed": "7"}
+
+    assert moved(videos, {**named, "video": 1, "state": "done"})
+    assert [one["state"] for one in videos] == ["made", "waiting", "waiting"]
+    # The first is no longer waiting, so the second takes the next line.
+    assert moved(videos, {**named, "video": 1, "state": "failed", "message": "no"})
+    assert [one["state"] for one in videos] == ["made", "failed", "waiting"]
+    # A line naming no listed video moves none.
+    assert not moved(videos, {**named, "video": 3, "state": "done"})
+    assert [one["state"] for one in videos] == ["made", "failed", "waiting"]
+
+
+@pytest.mark.spec("ui:video-job:a-running-job-holds-its-collections")
+def test_video_job_holds_its_collections_while_its_volume_comes_up(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    made: list[Jobs] = []
+
+    def idle(*args: Any, **kwargs: Any) -> Jobs:  # noqa: ANN401 -- Jobs' own
+        jobs = _Idle(*args, **kwargs)
+        made.append(jobs)
+        return jobs
+
+    folder, client = _quoting(tmp_path, vocabulary, {}, make_jobs=idle)
+    run = _approved(folder, "ada.jpg", FLOW, schema, vocabulary)
+    flow = load_flow(FLOW)
+    prepare(run, {FLOW: flow})
+    image = photo_jpeg((90, 60, 30), (640, 800))
+    render(run, flow, FakeComfyClient(view_bytes=image), seeds=[7], poll=0)
+    (_group(run) / "7.video-1.json").write_text("{}")
+    other = folder.parent / "c"
+    (other / "sources").mkdir(parents=True)
+    (jobs,) = made
+    held = "A video session is running."
+    review = f"/api/c/b/review/{run.digest}/{FLOW}"
+
+    # An idle slot starts no thread: the job holds `b` as its volume comes up.
+    jobs.video({"b": folder}, limit=1500, videos=[_listed(run, 1)], keep_open=False)
+    refused = client.delete(f"/api/c/b/renders/{run.digest}/{FLOW}/v1/7")
+
+    assert refused.status_code == 409
+    assert held in refused.json()["refusal"]
+    assert client.get(review).json()["cancel"] == held
+
+    # An ended job holds nothing, nor does one over another collection.
+    slot = jobs._slots["video"]
+    assert slot.job is not None
+    slot.job.state = "done"
+    assert client.get(review).json()["cancel"] != held
+    jobs.video({"c": other}, limit=1500, videos=[], keep_open=False)
+    assert client.get(review).json()["cancel"] != held
+
+
+@pytest.mark.spec("ui:video-job:a-video-session-runs-beside-a-render")
+def test_video_job_runs_beside_a_render_and_a_second_is_refused(
+    tmp_path: Path,
+) -> None:
+    folder, (ada,) = _collection(tmp_path, "ada.jpg")
+    jobs = _filming(
+        tmp_path / "video-acts",
+        volume=_order(tmp_path / "acts")[0],
+        render=_sleeping_render,
+        video=_sleeping_render,
+    )
+
+    try:
+        jobs.render({"b": folder}, limit=1500, total=1, keep_open=False)
+        jobs.video({"b": folder}, limit=1500, videos=[_listed(ada, 1)], keep_open=False)
+        assert jobs.running("render") and jobs.running("video")
+
+        with pytest.raises(Refusal, match="a job is running: video session on b"):
+            jobs.video({"b": folder}, limit=1500, videos=[], keep_open=False)
+    finally:
+        jobs.shutdown()
+
+
+@pytest.mark.spec("ui:video-job:stop-closes-the-volume")
+def test_video_job_stop_interrupts_the_child_and_closes_the_volume(
+    tmp_path: Path,
+) -> None:
+    folder, (ada,) = _collection(tmp_path, "ada.jpg")
+    record = tmp_path / "acts"
+    jobs = _filming(
+        record,
+        video=lambda limit, roots, session: [
+            sys.executable,
+            "-c",
+            SLOW_TEARDOWN,
+            str(record),
+        ],
+    )
+    jobs.video({"b": folder}, limit=1500, videos=[_listed(ada, 1)], keep_open=False)
+    _until_rendering(record)
+
+    jobs.stop("video")
+    jobs.wait("video", WAIT)
+
+    assert record.read_text().splitlines() == [
+        "volume up --yes",
+        "render",
+        "torn down",
+        "volume down",
+    ]
+    slot = jobs.slot("video") or {}
+    assert (slot["state"], slot["session"]["steps"]["volume down"]) == (
+        "stopped",
+        "done",
+    )
+
+
+@pytest.mark.spec("ui:video-job:a-stopping-server-names-the-video-volume")
+def test_video_job_a_stopping_server_names_the_video_volume_down(
+    tmp_path: Path,
+) -> None:
+    folder, (ada,) = _collection(tmp_path, "ada.jpg")
+    record = tmp_path / "acts"
+    err = io.StringIO()
+    jobs = Jobs(
+        events.Broadcast(),
+        lambda: None,
+        volume=NO_GPUNIT,
+        video_volume=_failing_close(record),
+        video=lambda limit, roots, session: [
+            sys.executable,
+            "-c",
+            SLOW_TEARDOWN,
+            str(record),
+        ],
+        settle=lambda: 10,
+        err=err,
+    )
+    jobs.video({"b": folder}, limit=1500, videos=[_listed(ada, 1)], keep_open=False)
+    _until_rendering(record)
+
+    jobs.shutdown(timeout=0.05)
+
+    said = err.getvalue()
+    assert "stopping mid-video session: waiting up to 10s" in said
+    assert "close failed" in said
+    assert f"`{VIDEO_VOLUME_DOWN}`" in said
+    assert (
+        VIDEO_VOLUME_DOWN
+        == "uv run --directory video --env-file ../.env gpunit volume down"
+    )
+    assert "`uv run --env-file .env gpunit volume down`" not in said

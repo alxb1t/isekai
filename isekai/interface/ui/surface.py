@@ -210,9 +210,17 @@ class Surface:
     def filming(self, collection: str) -> str | None:
         """Return what a video session holding `collection` says, or None.
 
-        A session any process holds answers by its lock, as the verb's guard does.
+        The video slot answers for this server's job, from before its volume is up:
+        a session over several collections holds each. A session any process holds
+        answers by its lock, as the verb's guard does.
         """
-        if video_held(library.collection(self.root, collection)):
+        slot = self.jobs.slot("video")
+        ours = (
+            slot is not None
+            and slot["state"] == "running"
+            and collection in slot.get("collections", [slot["collection"]])
+        )
+        if ours or video_held(library.collection(self.root, collection)):
             return "A video session is running."
         return None
 

@@ -1,10 +1,11 @@
-"""Prepare and Render as jobs: the pipeline's own verbs, run as children.
+"""Prepare, Render and the video session as jobs: the pipeline's own verbs, as children.
 
-One job of each kind runs at a time, the two side by side. The CLI is the one
+One job of each kind runs at a time, the three side by side. The CLI is the one
 path, so a job is exactly what the verbs do. Each child runs in its own session and
 reports through `--progress json`; its prose is appended to the collection's `log.txt`,
-each line naming its job, and a render's to every collection it renders. A job
-outlives the page that started it.
+each line naming its job, and a rented session's to every collection it holds. A job
+outlives the page that started it. A render and a video session are rented: each
+runs through one loop, on its own project's volume.
 
 ```
 Prepare ─▶ probe ─ no answer ─▶ refused, nothing runs
@@ -13,10 +14,12 @@ Prepare ─▶ probe ─ no answer ─▶ refused, nothing runs
 Render ─▶ volume up ─ lost ─▶ the volume alert, nothing renders
            └ up ─▶ render --limit … --session … --progress json <runs>… --without …
                  ─▶ volume down, unless kept
+video  ─▶ as Render, on video/'s volume, the child `render --videos`; every paid
+          clip on disk ─▶ no volume, the child alone
 Stop ─▶ SIGINT to its kind's child ─▶ no later stage of that job starts
-the server stopping ─▶ SIGINT to both children at once
-the server stopping mid-render ─▶ says so, then waits for the teardown and the
-                                  window's close ─ runs out ─▶ names `volume down`
+the server stopping ─▶ SIGINT to every child at once
+the server stopping mid-session ─▶ says so, then waits for each teardown and
+                                   window's close ─ runs out ─▶ names its `volume down`
 a child failing with no line reported ─▶ failed, naming log.txt ─▶ no later stage starts
 ```
 """
@@ -35,27 +38,26 @@ from pathlib import Path
 from typing import Any, Literal, TextIO, get_args
 
 from isekai.boundary.gpu import GpunitExit, Say, Volume, refused_line
+from isekai.boundary.gpu import video_volume as video_volume_of
 from isekai.foundation.artifacts import session_id
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import PHOTOGRAPH_VERBS, PREPARE, REPOSITORY, tagged_runs
-from isekai.interface.progress import (
-    ARGUMENT,
-    DONE,
-    IMAGE,
-    LANDED,
-    SHEET,
-    TAG,
-    progress_line,
-)
-from isekai.interface.render import (
-    LOST_EXIT,
-    REFUSALS,
-    load_timing,
-    without_flags,
-)
+from isekai.interface.progress import ARGUMENT, DONE, SHEET, TAG, progress_line
+from isekai.interface.render import LOST_EXIT, load_timing, without_flags
 from isekai.interface.ui.billing import utc_now
 from isekai.interface.ui.events import Broadcast
 from isekai.interface.ui.library import LOG, RUNS
+from isekai.interface.ui.session_job import (
+    RENTED,
+    SKIPPED,
+    RenderCommand,
+    refusal,
+    render_command,
+    rents,
+    take,
+    video_command,
+)
+from isekai.interface.ui.shapes_video import SessionVideo
 
 # The cell stages a done line must read for its stage to count it; a stage absent
 # writes no file the hub's stage reads.
@@ -65,44 +67,31 @@ REACHED = {
 }
 
 # The kinds of job, each with its own slot.
-Kind = Literal["prepare", "render"]
+Kind = Literal["prepare", "render", "video"]
 KINDS: tuple[Kind, ...] = get_args(Kind)
 
 # The states of a job: `running` until it ends, then `failed`, `stopped` or `done`.
 State = Literal["running", "failed", "stopped", "done"]
 
 # What a refusal calls each kind of job.
-LABELS: dict[Kind, str] = {"prepare": "Prepare", "render": "Render"}
+LABELS: dict[Kind, str] = {
+    "prepare": "Prepare",
+    "render": "Render",
+    "video": "video session",
+}
 
 # How long a child's log lines are read for once it exits: a grandchild that holds
 # the pipe open must not hold the job running.
 DRAIN_S = 5.0
 
-# How long a stopping server gives a render's window to close once its pod is torn
-# down: one gpunit volume verb.
+# How long a stopping server gives a rented session's window to close once its pod
+# is torn down: one gpunit volume verb.
 VOLUME_S = 120.0
-
-# What closes a window a stopping server could not wait for; gpunit reads no .env.
-VOLUME_DOWN = "uv run --env-file .env gpunit volume down"
 
 
 def settle_s() -> float:
     """Return how long a stopping server waits for a render: its teardown and a verb."""
     return load_timing().teardown_s + VOLUME_S
-
-
-def refusal(code: int, refused: str | None, collection: str) -> str | None:
-    """Return a job's message for gpunit's exit `code` when it has a kind, else None.
-
-    e.g. (4, "refused: no card in 'gpus' was placed", "b") -> "no card in stock;
-    gpunit refused: no card in 'gpus' was placed; read b/log.txt for the cards it
-    skipped"
-    """
-    lead = REFUSALS.get(code)
-    if lead is None:
-        return None
-    quoted = "" if refused is None else f"; gpunit {refused}"
-    return f"{lead}{quoted}; read {collection}/{LOG} for the cards it skipped"
 
 
 # How Prepare is started: the runs root and the cells, each `<run-id>/<flow>`.
@@ -123,26 +112,6 @@ def prepare_command(runs: Path, cells: Sequence[str]) -> list[str]:
         str(runs),
         *ARGUMENT,
         *cells,
-    ]
-
-
-# How a render is started: the session's limit, each collection's runs root, its id.
-RenderCommand = Callable[[int, Sequence[Path], str], list[str]]
-
-
-def render_command(limit: int, roots: Sequence[Path], session: str) -> list[str]:
-    """Return the render verb line. e.g. `python -m isekai render --limit 1200 …`."""
-    return [
-        sys.executable,
-        "-m",
-        "isekai",
-        "render",
-        "--limit",
-        str(limit),
-        "--session",
-        session,
-        *ARGUMENT,
-        *map(str, roots),
     ]
 
 
@@ -195,9 +164,10 @@ class _Job:
     flow: str | None = None
     stage: str | None = None
     message: str | None = None
-    # A render's session as the page draws it: its steps, its images, its limit.
+    # A rented session as the page draws it: its steps, its images or videos, its
+    # limit.
     session: dict[str, Any] | None = None
-    # Every collection a render renders, `collection` first.
+    # Every collection a rented session holds, `collection` first.
     collections: tuple[str, ...] = ()
 
     started: str | None = None
@@ -267,6 +237,9 @@ class _Job:
                 "steps": dict(self.session["steps"]),
                 "images": list(self.session["images"]),
             }
+            if "videos" in self.session:
+                videos = self.session["videos"]
+                described["session"]["videos"] = [dict(video) for video in videos]
         return described
 
 
@@ -300,6 +273,9 @@ class Jobs:
         volume: Volume | None = None,
         render: RenderCommand = render_command,
         raise_volume: Callable[[], None] = lambda: None,
+        video_volume: Volume | None = None,
+        video: RenderCommand = video_command,
+        raise_video_volume: Callable[[], None] = lambda: None,
         now: Callable[[], str] = utc_now,
         settle: Callable[[], float] = settle_s,
         err: TextIO | None = None,
@@ -307,22 +283,25 @@ class Jobs:
         """Hold an empty slot per kind, each publishing on `broadcast`.
 
         `volume` opens and closes a render's window; `raise_volume` raises the
-        volume alert when either goes unanswered. `settle` is how long a stopping
-        server waits for a render, and `err` the terminal it says so on.
+        volume alert when either goes unanswered. `video_volume` and
+        `raise_video_volume` are the video session's. `settle` is how long a stopping
+        server waits for a rented session, and `err` the terminal it says so on.
         """
         self._broadcast = broadcast
         self._probe = probe
         self._command = command
-        self._volume = volume or Volume()
-        self._render = render
-        self._raise_volume = raise_volume
+        self._windows: dict[Kind, tuple[Volume, Callable[[], None]]] = {
+            "render": (volume or Volume(), raise_volume),
+            "video": (video_volume or video_volume_of(), raise_video_volume),
+        }
+        self._sessions: dict[Kind, RenderCommand] = {"render": render, "video": video}
         self._now = now
         self._settle = settle
         self._err = err if err is not None else sys.stderr
-        # One lock guards both slots.
+        # One lock guards every slot.
         self._lock = threading.Lock()
         self._slots: dict[Kind, _Slot] = {kind: _Slot() for kind in KINDS}
-        # How long a running render is waited for when the server stops.
+        # How long a running rented session is waited for when the server stops.
         self._settle_s = 0.0
 
     def slot(self, kind: Kind) -> dict[str, Any] | None:
@@ -376,15 +355,65 @@ class Jobs:
         `collections` maps each name to its folder, in the order rendered; each of
         `without` is a `<runs>/<run-id>/<flow>` the verb takes out.
         """
+        return self._rent(
+            "render",
+            collections,
+            limit=limit,
+            total=total,
+            keep_open=keep_open,
+            without=without,
+        )
+
+    def video(
+        self,
+        collections: Mapping[str, Path],
+        *,
+        limit: int,
+        videos: Sequence[SessionVideo],
+        keep_open: bool,
+        without: Sequence[Path] = (),
+    ) -> dict[str, Any]:
+        """Start one video session within `limit` seconds, or refuse.
+
+        `collections` maps each name to its folder; `videos` are those the quote
+        listed, each `waiting`, and each of `without` a clip the verb takes out. No
+        volume opens when every paid clip is on disk.
+        """
+        listed = [SessionVideo(**video) for video in videos]
+        return self._rent(
+            "video",
+            collections,
+            limit=limit,
+            total=len(listed),
+            keep_open=keep_open,
+            without=without,
+            videos=listed,
+        )
+
+    def _rent(
+        self,
+        kind: Kind,
+        collections: Mapping[str, Path],
+        *,
+        limit: int,
+        total: int,
+        keep_open: bool,
+        without: Sequence[Path],
+        videos: list[SessionVideo] | None = None,
+    ) -> dict[str, Any]:
+        """Start a rented session of `kind` in its slot, or refuse: one is running."""
         # Read before the job starts, so a stopping server reads no file.
         settle = self._settle()
+        rented = videos is None or rents(videos, collections)
         with self._lock:
-            self._refuse_running("render")
+            self._refuse_running(kind)
             self._settle_s = settle
-            steps = dict.fromkeys(("volume up", "pod", "teardown", "volume down"), "")
-            if keep_open:
+            steps = dict.fromkeys(RENTED[kind].steps, "")
+            if not rented:
+                steps["volume up"] = steps["volume down"] = SKIPPED
+            elif keep_open:
                 steps["volume down"] = "kept"
-            session = {
+            session: dict[str, Any] = {
                 # The verb's record is named by it, so the page can read that record.
                 "id": session_id(datetime.now(UTC)),
                 "started": self._now(),
@@ -394,10 +423,18 @@ class Jobs:
                 "steps": steps,
                 "images": [],
             }
+            if videos is not None:
+                session["videos"] = videos
             names = tuple(collections)
-            job = _Job(names[0], (), kind="render", session=session, collections=names)
+            job = _Job(names[0], (), kind=kind, session=session, collections=names)
             folders = tuple(collections.values())
-            self._occupy(job, self._run_render, (job, folders, limit, tuple(without)))
+            roots = [folder / RUNS for folder in folders]
+            command, taken = self._sessions[kind], tuple(without)
+
+            def line() -> list[str]:
+                return [*command(limit, roots, session["id"]), *without_flags(taken)]
+
+            self._occupy(job, self._run_rented, (job, folders, line))
         self._publish(job)
         return job.describe()
 
@@ -436,42 +473,49 @@ class Jobs:
             thread.join(timeout)
 
     def shutdown(self, timeout: float = 10.0) -> None:
-        """Interrupt both running jobs at once, and wait: the server is stopping.
+        """Interrupt every running job at once, and wait: the server is stopping.
 
-        Prepare is waited for `timeout`, and never past a render's wait. A render is
-        waited for through its pod's teardown and the window's close, at most its
-        teardown estimate and one volume verb, saying so on the terminal: a stop that
-        looks hung invites the kill that would leave the window open. A wait that runs
-        out with the window not closed names the command that closes it.
+        Prepare is waited for `timeout`, and never past a rented session's wait. A
+        rented session is waited for through its pod's teardown and the window's
+        close, at most its teardown estimate and one volume verb, saying so on the
+        terminal: a stop that looks hung invites the kill that would leave the window
+        open. A wait that runs out with a window not closed names what closes it.
         """
         with self._lock:
-            render = self._slots["render"].job
-            rendering = self._slots["render"].running
+            rented = {
+                kind: job
+                for kind in KINDS
+                if kind in RENTED
+                and (job := self._slots[kind].job)
+                and self._slots[kind].running
+            }
             for slot in self._slots.values():
                 if slot.running:
                     self._interrupt(slot)
-        if rendering:
+        if rented:
             timeout = max(timeout, self._settle_s)
+            names = " and ".join(RENTED[kind].session for kind in rented)
             self._say(
-                f"stopping mid-render: waiting up to {timeout:.0f}s for the pod's "
+                f"stopping mid-{names}: waiting up to {timeout:.0f}s for the pod's "
                 "teardown and the window's close"
             )
         deadline = time.monotonic() + timeout
         for kind in KINDS:
             self.wait(kind, max(0.0, deadline - time.monotonic()))
-        if not rendering:
-            return
-        assert render is not None and render.session is not None
-        with self._lock:
-            closed = render.session["steps"]["volume down"]
-        if closed not in {"done", "kept"}:
-            reason = (
-                "the window close failed" if closed == "failed" else "the wait ran out"
-            )
-            self._say(
-                f"{reason}, and the window may still be open: close it with "
-                f"`{VOLUME_DOWN}`"
-            )
+        for kind, job in rented.items():
+            assert job.session is not None
+            with self._lock:
+                closed = job.session["steps"]["volume down"]
+            if closed not in {"done", "kept", SKIPPED}:
+                reason = (
+                    "the window close failed"
+                    if closed == "failed"
+                    else "the wait ran out"
+                )
+                self._say(
+                    f"{reason}, and the window may still be open: close it with "
+                    f"`{RENTED[kind].close}`"
+                )
 
     def _say(self, line: str) -> None:
         """Print one line on the server's terminal."""
@@ -534,83 +578,84 @@ class Jobs:
                     job.state = "stopped" if slot.stopping else "done"
             self._publish(job)
 
-    def _run_render(
-        self, job: _Job, folders: Sequence[Path], limit: int, without: Sequence[Path]
+    def _run_rented(
+        self, job: _Job, folders: Sequence[Path], line: Callable[[], list[str]]
     ) -> None:
-        """Open the window, run the render verb, and close the window unless kept."""
+        """Open the window, run the session's verb, and close the window unless kept.
+
+        A session whose volume steps are skipped runs its verb alone.
+        """
         assert job.session is not None
         slot = self._slots[job.kind]
         steps = job.session["steps"]
+        volume, raise_volume = self._windows[job.kind]
+        skipped = steps["volume up"] == SKIPPED
         opened = False
         try:
-            self._mark(job, "volume up", "running")
-            ended = _named(job.kind, folders, self._volume.up)
-            if ended.code != 0:
-                lost = ended.code == LOST_EXIT
-                self._mark(job, "volume up", "lost" if lost else "failed")
-                if lost:
-                    self._raise_volume()
-                job.state = "failed"
-                job.message = refusal(ended.code, ended.refused, job.collection) or (
-                    f"gpunit volume up did not open the window (exit {ended.code}); "
-                    f"read {job.collection}/{LOG}, and nothing was rendered"
-                )
-                return
-            opened = True
-            self._mark(job, "volume up", "done")
-            self._render_child(job, folders, limit, without)
+            if not skipped:
+                self._mark(job, "volume up", "running")
+                ended = _named(job.kind, folders, volume.up)
+                if ended.code != 0:
+                    lost = ended.code == LOST_EXIT
+                    self._mark(job, "volume up", "lost" if lost else "failed")
+                    if lost:
+                        raise_volume()
+                    job.state = "failed"
+                    job.message = refusal(
+                        ended.code, ended.refused, job.collection
+                    ) or (
+                        "gpunit volume up did not open the window (exit "
+                        f"{ended.code}); read {job.collection}/{LOG}, and nothing "
+                        f"was {RENTED[job.kind].made}"
+                    )
+                    return
+                opened = True
+                self._mark(job, "volume up", "done")
+            self._session_child(job, folders, line)
         except OSError as error:
             # A verb that could not be started, or a log that could not be opened:
-            # nothing rendered, and the page says so rather than showing an end.
-            if not opened:
+            # nothing ran, and the page says so rather than showing an end.
+            if not (opened or skipped):
                 self._mark(job, "volume up", "failed")
             with self._lock:
                 slot.child = None
                 job.state = "failed"
                 job.message = (
-                    f"the render job could not run ({error}); read "
+                    f"the {job.kind} job could not run ({error}); read "
                     f"{job.collection}/{LOG}, then try again"
                 )
         finally:
             if opened and steps["volume down"] != "kept":
                 self._mark(job, "volume down", "running")
-                code = _named(job.kind, folders, self._volume.down).code
+                code = _named(job.kind, folders, volume.down).code
                 self._mark(job, "volume down", "done" if code == 0 else "failed")
                 if code != 0:
-                    self._raise_volume()
+                    raise_volume()
             with self._lock:
                 if job.state == "running":
                     job.state = "stopped" if slot.stopping else "done"
                 job.session["ended"] = self._now()
             self._publish(job)
 
-    def _render_child(
-        self, job: _Job, folders: Sequence[Path], limit: int, without: Sequence[Path]
+    def _session_child(
+        self, job: _Job, folders: Sequence[Path], line: Callable[[], list[str]]
     ) -> None:
-        """Run the render verb, reading its steps; start none once Stop was asked."""
+        """Run the session's verb, reading its lines; start none once Stop was asked."""
         assert job.session is not None
         slot = self._slots[job.kind]
         with self._lock:
             if slot.stopping:
                 return
-            roots = [folder / RUNS for folder in folders]
-            argv = [
-                *self._render(limit, roots, job.session["id"]),
-                *without_flags(without),
-            ]
-            child = self._spawn(job.kind, argv, folders)
+            child = self._spawn(job.kind, line(), folders)
         assert child.stdout is not None
         reported = False
         for raw in child.stdout:
-            line = progress_line(raw)
-            if line is None:
+            read = progress_line(raw)
+            if read is None:
                 continue
             reported = True
             with self._lock:
-                if line.get("step") == IMAGE:
-                    job.session["images"].append({key: line.get(key) for key in LANDED})
-                else:
-                    job.session["steps"][str(line.get("step"))] = line.get("state")
+                take(job.session, read, self._now())
             self._publish(job)
         code = self._reap(slot, child)
         with self._lock:
@@ -618,13 +663,13 @@ class Jobs:
             if code != 0 and not slot.stopping:
                 job.state = "failed"
                 job.message = refusal(code, slot.refused, job.collection) or (
-                    f"render ended with exit {code}"
+                    f"{RENTED[job.kind].verb} ended with exit {code}"
                     + ("" if reported else " before reporting")
                     + f"; read {job.collection}/{LOG}"
                 )
 
     def _mark(self, job: _Job, step: str, state: str) -> None:
-        """Set one step of a render's session, and tell the page."""
+        """Set one step of a rented session, and tell the page."""
         assert job.session is not None
         with self._lock:
             job.session["steps"][step] = state

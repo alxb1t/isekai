@@ -295,6 +295,7 @@ def create_app(
         wired.probe,
         volume=wired.volume,
         raise_volume=lambda: billing.raise_volume(),
+        video_volume=wired.video_volume,
         err=wired.err,
     )
     billing = Billing(

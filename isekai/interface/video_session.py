@@ -58,8 +58,7 @@ from isekai.pipeline.video import (
     videos_of,
 )
 
-# The folder gpunit runs in for a video session, holding its spec and its records.
-VIDEO = REPOSITORY / "video"
+VIDEO = gpu.VIDEO_PROJECT
 # The spec's name, as a refusal names it.
 VIDEO_SPEC = "video/gpunit.toml"
 # The local side of `video/gpunit.toml`'s port; a test holds the two equal.

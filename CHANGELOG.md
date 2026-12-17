@@ -12,6 +12,9 @@ its new digest.
 
 - `render --videos --progress json` reports the models landing as a step of its own and names each video's number; a
   video left unmade gets a line saying why, so whoever watches does not take it for running (0210 D17, D18).
+- The app holds a third job slot, the video session's: `render --videos` as its child, between the video project's
+  `volume up` and `volume down`, with none when every paid clip is on disk; its lines move each video, and Stop and a
+  stopping server treat it as a render (0210 D19, D21, D22).
 
 ## [0.92.0] - 2026-12-17
 

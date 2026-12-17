@@ -1,6 +1,7 @@
 """Write `ui/src/wire.ts`, the page's half of the wire, from `shapes.py`.
 
-Run it from the repository root:
+`shapes_video.py`'s classes go to `ui/src/wireVideo.ts` instead, which `wire.ts`
+imports for each it names. Run it from the repository root:
 
     uv run python -m tools.derive_wire
 
@@ -16,8 +17,15 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 SHAPES = Path("isekai/interface/ui/shapes.py")
 WIRE = Path("ui/src/wire.ts")
+VIDEO_SHAPES = Path("isekai/interface/ui/shapes_video.py")
+WIRE_VIDEO = Path("ui/src/wireVideo.ts")
 
-HEADER = "/* Written by `tools/derive_wire.py` from `isekai/interface/ui/shapes.py`. */"
+
+def _heading(shapes: Path) -> str:
+    return f"/* Written by `tools/derive_wire.py` from `{shapes.as_posix()}`. */"
+
+
+HEADER = _heading(SHAPES)
 
 LEAVES = {"str": "string", "int": "number", "float": "number", "bool": "boolean"}
 
@@ -124,13 +132,15 @@ class _Ref:
 class _Wire:
     """The file as it is built: its aliases, foreign classes and each name's origin."""
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, shapes: Path) -> None:
         self.root = root
         self.modules: dict[Path, _Module] = {}
-        self.shapes = self.load(SHAPES)
+        self.shapes = self.load(shapes)
         self.origins: dict[str, tuple[Path, str]] = {"Events": (SHAPES, "EVENTS")}
         self.aliases: dict[str, str] = {}
         self.foreign: dict[str, str] = {}
+        # The classes of `shapes_video.py` this file names, which it imports.
+        self.imported: set[str] = set()
 
     def load(self, rel: Path) -> _Module:
         if rel not in self.modules:
@@ -186,7 +196,9 @@ class _Wire:
                 self.aliases[wire] = self._alias(wire, ref)
             return wire
         self.claim(ref.name, ref)
-        if ref.module is not self.shapes and ref.name not in self.foreign:
+        if ref.module is not self.shapes and ref.module.rel == VIDEO_SHAPES:
+            self.imported.add(ref.name)
+        elif ref.module is not self.shapes and ref.name not in self.foreign:
             self.foreign[ref.name] = ""
             self.foreign[ref.name] = self.cls(ref.module, ref.module.classes[ref.name])
         return ref.name
@@ -313,13 +325,8 @@ class _Wire:
         return f"export interface Events {{\n{''.join(lines)}}}"
 
 
-def derive(root: Path) -> str:
-    """Return the text of `ui/src/wire.ts` for the tree under `root`.
-
-    The blocks are the aliases, the classes reached from other modules, the classes of
-    `shapes.py` in source order, then `Events`, a blank line between each.
-    """
-    wire = _Wire(root)
+def _classes(wire: _Wire) -> list[str]:
+    """Return the declarations of the classes of `wire`'s module, in source order."""
     shapes = wire.shapes
     for node in shapes.tree.body:
         if (
@@ -330,18 +337,49 @@ def derive(root: Path) -> str:
             raise _refused(ast.unparse(node.targets[0]), ast.unparse(node.value))
     for name in shapes.classes:
         wire.claim(name, _Ref(shapes, name, False))
-    classes = [wire.cls(shapes, node) for node in shapes.classes.values()]
-    events = wire.events()
-    blocks = [HEADER]
+    return [wire.cls(shapes, node) for node in shapes.classes.values()]
+
+
+def _reached(wire: _Wire) -> list[str]:
+    """Return the aliases, then the classes reached from other modules, as blocks."""
+    blocks = []
     if wire.aliases:
         blocks.append("\n".join(wire.aliases[name] for name in sorted(wire.aliases)))
-    blocks += [wire.foreign[name] for name in sorted(wire.foreign)]
-    return "\n\n".join([*blocks, *classes, events]) + "\n"
+    return blocks + [wire.foreign[name] for name in sorted(wire.foreign)]
+
+
+def derive(root: Path) -> str:
+    """Return the text of `ui/src/wire.ts` for the tree under `root`.
+
+    The blocks are the import of `wireVideo.ts`'s classes it names, the aliases, the
+    classes reached from other modules, the classes of `shapes.py` in source order,
+    then `Events`, a blank line between each.
+    """
+    wire = _Wire(root, SHAPES)
+    classes = _classes(wire)
+    events = wire.events()
+    blocks = [HEADER]
+    if wire.imported:
+        names = ", ".join(sorted(wire.imported))
+        blocks.append(f"import type {{ {names} }} from './{WIRE_VIDEO.stem}'")
+    return "\n\n".join([*blocks, *_reached(wire), *classes, events]) + "\n"
+
+
+def derive_video(root: Path) -> str:
+    """Return the text of `ui/src/wireVideo.ts` for the tree under `root`.
+
+    As `derive`, from `shapes_video.py`, with no import and no `Events`.
+    """
+    wire = _Wire(root, VIDEO_SHAPES)
+    classes = _classes(wire)
+    blocks = [_heading(VIDEO_SHAPES), *_reached(wire)]
+    return "\n\n".join([*blocks, *classes]) + "\n"
 
 
 def main() -> int:
-    """Write `ui/src/wire.ts`, and return the process's exit status."""
+    """Write `ui/src/wire.ts` and `ui/src/wireVideo.ts`; return the exit status."""
     (REPO_ROOT / WIRE).write_text(derive(REPO_ROOT))
+    (REPO_ROOT / WIRE_VIDEO).write_text(derive_video(REPO_ROOT))
     return 0
 
 

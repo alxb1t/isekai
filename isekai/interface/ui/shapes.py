@@ -11,7 +11,7 @@ entry point and its tests read it whether or not a server is installed.
 from typing import Any, Literal, NotRequired, TypedDict
 
 from isekai.foundation import artifacts
-from isekai.interface.ui import jobs, library
+from isekai.interface.ui import jobs, library, shapes_video
 from isekai.pipeline import importing, tattoos
 from isekai.pipeline.review import Status
 from isekai.shared import proposal
@@ -567,7 +567,10 @@ class JobProgress(TypedDict):
 
 
 class JobSession(TypedDict):
-    """A render's session as the page draws it: its steps, its images, its limit."""
+    """A rented session as the page draws it: its steps, its images, its limit.
+
+    A video session's `videos` are its own, `since` when its last line was read.
+    """
 
     id: str
     started: str
@@ -576,6 +579,8 @@ class JobSession(TypedDict):
     ended: str | None
     steps: dict[str, str]
     images: list[artifacts.SessionImage]
+    videos: NotRequired[list[shapes_video.SessionVideo]]
+    since: NotRequired[str]
 
 
 class Job(TypedDict):

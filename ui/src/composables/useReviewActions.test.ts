@@ -191,13 +191,13 @@ spec('ui:review:the-cancel-follows-the-render', async () => {
   expect(load).not.toHaveBeenCalled()
 
   // An approved sheet is read again when a render of its collection starts, and when it ends.
-  live.jobs = { prepare: null, render: render('running', 'b') }
+  live.jobs = { prepare: null, render: render('running', 'b'), video: null }
   await vi.advanceTimersByTimeAsync(0)
   expect(load).toHaveBeenCalledTimes(1)
   expect(calls.map((call) => call.url)).toEqual(['/api/c/b/review/a/f'])
   await answer('/api/c/b/review/a/f', detail('a', 10, { approved: true }))
 
-  live.jobs = { prepare: null, render: render('done', 'b') }
+  live.jobs = { prepare: null, render: render('done', 'b'), video: null }
   await vi.advanceTimersByTimeAsync(0)
   expect(load).toHaveBeenCalledTimes(2)
   expect(calls.map((call) => call.url)).toEqual(['/api/c/b/review/a/f'])
@@ -207,7 +207,7 @@ spec('ui:review:the-cancel-follows-the-render', async () => {
   const editing = sheet.open('a')
   await answer('/api/c/b/review/a/f', detail('a', 10))
   await editing
-  live.jobs = { prepare: null, render: render('running', 'b') }
+  live.jobs = { prepare: null, render: render('running', 'b'), video: null }
   await vi.advanceTimersByTimeAsync(0)
   expect(load).toHaveBeenCalledTimes(2)
   expect(calls).toHaveLength(0)
@@ -218,7 +218,7 @@ spec('ui:review:a-render-that-moves-during-the-read-is-read-again', async () => 
 
   // The slot moves while the sheet loads: nothing is read until it lands approved.
   const opened = sheet.open('a')
-  live.jobs = { prepare: null, render: render('running', 'b') }
+  live.jobs = { prepare: null, render: render('running', 'b'), video: null }
   await vi.advanceTimersByTimeAsync(0)
   expect(load).not.toHaveBeenCalled()
   expect(calls.map((call) => call.url)).toEqual(['/api/c/b/review/a/f'])
@@ -230,7 +230,7 @@ spec('ui:review:a-render-that-moves-during-the-read-is-read-again', async () => 
 
   // Landing editable, it is not read again.
   const editing = sheet.open('a')
-  live.jobs = { prepare: null, render: render('done', 'b') }
+  live.jobs = { prepare: null, render: render('done', 'b'), video: null }
   await vi.advanceTimersByTimeAsync(0)
   expect(calls.map((call) => call.url)).toEqual(['/api/c/b/review/a/f'])
   await answer('/api/c/b/review/a/f', detail('a', 10))

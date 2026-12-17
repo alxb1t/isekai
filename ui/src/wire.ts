@@ -1,8 +1,10 @@
 /* Written by `tools/derive_wire.py` from `isekai/interface/ui/shapes.py`. */
 
+import type { SessionVideo } from './wireVideo'
+
 export type ImportingState = 'ready' | 'converted' | 'not cleaned' | 'skipped'
 export type ImportingUpload = ImportingState | 'waiting' | 'converting' | 'refused'
-export type JobsKind = 'prepare' | 'render'
+export type JobsKind = 'prepare' | 'render' | 'video'
 export type JobsState = 'running' | 'failed' | 'stopped' | 'done'
 export type LibraryStage = 'assigned' | 'tagged' | 'sheet' | 'draft' | 'approved' | 'rendered' | 'unreadable'
 export type ProposalSide = 'left' | 'right'
@@ -471,6 +473,8 @@ export interface JobSession {
   ended: string | null
   steps: Record<string, string>
   images: SessionImage[]
+  videos?: SessionVideo[]
+  since?: string
 }
 
 export interface Job {

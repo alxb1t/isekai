@@ -60,10 +60,13 @@ spec('ui:events:a-job-event-fills-its-kinds-slot', () => {
   const session = { id: 's', started: '', ended: null, limit: 1, of: 1, steps: {}, images: [] }
   const render = { ...slot, kind: 'render', session }
 
-  stream.send('snapshot', { jobs: { prepare, render: null }, billing: { pod: false, volume: null } })
+  stream.send('snapshot', {
+    jobs: { prepare, render: null, video: null },
+    billing: { pod: false, volume: null },
+  })
   stream.send('job', render)
 
-  expect(live.jobs).toEqual({ prepare, render })
+  expect(live.jobs).toEqual({ prepare, render, video: null })
 })
 
 spec('ui:sessions:a-terminal-render-stays-live', async () => {
@@ -85,7 +88,7 @@ spec('ui:sessions:a-terminal-render-stays-live', async () => {
   const live = useLiveStore()
   live.follow({ collection: null })
   await vi.advanceTimersByTimeAsync(0)
-  expect(live.jobs).toEqual({ prepare: null, render: null })
+  expect(live.jobs).toEqual({ prepare: null, render: null, video: null })
   expect(live.renderRunning).toBe(true)
   expect(live.activeRender).toEqual({
     collections: ['b'],
