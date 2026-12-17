@@ -393,7 +393,8 @@ class VideoRecord(TypedDict):
 
     `source` is the image of the same group the video is made from and `size` the
     video's width and height. `outcome` says where it stands and `at` when that was
-    set, as `2026-12-16T09:12:00Z`; a video whose clip is gone is still `made`. A
+    set, as `2026-12-16T09:12:00Z`; a video whose clip is gone is still `made`.
+    `seconds` is the length asked for, and a record that holds none reads as 5. A
     session adds the reason it failed, or the graph it submitted, the runtime it ran
     on and the seconds it took.
     """
@@ -410,6 +411,7 @@ class VideoRecord(TypedDict):
     seed: int
     outcome: VideoOutcome
     at: str
+    seconds: NotRequired[int]
     reason: NotRequired[str]
     graph_sha256: NotRequired[str]
     runtime: NotRequired[Runtime]

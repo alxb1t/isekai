@@ -4,7 +4,7 @@ The phases run from the record's seconds to the documents: the graph's length, t
 
 ## Progress
 
-- [ ] 1 — `seconds` in the record, `--seconds` and its refusals, `--again` keeps it, the offer carries it · moderate
+- [x] 1 — `seconds` in the record, `--seconds` and its refusals, `--again` keeps it, the offer carries it · moderate
 - [ ] 2 — the graph's length by role in both recipes; both recipes re-pinned · hard
 - [ ] 3 — the chain: segments in turn, each kept as `raw-<n>`, the last frame uploaded, resume, the join and its finish · hard
 - [ ] 4 — progress by segment, the quote by segments · moderate
@@ -13,17 +13,17 @@ The phases run from the record's seconds to the documents: the graph's length, t
 
 ## 1 — `seconds` in the record, `--seconds` and its refusals, `--again` keeps it, the offer carries it
 
-- [ ] 1.1 **HALT CHECK** `VideoRecord` in `isekai/foundation/artifacts.py` holds no `seconds` key yet.
+- [x] 1.1 **HALT CHECK** `VideoRecord` in `isekai/foundation/artifacts.py` holds no `seconds` key yet.
   Verify: `git grep -c -F 'seconds: NotRequired' -- isekai/foundation/artifacts.py` exits `1`.
-- [ ] 1.2 Add `seconds: NotRequired[int]` to `VideoRecord` in `isekai/foundation/artifacts.py`, no format bump ([D1](design.md#d1)).
+- [x] 1.2 Add `seconds: NotRequired[int]` to `VideoRecord` in `isekai/foundation/artifacts.py`, no format bump ([D1](design.md#d1)).
   Verify: `git grep -n -F 'seconds: NotRequired[int]' -- isekai/foundation/artifacts.py` prints the field's line.
-- [ ] 1.3 In `isekai/pipeline/video.py` add the constants `SECONDS`, `LEAST`, `MOST`, `LOOP_MOST` and `SEGMENT`, and `seconds_of`, which reads a record's seconds, 5 when it holds none. `request` takes `seconds` as a keyword defaulting to `SECONDS`, records it, and refuses before it writes a value outside `LEAST` to `MOST` and one past `LOOP_MOST` for `loop-wan`. Add to `tests/test_video.py` `test_a_request_records_its_seconds`, `test_a_record_with_no_seconds_reads_as_five`, `test_a_request_refuses_seconds_outside_two_to_ten` and `test_a_loop_past_five_seconds_is_refused`, each marked with its spec key.
+- [x] 1.3 In `isekai/pipeline/video.py` add the constants `SECONDS`, `LEAST`, `MOST`, `LOOP_MOST` and `SEGMENT`, and `seconds_of`, which reads a record's seconds, 5 when it holds none. `request` takes `seconds` as a keyword defaulting to `SECONDS`, records it, and refuses before it writes a value outside `LEAST` to `MOST` and one past `LOOP_MOST` for `loop-wan`. Add to `tests/test_video.py` `test_a_request_records_its_seconds`, `test_a_record_with_no_seconds_reads_as_five`, `test_a_request_refuses_seconds_outside_two_to_ten` and `test_a_loop_past_five_seconds_is_refused`, each marked with its spec key.
   Verify: `uv run pytest tests/test_video.py -k "test_a_request_records_its_seconds or test_a_record_with_no_seconds_reads_as_five or test_a_request_refuses_seconds_outside_two_to_ten or test_a_loop_past_five_seconds_is_refused"` exits `0`.
-- [ ] 1.4 Add `--seconds` (an integer) to `isekai/interface/verbs/videos.py`, passed to `request`, and add it to the arguments `--again` refuses beside it. `tests/test_video.py` gains `test_again_keeps_its_seconds`, which also asserts `--again` beside `--seconds` is refused.
+- [x] 1.4 Add `--seconds` (an integer) to `isekai/interface/verbs/videos.py`, passed to `request`, and add it to the arguments `--again` refuses beside it. `tests/test_video.py` gains `test_again_keeps_its_seconds`, which also asserts `--again` beside `--seconds` is refused.
   Verify: `uv run pytest tests/test_video.py -k test_again_keeps_its_seconds` exits `0`.
-- [ ] 1.5 `Offer` in `isekai/pipeline/video.py` and `VideoOffer` in `isekai/interface/ui/shapes.py` gain `seconds`, `least`, `most` and `loop_most`; the frame count stays until phase 5. Run `uv run python -m tools.derive_wire`, give both `VideoOffer` literals of `ui/src/video.test.ts` the new fields, and have `tests/test_video.py` assert them in the offer test.
+- [x] 1.5 `Offer` in `isekai/pipeline/video.py` and `VideoOffer` in `isekai/interface/ui/shapes.py` gain `seconds`, `least`, `most` and `loop_most`; the frame count stays until phase 5. Run `uv run python -m tools.derive_wire`, give both `VideoOffer` literals of `ui/src/video.test.ts` the new fields, and have `tests/test_video.py` assert them in the offer test.
   Verify: `git grep -n -F 'loop_most' -- isekai/pipeline/video.py` prints the field's line.
-- [ ] 1.6 `tests/golden/video.json` gains `"seconds": 5` and `tests/test_artifact_bytes.py` keeps reading it byte for byte; rerun `uv run python -m tests.record` for the verb's new argument.
+- [x] 1.6 `tests/golden/video.json` gains `"seconds": 5` and `tests/test_artifact_bytes.py` keeps reading it byte for byte; rerun `uv run python -m tests.record` for the verb's new argument.
   Verify: `git grep -n -F '"seconds": 5' -- tests/golden/video.json` prints the field's line.
 
 ## 2 — the graph's length by role in both recipes; both recipes re-pinned

@@ -218,6 +218,10 @@ export interface VideoOffer {
   size: number[]
   fps: number
   frames: number
+  seconds: number
+  least: number
+  most: number
+  loop_most: number
   seed: string
 }
 

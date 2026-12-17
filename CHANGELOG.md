@@ -10,6 +10,9 @@ its new digest.
 
 ## [Unreleased]
 
+- A video has a length: `isekai video --seconds` takes 2 to 10 whole seconds, a loop at most 5, and the record holds
+  them, a record with none reading as 5. `--again` keeps the length, the offer carries it and its bounds (0212 D1).
+
 ## [0.94.0] - 2026-12-17
 
 Gate: local 1m34s · CI not read under mf-ship · 0.93.0: local 1m43s · CI not read under mf-ship

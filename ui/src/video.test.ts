@@ -42,6 +42,10 @@ const offer: VideoOffer = {
   size: [416, 608],
   fps: 32,
   frames: 160,
+  seconds: 5,
+  least: 2,
+  most: 10,
+  loop_most: 5,
   seed: '11',
 }
 

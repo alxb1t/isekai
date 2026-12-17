@@ -72,7 +72,11 @@ from isekai.interface.cli import build_parser, dispatch
 from isekai.interface.wiring import wiring_from
 from isekai.pipeline.video import (
     FRAMES,
+    LEAST,
+    LOOP_MOST,
+    MOST,
     RECIPES,
+    SECONDS,
     Offer,
     Queued,
     Video,
@@ -82,6 +86,7 @@ from isekai.pipeline.video import (
     offer,
     publish,
     request,
+    seconds_of,
     sentence,
 )
 from isekai.shared.finish import FADE
@@ -696,6 +701,7 @@ def _ask(
     edited: bool = False,
     seed: int | None = 5,
     recipe: str | None = None,
+    seconds: int = SECONDS,
 ) -> Queued:
     """Request a video of `image` at `NOW`, any drawn seed from a fixed generator."""
     return request(
@@ -707,6 +713,7 @@ def _ask(
         rng=random.Random(7),
         now=NOW,
         recipe=recipe,
+        seconds=seconds,
     )
 
 
@@ -735,8 +742,92 @@ def test_video_request_of_a_render_writes_its_queued_record(tmp_path: Path) -> N
         "seed": 5,
         "outcome": "queued",
         "at": "2026-12-16T09:12:00Z",
+        "seconds": 5,
     }
     assert _names(group) == ["42.png", "42.video-1.json"]
+
+
+@pytest.mark.spec("video:seconds:a-request-records-its-seconds")
+def test_a_request_records_its_seconds(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    image = _image(group, "42.png")
+
+    longer = _ask(image, recipe=ONE_WAY, seconds=8, seed=1)
+    default = _ask(image, recipe=ONE_WAY, seed=2)
+
+    assert read(longer.record, VIDEO_FILE)["seconds"] == 8
+    assert read(default.record, VIDEO_FILE)["seconds"] == 5
+
+
+@pytest.mark.spec("video:seconds:a-record-with-none-reads-as-five")
+def test_a_record_with_no_seconds_reads_as_five(tmp_path: Path) -> None:
+    body = _record()
+    assert "seconds" not in body
+    assert seconds_of(body) == SECONDS == 5
+    assert seconds_of({**body, "seconds": 8}) == 8
+
+    clip, held = _queued(tmp_path, "failed")
+    record = clip.with_suffix(VIDEO_RECORD)
+    older = {key: value for key, value in held.items() if key != "seconds"}
+    record.write_text(json.dumps(older))
+
+    again(clip, now=LATER)
+
+    queued = read(record, VIDEO_FILE)
+    assert "seconds" not in queued
+    assert seconds_of(queued) == 5
+
+
+@pytest.mark.spec("video:refusals:seconds-outside-two-to-ten")
+@pytest.mark.parametrize("seconds", [LEAST - 1, MOST + 1, 0, -3])
+def test_a_request_refuses_seconds_outside_two_to_ten(
+    seconds: int, tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+
+    with pytest.raises(Refusal, match=f"{seconds} seconds.*2 to 10"):
+        _ask(_image(group, "42.png"), recipe=ONE_WAY, seconds=seconds)
+
+    assert _names(group) == ["42.png"]
+
+
+@pytest.mark.spec("video:refusals:seconds-outside-two-to-ten")
+@pytest.mark.parametrize("seconds", [LEAST, MOST])
+def test_a_request_takes_the_least_and_the_most_seconds(
+    seconds: int, tmp_path: Path
+) -> None:
+    group = _group(tmp_path)
+
+    queued = _ask(_image(group, "42.png"), recipe=ONE_WAY, seconds=seconds)
+
+    assert read(queued.record, VIDEO_FILE)["seconds"] == seconds
+
+
+@pytest.mark.spec("video:refusals:a-loop-past-five-seconds")
+def test_a_loop_past_five_seconds_is_refused(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    image = _image(group, "42.png")
+
+    with pytest.raises(Refusal, match=f"loop runs {LEAST} to {LOOP_MOST} seconds"):
+        _ask(image, recipe=RECIPE, seconds=LOOP_MOST + 1)
+
+    assert _names(group) == ["42.png"]
+    assert _ask(image, recipe=RECIPE, seconds=LOOP_MOST).number == 1
+    # A one-way video of the same length is taken: the bound is the loop's alone.
+    assert _ask(image, recipe=ONE_WAY, seconds=LOOP_MOST + 1, seed=6).number == 2
+
+
+@pytest.mark.spec("video:request:a-render-is-queued")
+def test_video_verb_takes_its_seconds(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    image = str(_image(group, "42.png"))
+
+    code, _, err = _verb(
+        tmp_path, image, "--prompt", PROMPT, "--recipe", ONE_WAY, "--seconds", "8"
+    )
+
+    assert (code, err) == (0, "")
+    assert read(group / "42.video-1.json", VIDEO_FILE)["seconds"] == 8
 
 
 @pytest.mark.spec("video:request:an-edit-image-is-queued")
@@ -1064,6 +1155,10 @@ def test_video_offer_holds_what_a_request_takes_and_writes_nothing(
         size=[416, 608],
         fps=32,
         frames=160,
+        seconds=5,
+        least=2,
+        most=10,
+        loop_most=5,
         seed=random.Random(7).getrandbits(SEED_BITS),
     )
     assert list(offered.prompts) == [*loop, *one_way]
@@ -1113,6 +1208,26 @@ def test_video_again_queues_a_failed_video_and_drops_what_its_run_recorded(
     body = read(record, VIDEO_FILE)
     assert body == {**asked, "at": "2026-12-17T08:30:05Z"}
     assert list(body) == list(asked)
+
+
+@pytest.mark.spec("video:again:a-failed-video-keeps-its-seconds")
+@pytest.mark.spec("video:again:seconds-beside-again-are-refused")
+def test_again_keeps_its_seconds(tmp_path: Path) -> None:
+    group = _group(tmp_path)
+    queued = _ask(_image(group, "42.png"), recipe=ONE_WAY, seconds=8)
+    record = queued.record
+    failed = _marked(record, "failed")
+    clip = record.with_suffix(VIDEO_CLIP)
+
+    refused = _verb(tmp_path, "--seconds", "8", "--again", str(clip))
+
+    assert refused[0] == 1
+    assert "drop --seconds from the command" in refused[2]
+    assert read(record, VIDEO_FILE) == failed
+
+    again(clip, now=LATER)
+
+    assert read(record, VIDEO_FILE)["seconds"] == 8
 
 
 @pytest.mark.spec("video:again:any-other-video-is-refused")

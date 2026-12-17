@@ -251,6 +251,10 @@ class VideoOffer(TypedDict):
     size: list[int]
     fps: int
     frames: int
+    seconds: int
+    least: int
+    most: int
+    loop_most: int
     seed: str
 
 

@@ -296,6 +296,9 @@
     "shape": {
       "fps": "int",
       "frames": "int",
+      "least": "int",
+      "loop_most": "int",
+      "most": "int",
       "prompts": {
         "a blink and a smile": "str",
         "a slight head tilt": "str",
@@ -322,6 +325,7 @@
         "walks toward the camera": "str",
         "waves": "str"
       },
+      "seconds": "int",
       "seed": "str",
       "size": [
         "int"

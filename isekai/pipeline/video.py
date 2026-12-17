@@ -81,6 +81,13 @@ VIDEO_DEADLINE = 1800.0
 FPS = 32
 # The frames a finished video holds, the length each recipe's graph keeps.
 FRAMES = 160
+# The seconds a video runs when none is asked for, the fewest and the most it may
+# run, the most a loop may run, and the longest one segment of a chain runs.
+SECONDS = 5
+LEAST = 2
+MOST = 10
+LOOP_MOST = 5
+SEGMENT = 5
 # The fewest frames a clip is finished from, one past what a loop's fade takes. A
 # one-way clip is held to it too: a shorter one is broken either way.
 FEWEST = FADE + 1
@@ -189,6 +196,14 @@ def source_of(video: Video, body: VideoRecord) -> Path:
             f"requested; run `{discarding}`, then request it anew"
         )
     return source
+
+
+def seconds_of(body: VideoRecord) -> int:
+    """Return the seconds a record's video runs, `SECONDS` for a record holding none.
+
+    e.g. a record with no `seconds` -> 5
+    """
+    return body.get("seconds", SECONDS)
 
 
 @dataclass(frozen=True)
@@ -350,19 +365,21 @@ def request(
     rng: random.Random,
     now: datetime,
     recipe: str | None = None,
+    seconds: int = SECONDS,
 ) -> Queued:
     """Write the queued record of a video of `image`, a render or an edit's image.
 
     The recipe is `recipe`, else the one holding `motion`, else `RECIPE`. The sampling
     seed is `seed`, else drawn from `rng` as a render's is. A blank prompt, a motion
-    another recipe than `recipe` holds, an edit with no image, a size no video takes
-    and a video already holding this image, prompt and seed are refused, and nothing
-    is written.
+    another recipe than `recipe` holds, seconds outside `LEAST` to `MOST` or past
+    `LOOP_MOST` for a loop, an edit with no image, a size no video takes and a video
+    already holding this image, prompt and seed are refused, and nothing is written.
     e.g. outputs/001/42.edit-1.png -> outputs/001/42.video-1.json
     """
     if not prompt.strip():
         raise Refusal("the prompt is empty; give the video's prompt with `--prompt`")
     chosen = load_recipe(_recipe_for(motion, recipe))
+    _refuse_seconds(seconds, chosen.id)
     render_seed = _seed_of(image)
     image = image.absolute()
     size = _size(image, chosen)
@@ -380,6 +397,7 @@ def request(
         "seed": sampling_seed,
         "outcome": "queued",
         "at": _stamp(now),
+        "seconds": seconds,
     }
     number, path = publish(image.parent, render_seed, record)
     return Queued(path, number, sampling_seed)
@@ -425,6 +443,10 @@ class Offer:
     size: list[int]
     fps: int
     frames: int
+    seconds: int
+    least: int
+    most: int
+    loop_most: int
     seed: int
 
 
@@ -450,6 +472,10 @@ def offer(
         size=_size(image, load_recipe(RECIPE)),
         fps=FPS,
         frames=FRAMES,
+        seconds=SECONDS,
+        least=LEAST,
+        most=MOST,
+        loop_most=LOOP_MOST,
         seed=rng.getrandbits(SEED_BITS),
     )
 
@@ -595,6 +621,23 @@ def _recipe_for(motion: str | None, named: str | None) -> str:
             "give another --motion"
         )
     return named
+
+
+def _refuse_seconds(seconds: int, recipe: str) -> None:
+    """Refuse seconds outside `LEAST` to `MOST`, and past `LOOP_MOST` for a loop.
+
+    e.g. (11, "loop-wan") -> "11 seconds: a video runs 2 to 10 seconds ..."
+    """
+    if isinstance(seconds, bool) or not LEAST <= seconds <= MOST:
+        raise Refusal(
+            f"{seconds} seconds: a video runs {LEAST} to {MOST} seconds; give a whole "
+            "number of seconds with `--seconds`"
+        )
+    if recipe == RECIPE and seconds > LOOP_MOST:
+        raise Refusal(
+            f"{seconds} seconds: a loop runs {LEAST} to {LOOP_MOST} seconds, as it "
+            "closes on its still; give fewer seconds, or a one-way motion"
+        )
 
 
 def _seed_of(image: Path) -> int:
