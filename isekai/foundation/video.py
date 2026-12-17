@@ -48,7 +48,8 @@ KNOWN = REQUIRED
 # The video is each side of its source over `divisor`, a multiple of `multiple`.
 REQUIRED_SIZE = ("divisor", "multiple")
 
-# The roles a request patches, each named by its id in the recipe's graph.
+# The roles a request patches, each named by its id in the recipe's graph. A recipe
+# that closes a ring also names `unseamed`, the frames before it.
 REQUIRED_NODES = (
     "still",
     "half",
@@ -56,6 +57,7 @@ REQUIRED_NODES = (
     "positive",
     "sample_high",
     "sample_low",
+    "kept",
     "save",
 )
 

@@ -12,6 +12,10 @@ its new digest.
 
 - A video has a length: `isekai video --seconds` takes 2 to 10 whole seconds, a loop at most 5, and the record holds
   them, a record with none reading as 5. `--again` keeps the length, the offer carries it and its bounds (0212 D1).
+- A pass's length is set in the pinned graph by role, `loop`, `kept` and a ring's `unseamed` (0212 D2, D3).
+- Both recipes are re-pinned, their manifests alone changed, so a queued video of either is stale: `loop-wan` at
+  `2911bff9bf0216a06f4a008a44a06405ad3a74c81ba3afca47759c5e17420ee5`, `oneway-wan` at
+  `3aa1772e55596259d367686603f74eed25a4399ded79de552341a01e4ff45374`.
 
 ## [0.94.0] - 2026-12-17
 

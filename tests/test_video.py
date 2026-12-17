@@ -80,13 +80,16 @@ from isekai.pipeline.video import (
     Offer,
     Queued,
     Video,
+    _patched,
     again,
     compose,
     finish,
     offer,
+    pass_frames,
     publish,
     request,
     seconds_of,
+    segments_of,
     sentence,
 )
 from isekai.shared.finish import FADE
@@ -255,6 +258,63 @@ def test_video_oneway_graph_starts_at_the_still_alone() -> None:
     assert graph["kept"]["inputs"]["image"] == ["double", 0]
     assert graph["kept"]["inputs"]["length"] == 160
     assert graph["video"]["inputs"] == {"images": ["kept", 0], "fps": 32.0}
+
+
+# --- the length ----------------------------------------------------------------
+
+
+def _lengths(recipe: registry.Recipe, seconds: int, segment: int) -> dict[str, int]:
+    """Return each length role's frames in `recipe`'s graph patched for a segment."""
+    body: VideoRecord = {**_record(), "recipe": recipe.id, "seconds": seconds}
+    graph = _patched(recipe, body, "still.png", "42.video-1", segment)
+    roles = [role for role in ("loop", "kept", "unseamed") if role in recipe.nodes]
+    return {role: graph[recipe.node(role)]["inputs"]["length"] for role in roles}
+
+
+@pytest.mark.spec("video:length:a-pass-of-five-seconds-keeps-the-pinned-values")
+@pytest.mark.parametrize("name", registry.tracked_recipes())
+def test_a_pass_of_five_seconds_keeps_the_pinned_values(name: str) -> None:
+    recipe = registry.load_recipe(name)
+    committed = recipe.graph()
+    pinned = {"loop": 81, "kept": 160, "unseamed": 80}
+
+    lengths = _lengths(recipe, 5, 1)
+
+    assert lengths == {role: pinned[role] for role in lengths}
+    assert lengths == {
+        role: committed[recipe.node(role)]["inputs"]["length"] for role in lengths
+    }
+    # Only a recipe that closes a ring declares the frames before it.
+    assert ("unseamed" in recipe.nodes) == (name == RECIPE)
+
+
+@pytest.mark.spec("video:length:a-shorter-pass-follows-the-roles")
+@pytest.mark.parametrize("name", registry.tracked_recipes())
+def test_a_pass_sets_its_length_by_role(name: str) -> None:
+    recipe = registry.load_recipe(name)
+    ring = {"unseamed": 48} if name == RECIPE else {}
+
+    assert _lengths(recipe, 3, 1) == {"loop": 49, "kept": 96, **ring}
+    # A clip of 10 s is two passes of 5 s, so each holds the pinned lengths.
+    assert _lengths(recipe, 10, 1) == _lengths(recipe, 5, 1)
+    assert [segments_of(s) for s in range(LEAST, MOST + 1)] == [1] * 4 + [2] * 5
+    passes = [32, 48, 64, 80, 48, 56, 64, 72, 80]
+    assert [pass_frames(s) for s in range(LEAST, MOST + 1)] == passes
+    # Each segment's pass doubled is the whole clip at 32 frames a second.
+    for s in range(LEAST, MOST + 1):
+        assert segments_of(s) * 2 * pass_frames(s) == 32 * s
+
+
+@pytest.mark.spec("video:length:a-later-segment-keeps-one-frame-more")
+@pytest.mark.parametrize("name", registry.tracked_recipes())
+def test_a_later_segment_keeps_one_frame_more(name: str) -> None:
+    recipe = registry.load_recipe(name)
+    first = _lengths(recipe, 10, 1)
+
+    later = _lengths(recipe, 10, 2)
+
+    assert later["kept"] == 161
+    assert later == {**first, "kept": first["kept"] + 1}
 
 
 # --- the motions ---------------------------------------------------------------

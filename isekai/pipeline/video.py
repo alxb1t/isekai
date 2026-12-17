@@ -88,6 +88,8 @@ LEAST = 2
 MOST = 10
 LOOP_MOST = 5
 SEGMENT = 5
+# The frames a second a pass samples, which RIFE doubles to `FPS`.
+SAMPLED = FPS // 2
 # The fewest frames a clip is finished from, one past what a loop's fade takes. A
 # one-way clip is held to it too: a shorter one is broken either way.
 FEWEST = FADE + 1
@@ -206,6 +208,22 @@ def seconds_of(body: VideoRecord) -> int:
     return body.get("seconds", SECONDS)
 
 
+def segments_of(seconds: int) -> int:
+    """Return the passes a video of `seconds` is made in, each of at most `SEGMENT`.
+
+    e.g. 5 -> 1; 6 -> 2
+    """
+    return -(-seconds // SEGMENT)
+
+
+def pass_frames(seconds: int) -> int:
+    """Return the frames each pass of a video of `seconds` samples, an equal split.
+
+    e.g. 3 -> 48; 7 -> 56
+    """
+    return SAMPLED * seconds // segments_of(seconds)
+
+
 @dataclass(frozen=True)
 class Sampled:
     """What the endpoint gave a video: the clip, the graph's digest, the seconds."""
@@ -215,17 +233,27 @@ class Sampled:
     duration: float
 
 
-def _patched(recipe: Recipe, body: VideoRecord, still: str, prefix: str) -> Workflow:
-    """Return the recipe's graph with the still, the size, the prompt and seed set."""
+def _patched(
+    recipe: Recipe, body: VideoRecord, still: str, prefix: str, segment: int
+) -> Workflow:
+    """Return the recipe's graph with the still, size, length, prompt and seed set.
+
+    A later segment keeps one frame more, its start, which the join drops (D3).
+    e.g. 5 s, segment 1 -> loop 81, kept 160, a ring's unseamed 80
+    """
     graph = recipe.graph()
     width, height = body["size"]
+    frames = pass_frames(seconds_of(body))
 
     def patch(role: str, **inputs: object) -> None:
         graph[recipe.node(role)]["inputs"].update(inputs)
 
     patch("still", image=still)
     patch("half", width=width, height=height)
-    patch("loop", width=width, height=height)
+    patch("loop", width=width, height=height, length=frames + 1)
+    patch("kept", length=2 * frames + (1 if segment > 1 else 0))
+    if "unseamed" in recipe.nodes:
+        patch("unseamed", length=frames)
     patch("positive", text=body["prompt"])
     patch("sample_high", noise_seed=body["seed"])
     patch("sample_low", noise_seed=body["seed"])
@@ -245,13 +273,13 @@ def sample(
     """Run `video`'s graph on `client` and return the clip it gave, writing nothing.
 
     The source is uploaded with its metadata stripped, and the recipe's graph patched
-    with it, the size, the prompt, the seed and the output's name alone.
+    with it, the size, the length, the prompt, the seed and the output's name alone.
     e.g. 42.video-1, queued -> the clip's bytes, the graph's digest and 231.4 s
     """
     source = source_of(video, body)
     stem = video.clip.stem
     stored = client.upload_image(f"{stem}{source.suffix}", strip_metadata(source))
-    graph = _patched(load_recipe(body["recipe"]), body, stored, stem)
+    graph = _patched(load_recipe(body["recipe"]), body, stored, stem, 1)
     started = clock()
     clip = submit_and_wait(client, graph, poll, deadline)
     return Sampled(clip, graph_digest(graph), round(clock() - started, 1))

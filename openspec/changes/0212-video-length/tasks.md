@@ -5,7 +5,7 @@ The phases run from the record's seconds to the documents: the graph's length, t
 ## Progress
 
 - [x] 1 — `seconds` in the record, `--seconds` and its refusals, `--again` keeps it, the offer carries it · moderate
-- [ ] 2 — the graph's length by role in both recipes; both recipes re-pinned · hard
+- [x] 2 — the graph's length by role in both recipes; both recipes re-pinned · hard
 - [ ] 3 — the chain: segments in turn, each kept as `raw-<n>`, the last frame uploaded, resume, the join and its finish · hard
 - [ ] 4 — progress by segment, the quote by segments · moderate
 - [ ] 5 — ① the seconds field and its clamp, the shape line; the drawer's `running n/m` · moderate
@@ -28,13 +28,13 @@ The phases run from the record's seconds to the documents: the graph's length, t
 
 ## 2 — the graph's length by role in both recipes; both recipes re-pinned
 
-- [ ] 2.1 `REQUIRED_NODES` in `isekai/foundation/video.py` gains `kept`; `unseamed` stays an optional role ([D2](design.md#d2)).
+- [x] 2.1 `REQUIRED_NODES` in `isekai/foundation/video.py` gains `kept`; `unseamed` stays an optional role ([D2](design.md#d2)).
   Verify: `git grep -n -F 'kept' -- isekai/foundation/video.py` prints the tuple's line.
-- [ ] 2.2 `videos/loop-wan/video.json` names the roles `kept` and `unseamed`, and `videos/oneway-wan/video.json` the role `kept`, each at the node its graph holds; `videos/loop-wan/graph.json` and `videos/oneway-wan/graph.json` keep their lengths of 81, 160 and 80.
+- [x] 2.2 `videos/loop-wan/video.json` names the roles `kept` and `unseamed`, and `videos/oneway-wan/video.json` the role `kept`, each at the node its graph holds; `videos/loop-wan/graph.json` and `videos/oneway-wan/graph.json` keep their lengths of 81, 160 and 80.
   Verify: `git grep -n -F 'unseamed' -- videos/loop-wan/video.json` prints the role's line.
-- [ ] 2.3 `_patched` in `isekai/pipeline/video.py` takes the segment, and sets `loop` to the pass plus 1, `kept` to twice the pass and, for `loop-wan`, `unseamed` to the pass, by [D3](design.md#d3); add `pass_frames` and `segments_of`. `tests/test_video.py` gains `test_a_pass_of_five_seconds_keeps_the_pinned_values`, `test_a_pass_sets_its_length_by_role` and `test_a_later_segment_keeps_one_frame_more`, each marked with its spec key.
+- [x] 2.3 `_patched` in `isekai/pipeline/video.py` takes the segment, and sets `loop` to the pass plus 1, `kept` to twice the pass and, for `loop-wan`, `unseamed` to the pass, by [D3](design.md#d3); add `pass_frames` and `segments_of`. `tests/test_video.py` gains `test_a_pass_of_five_seconds_keeps_the_pinned_values`, `test_a_pass_sets_its_length_by_role` and `test_a_later_segment_keeps_one_frame_more`, each marked with its spec key.
   Verify: `uv run pytest tests/test_video.py -k "test_a_pass_of_five_seconds_keeps_the_pinned_values or test_a_pass_sets_its_length_by_role or test_a_later_segment_keeps_one_frame_more"` exits `0`.
-- [ ] 2.4 Set `VIDEO_PINNED` in `tests/test_flow.py` to the digests both changed manifests give, and rerun `uv run python -m tests.record`, which writes each recipe's digest.
+- [x] 2.4 Set `VIDEO_PINNED` in `tests/test_flow.py` to the digests both changed manifests give, and rerun `uv run python -m tests.record`, which writes each recipe's digest.
   Verify: `uv run pytest tests/test_flow.py -k test_video_pinned_every_tracked_recipe_matches_its_committed_digest` exits `0`.
 
 ## 3 — the chain: segments in turn, each kept as `raw-<n>`, the last frame uploaded, resume, the join and its finish
