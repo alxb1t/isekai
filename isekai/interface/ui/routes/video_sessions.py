@@ -37,7 +37,7 @@ from isekai.interface.ui.routes.table import Route, register
 from isekai.interface.ui.shapes_video import SessionVideo, VideoRow
 from isekai.interface.ui.surface import Surface
 from isekai.interface.ui.videos import source_edit
-from isekai.pipeline.video import Video
+from isekai.pipeline.video import Video, seconds_of, segments_of
 
 REOPEN = "close the video dialog and open it again"
 NOTHING_QUEUED = "No video is queued; queue one from a render's large view."
@@ -270,6 +270,7 @@ def _listed(
         motion=body["motion"],
         state="waiting",
         message=None,
+        segments=segments_of(seconds_of(body)),
     )
 
 

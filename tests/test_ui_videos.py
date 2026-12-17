@@ -26,6 +26,9 @@ from isekai.foundation.run import FRAME_NAME, Run, edit_files, open_run  # noqa:
 from isekai.interface.ui import HOST  # noqa: E402
 from isekai.interface.ui.app import create_app  # noqa: E402
 from isekai.interface.ui.jobs import Jobs  # noqa: E402
+from isekai.interface.ui.routes.video_sessions import (  # noqa: E402
+    _listed as session_listed,
+)
 from isekai.interface.ui.videos import (  # noqa: E402
     Listed,
     listed,
@@ -35,6 +38,7 @@ from isekai.interface.ui.videos import (  # noqa: E402
 from isekai.pipeline.caption import FakeReader  # noqa: E402
 from isekai.pipeline.generate import prepare  # noqa: E402
 from isekai.pipeline.review import approve, review  # noqa: E402
+from isekai.pipeline.video import videos_of  # noqa: E402
 from isekai.shared.vocabulary import Vocabulary  # noqa: E402
 from tests.conftest import snapshot  # noqa: E402
 from tests.fakes import FakeComfyClient  # noqa: E402
@@ -241,6 +245,35 @@ def test_listed_marks_a_video_with_no_record_damaged(tmp_path: Path) -> None:
 
     assert (only.k, only.state) == (3, "damaged")
     assert str(only.refusal).startswith("42.video-3.json: cannot be read")
+
+
+def _seconds(image: Path, k: int, seconds: int | None) -> None:
+    """Give video `k` of `image`'s group `seconds`, or no `seconds` key."""
+    record = image.parent / f"42.video-{k}.json"
+    body = read(record, VIDEO_FILE)
+    body.pop("seconds", None)
+    if seconds is not None:
+        body["seconds"] = seconds
+    replace(record, VIDEO_FILE, body)
+
+
+@pytest.mark.spec("ui:video-drawer:a-chains-tile-names-its-segment")
+def test_a_session_lists_a_chains_segments(tmp_path: Path) -> None:
+    image = _image(tmp_path)
+    asked = [10, 6, 3, None]
+    for k, seconds in enumerate(asked, start=1):
+        _queue(image, seed=k)
+        _seconds(image, k, seconds)
+
+    found = [
+        session_listed("b", video, video.read(), {})
+        for video in videos_of(tmp_path / "runs")
+    ]
+
+    # Ten and six seconds are two passes; three, and a record with none, one.
+    assert [one.get("segments") for one in found] == [2, 2, 1, 1]
+    assert {one["state"] for one in found} == {"waiting"}
+    assert {one.get("segment") for one in found} == {None}
 
 
 @dataclasses.dataclass(frozen=True)

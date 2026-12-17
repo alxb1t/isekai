@@ -30,7 +30,7 @@ from isekai.foundation.run import (
 from isekai.interface.wiring import Wiring
 from isekai.pipeline.edit import duration_of, pending, records
 from isekai.pipeline.generate import duration, shortfall
-from isekai.pipeline.video import videos_of
+from isekai.pipeline.video import seconds_of, segments_of, videos_of
 
 # A session's figures, and the least time an image is quoted at (D26).
 RENDER_CONFIG = REPOSITORY / "config" / "render.json"
@@ -168,7 +168,8 @@ def estimate_videos(
     """Return a video session's estimate and its limit, both in seconds.
 
     As `estimate`, keyed by runs root: the boot takes the models' landing too, and
-    each root's videos its recorded median or `per_video_s`, whichever is higher.
+    each root's segments, a video of one pass counting one, its recorded median or
+    `per_video_s`, whichever is higher.
     e.g. 2 videos, none recorded, boot 480, models 360, per video 360, teardown 120,
          factor 1.5 -> Estimate(1680.0, 2520, False)
     """
@@ -181,10 +182,12 @@ def estimate_videos(
 
 
 def recent_videos(runs: Path) -> list[float]:
-    """Return the seconds of the newest made videos under `runs`.
+    """Return the seconds a segment took in the newest made videos under `runs`.
 
     Newest first by when each record was written, so only those `RECENT` takes are
-    read. A damaged one is passed over: the session refuses it by its own row.
+    read. A damaged one is passed over: the session refuses it by its own row. A
+    video's duration is divided by its segments.
+    e.g. a 10 s video made in 900 s -> 450.0
     """
     found = [video.record for video in videos_of(runs) if video.record.is_file()]
     found.sort(key=lambda path: path.stat().st_mtime, reverse=True)
@@ -195,7 +198,7 @@ def recent_videos(runs: Path) -> list[float]:
         except Refusal:
             continue
         if body["outcome"] == "made" and "duration" in body:
-            taken.append(body["duration"])
+            taken.append(body["duration"] / segments_of(seconds_of(body)))
             if len(taken) == RECENT:
                 break
     return taken

@@ -20,6 +20,8 @@ its new digest.
   `<seed>.video-<k>.raw-<n>.mp4` before it is read, and a stopped session resumes at the first not kept (0212 D4).
 - The finish joins a chain's clips, each later one without its first frame, then matches the whole (0212 D5); the
   byte-writer guard names `keep` as the one writer of `isekai/pipeline/video.py` (0212 D9).
+- A chain says `segment n/of` on stderr and prints a `segment` line before each segment, and the app's job places the
+  running segment of its video (0212 D6). A video is quoted as its segments, a recorded duration taken a segment (0212 D7).
 
 ## [0.94.0] - 2026-12-17
 

@@ -61,6 +61,8 @@ from isekai.pipeline.video import (
     keep,
     last_frame,
     sample,
+    seconds_of,
+    segments_of,
     source_of,
     videos_of,
 )
@@ -152,8 +154,7 @@ def _session(
             left = "nothing left to render" if found.finish else "nothing queued"
             print(f"{left}; nothing was rented", file=wired.err)
             return 0
-        made = [video for video, _ in found.make]
-        rented = Rented(made, total, retry, ceiling_s)
+        rented = Rented(found.make, total, retry, ceiling_s)
         return _rented(rented, asked, wired, seams, steps)
 
 
@@ -189,14 +190,16 @@ class Price:
         return seconds / 3600 * self.hourly
 
 
-def priced(videos: Sequence[Video], ceiling_s: int) -> Price:
-    """Return the price of a video pod making `videos`, its models landed (D26).
+def priced(videos: Sequence[tuple[Video, VideoRecord]], ceiling_s: int) -> Price:
+    """Return the price of a video pod making `videos`, each with its record (D26).
 
-    Each runs root's videos take its recorded median or `per_video_s`; the verb and
-    the app's quote both price here.
+    Each runs root's segments take its recorded median a segment or `per_video_s`;
+    the verb and the app's quote both price here.
     """
     timing = load_timing()
-    held = Counter(video.run.path.parent for video in videos)
+    held: Counter[Path] = Counter()
+    for video, body in videos:
+        held[video.run.path.parent] += segments_of(seconds_of(body))
     guess = estimate_videos(
         held, {runs: recent_videos(runs) for runs in held}, timing, ceiling_s
     )
@@ -248,7 +251,7 @@ def found_videos(roots: Sequence[Path], without: Sequence[Path]) -> dict[Path, "
 def quoted(found: dict[Path, "Found"], seams: Seams) -> Quoted:
     """Return the quote of `found`, refused while the port or the codec refuses."""
     _ready(seams)
-    made = [video for one in found.values() for video, _ in one.make]
+    made = [pair for one in found.values() for pair in one.make]
     return Quoted(found, priced(made, gpu.bounds(VIDEO).ceiling_s))
 
 
@@ -338,9 +341,9 @@ def _made(video: Video) -> dict[str, object]:
 
 @dataclass(frozen=True)
 class Rented:
-    """The rented half's work: the videos, the free ones too, the retry, the ceiling."""
+    """The rented half's work: videos to make with records, the retry, the ceiling."""
 
-    videos: list[Video]
+    videos: list[tuple[Video, VideoRecord]]
     total: int
     retry: str
     ceiling_s: int
@@ -354,15 +357,16 @@ def _rented(
     The limit is `--limit`, or the estimate's; the price is at `video/gpunit.toml`'s
     `max_hourly` with the volume's rate, about at the estimate and at most at the limit.
     """
+    made = [video for video, _ in work.videos]
     held: dict[Path, list[Video]] = {}
-    for video in work.videos:
+    for video in made:
         held.setdefault(video.run.path.parent, []).append(video)
     price = priced(work.videos, work.ceiling_s)
     guess = price.estimate
     limit = asked.limit or guess.limit_s
     print(f"session limit {limit}s", file=wired.err)
     print(
-        f"{len(work.videos)} video(s), about {round(guess.seconds / 60)} min and "
+        f"{len(made)} video(s), about {round(guess.seconds / 60)} min and "
         f"${price.at(guess.seconds):.2f}, at most ${price.at(limit):.2f}",
         file=wired.err,
     )
@@ -393,7 +397,7 @@ def _rented(
         f"new session `{work.retry}` makes only the rest"
     )
     body = make_videos(
-        work.videos,
+        made,
         total=work.total,
         retry=work.retry,
         codec=seams.codec,
@@ -539,7 +543,14 @@ def make_videos(
         failed = False
         for video in videos:
             kept, refused = _segments(
-                client, video, video.read(), ran_on, codec=codec, unwritten=unwritten
+                client,
+                video,
+                video.read(),
+                ran_on,
+                codec=codec,
+                unwritten=unwritten,
+                say=say,
+                steps=steps,
             )
             if refused is not None:
                 not_sampled(video, kept, refused)
@@ -576,12 +587,15 @@ def _segments(
     *,
     codec: Codec,
     unwritten: Callable[[str, OSError], Refusal],
+    say: Callable[[str], None],
+    steps: Steps,
 ) -> tuple[VideoRecord, Refusal | None]:
     """Return the record as its segments left it, and the refusal that stopped one.
 
     Each segment from the first not kept is sampled from the last frame of the one
     before, read once it is kept, or from the still for the first, and kept (D4). A
-    disk that takes no clip or record ends the session, by `unwritten`.
+    disk that takes no clip or record ends the session, by `unwritten`. A chain
+    says each segment before it is asked for: on stderr by `say`, by a line of `steps`.
     e.g. a 10 s video holding raw-1 -> (its record once raw-2 is kept, None)
     """
     raws = video.raws(record)
@@ -591,6 +605,9 @@ def _segments(
     )
     for n in range(first, len(raws) + 1):
         raw = raws[n - 1]
+        if len(raws) > 1:
+            say(f"segment {n}/{len(raws)}")
+            steps.segment(_made(video), n, len(raws))
         try:
             start = last_frame(raws[n - 2], codec, record["size"]) if n > 1 else None
             sampled = sample(client, video, record, segment=n, start=start)

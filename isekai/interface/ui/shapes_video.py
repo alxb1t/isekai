@@ -5,13 +5,15 @@ them to `ui/src/wireVideo.ts`, which `ui/src/wire.ts` imports. No web framework 
 imported, as for `shapes.py`.
 """
 
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 
 class SessionVideo(TypedDict):
     """One video of a video session, as its job holds it.
 
     `name` is its source's, `edit` the bake it is made from, or None for the render.
+    `segments` is how many passes it is made in, and `segment` the one its child
+    reports running; a video of one pass reports none.
     """
 
     collection: str
@@ -26,6 +28,8 @@ class SessionVideo(TypedDict):
     motion: str | None
     state: Literal["waiting", "made", "failed"]
     message: str | None
+    segments: NotRequired[int]
+    segment: NotRequired[int]
 
 
 class VideoRow(TypedDict):

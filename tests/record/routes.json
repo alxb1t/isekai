@@ -857,6 +857,7 @@
               "name": "str",
               "run": "str",
               "seed": "str",
+              "segments": "int",
               "state": "str",
               "version": "int",
               "video": "int"

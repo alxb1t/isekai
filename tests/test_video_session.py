@@ -67,6 +67,7 @@ from isekai.interface.video_session import (
     VIDEO_PORT,
     found_videos,
     make_videos,
+    priced,
     run_video_session,
     video_pod,
 )
@@ -1112,6 +1113,57 @@ def test_chain_of_five_seconds_is_one_pass(tmp_path: Path) -> None:
     assert video.read()["outcome"] == "made"
 
 
+class Telling(Endpoint):
+    """An `Endpoint` noting, at each graph it is given, the segment lines printed."""
+
+    def __init__(self, out: io.StringIO) -> None:
+        super().__init__()
+        self.out = out
+        self.told: list[int] = []
+
+    def submit(self, workflow: Workflow) -> str:
+        self.told.append(self.out.getvalue().count('"step": "segment"'))
+        return super().submit(workflow)
+
+
+def _segment_lines(out: io.StringIO) -> list[dict[str, Any]]:
+    lines = [progress_line(line) for line in out.getvalue().splitlines()]
+    return [line for line in lines if line and line.get("step") == "segment"]
+
+
+def _segments_said(err: io.StringIO) -> list[str]:
+    return [line for line in err.getvalue().splitlines() if line.startswith("segment")]
+
+
+@pytest.mark.spec("video:record:a-segment-is-reported")
+def test_chain_reports_its_segment(tmp_path: Path) -> None:
+    runs, video = _chain(tmp_path)
+    out = io.StringIO()
+    client = Telling(out)
+    session = Making(runs, client, Ending(), out=out)
+
+    assert session.run([video]) == 0
+
+    lines = _segment_lines(out)
+    assert [(one["n"], one["of"], one["video"]) for one in lines] == [
+        (1, 2, 1),
+        (2, 2, 1),
+    ]
+    assert all("state" not in one for one in lines)
+    assert [one["seed"] for one in lines] == ["42", "42"]
+    # Each line is printed before the graph of its segment is given.
+    assert client.told == [1, 2]
+    assert _segments_said(session.err) == ["segment 1/2", "segment 2/2"]
+    # The twin: a clip of one pass has none.
+    one_runs, one_video = _chain(tmp_path / "one", seconds=5)
+    quiet = Making(one_runs, Endpoint(), Ending())
+
+    assert quiet.run([one_video]) == 0
+
+    assert _segment_lines(quiet.out) == []
+    assert _segments_said(quiet.err) == []
+
+
 @pytest.mark.spec("video:session:a-chain-short-of-a-segment-is-made")
 def test_chain_a_short_chain_is_made(tmp_path: Path) -> None:
     runs, video = _chain(tmp_path)
@@ -1185,6 +1237,39 @@ def test_estimate_reads_the_newest_made_videos_alone(tmp_path: Path) -> None:
     got = recent_videos(runs)
 
     assert got == [100.0 * k for k in range(RECENT + 1, 1, -1)]
+
+
+@pytest.mark.spec("video:limit:a-long-video-is-quoted-by-its-segments")
+def test_a_long_video_is_quoted_by_its_segments(tmp_path: Path) -> None:
+    runs = tmp_path / "b" / "runs"
+    group = _group(runs)
+    long = _video(group, k=1, recipe="oneway-wan", seconds=10, prompt="far")
+    short = _video(group, k=2, recipe="oneway-wan", seconds=3, prompt="near")
+    old = _video(group, k=3, prompt="no seconds recorded")
+
+    quote = priced([(long, long.read()), (short, short.read())], 7200)
+
+    # 1.5 x (boot 480 + models 360 + 3 segments x 360 + teardown 120)
+    assert quote.estimate == Estimate(2040.0, 3060, False)
+    assert priced([(old, old.read())], 7200).estimate == Estimate(1320.0, 1980, False)
+
+    # A made video's duration is taken a segment: 900 s of 2 segments is 450 s.
+    _made(
+        _video(group, k=4, recipe="oneway-wan", seconds=10, prompt="a"),
+        "made",
+        900,
+        1000,
+    )
+    _made(_video(group, k=5, prompt="b"), "made", 300.0, 2000)
+
+    assert recent_videos(runs) == [300.0, 450.0]
+    # The median is 375 s a segment, above the configured 360 s: 2 segments at it.
+    queued = _video(group, k=6, recipe="oneway-wan", seconds=10, prompt="c")
+    assert priced([(queued, queued.read())], 7200).estimate.seconds == 1710.0
+    # The twin: a segment's median below the configured time counts as the configured.
+    _made(_video(group, k=7, prompt="d"), "made", 100.0, 3000)
+    _made(_video(group, k=8, prompt="e"), "made", 100.0, 3001)
+    assert priced([(queued, queued.read())], 7200).estimate.seconds == 1680.0
 
 
 # --- render --videos: the free pass ---------------------------------------------

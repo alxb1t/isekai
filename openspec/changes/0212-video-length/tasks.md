@@ -7,7 +7,7 @@ The phases run from the record's seconds to the documents: the graph's length, t
 - [x] 1 — `seconds` in the record, `--seconds` and its refusals, `--again` keeps it, the offer carries it · moderate
 - [x] 2 — the graph's length by role in both recipes; both recipes re-pinned · hard
 - [x] 3 — the chain: segments in turn, each kept as `raw-<n>`, the last frame uploaded, resume, the join and its finish · hard
-- [ ] 4 — progress by segment, the quote by segments · moderate
+- [x] 4 — progress by segment, the quote by segments · moderate
 - [ ] 5 — ① the seconds field and its clamp, the shape line; the drawer's `running n/m` · moderate
 - [ ] 6 — the documents: D78, J10 in `ui/design/spec.md`, the operator's pages · moderate
 
@@ -58,13 +58,13 @@ The phases run from the record's seconds to the documents: the graph's length, t
 
 ## 4 — progress by segment, the quote by segments
 
-- [ ] 4.1 `isekai/interface/progress.py`: `StepName` gains `segment`, and `Steps.segment` prints the line of [D6](design.md#d6), whose keys are `n`, `of` and the video's names, with no `state`. `tests/test_progress.py` gains `test_a_segment_line_names_its_place`.
+- [x] 4.1 `isekai/interface/progress.py`: `StepName` gains `segment`, and `Steps.segment` prints the line of [D6](design.md#d6), whose keys are `n`, `of` and the video's names, with no `state`. `tests/test_progress.py` gains `test_a_segment_line_names_its_place`.
   Verify: `uv run pytest tests/test_progress.py -k test_a_segment_line_names_its_place` exits `0`.
-- [ ] 4.2 `make_videos` in `isekai/interface/video_session.py` says `segment n/of` on stderr and calls `Steps.segment` before each segment of a chain, and none for a one-pass clip. `tests/test_video_session.py` gains `test_chain_reports_its_segment`.
+- [x] 4.2 `make_videos` in `isekai/interface/video_session.py` says `segment n/of` on stderr and calls `Steps.segment` before each segment of a chain, and none for a one-pass clip. `tests/test_video_session.py` gains `test_chain_reports_its_segment`.
   Verify: `uv run pytest tests/test_video_session.py -k test_chain_reports_its_segment` exits `0`.
-- [ ] 4.3 `SessionVideo` in `isekai/interface/ui/shapes_video.py` gains optional `segments` and `segment`; `_listed` in `isekai/interface/ui/routes/video_sessions.py` sets `segments` from the record's seconds; `take` in `isekai/interface/ui/session_job.py` sets the segment of the first waiting video the line names, sets no step, and `moved` clears it; `_raw` and `rents` ask for every raw clip. Run `uv run python -m tools.derive_wire`. `tests/test_ui_jobs.py` gains `test_video_job_a_segment_line_names_the_running_segment`; `tests/test_ui_videos.py` gains `test_a_session_lists_a_chains_segments`.
+- [x] 4.3 `SessionVideo` in `isekai/interface/ui/shapes_video.py` gains optional `segments` and `segment`; `_listed` in `isekai/interface/ui/routes/video_sessions.py` sets `segments` from the record's seconds; `take` in `isekai/interface/ui/session_job.py` sets the segment of the first waiting video the line names, sets no step, and `moved` clears it; `_raw` and `rents` ask for every raw clip. Run `uv run python -m tools.derive_wire`. `tests/test_ui_jobs.py` gains `test_video_job_a_segment_line_names_the_running_segment`; `tests/test_ui_videos.py` gains `test_a_session_lists_a_chains_segments`.
   Verify: `uv run pytest tests/test_ui_jobs.py -k test_video_job_a_segment_line_names_the_running_segment` exits `0`.
-- [ ] 4.4 `priced` in `isekai/interface/video_session.py` takes each video with its record and counts its segments per runs root, and `recent_videos` in `isekai/interface/plan.py` divides a made video's duration by its segments ([D7](design.md#d7)); its callers `quoted` and `_rented` pass the records. `tests/test_video_session.py` gains `test_a_long_video_is_quoted_by_its_segments`.
+- [x] 4.4 `priced` in `isekai/interface/video_session.py` takes each video with its record and counts its segments per runs root, and `recent_videos` in `isekai/interface/plan.py` divides a made video's duration by its segments ([D7](design.md#d7)); its callers `quoted` and `_rented` pass the records. `tests/test_video_session.py` gains `test_a_long_video_is_quoted_by_its_segments`.
   Verify: `uv run pytest tests/test_video_session.py -k test_a_long_video_is_quoted_by_its_segments` exits `0`.
 
 ## 5 — ① the seconds field and its clamp, the shape line; the drawer's `running n/m`
