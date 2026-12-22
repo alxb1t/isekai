@@ -5,7 +5,7 @@ The phases: the grid roles and their patch, the checkpoint in the models manifes
 ## Progress
 
 - [x] 1 — the roles `grid_down` and `grid_up`, their dials, patched from the photograph's size · hard
-- [ ] 2 — Nova Pixels in the models manifest and its deriver, the image record re-derived, `boot_s` 600 · moderate
+- [x] 2 — Nova Pixels in the models manifest and its deriver, the image record re-derived, `boot_s` 600 · moderate
 - [ ] 3 — the flow `summon-pixel-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub · moderate
 - [ ] 4 — the documents: the guide, the operator's pages · moderate
 
@@ -30,18 +30,18 @@ The phases: the grid roles and their patch, the checkpoint in the models manifes
 
 ## 2 — Nova Pixels in the models manifest and its deriver, the image record re-derived, `boot_s` 600
 
-- [ ] 2.1 **HALT CHECK** The manifest holds no pixel checkpoint yet.
+- [x] 2.1 **HALT CHECK** The manifest holds no pixel checkpoint yet.
   Verify: `git grep -c novaPixelsXL_v30 -- config/models.json` exits `1` and prints nothing.
-- [ ] 2.2 In `config/models.json` add the entry of `checkpoints/novaPixelsXL_v30.safetensors` of [D8](design.md#d8) and [D24](design.md#d24), and in `SPECS` of `tools/derive_manifest.py` its `Spec`, each after the entries `style-models` added, with the dest, digest, size and sources the row gives.
+- [x] 2.2 In `config/models.json` add the entry of `checkpoints/novaPixelsXL_v30.safetensors` of [D8](design.md#d8) and [D24](design.md#d24), and in `SPECS` of `tools/derive_manifest.py` its `Spec`, each after the entries `style-models` added, with the dest, digest, size and sources the row gives.
   Verify: `grep -c 'checkpoints/novaPixelsXL_v30.safetensors' config/models.json` prints `1`.
-- [ ] 2.3 In `tests/test_manifest.py` rewrite `test_the_manifest_declares_exactly_one_base_checkpoint` as `test_the_manifest_declares_the_base_checkpoint_once` per [D28](design.md#d28): the base's entry, by its dest, is declared once; its `spec_exempt` reason becomes `structural: the one-path rule, not a provisioning scenario: the base is declared once`.
+- [x] 2.3 In `tests/test_manifest.py` rewrite `test_the_manifest_declares_exactly_one_base_checkpoint` as `test_the_manifest_declares_the_base_checkpoint_once` per [D28](design.md#d28): the base's entry, by its dest, is declared once; its `spec_exempt` reason becomes `structural: the one-path rule, not a provisioning scenario: the base is declared once`.
   Make `test_the_base_checkpoint_carries_the_digest_its_publisher_states` pick the base's entry by its dest, not by unpacking the only entry.
   Verify: `uv run pytest tests/test_manifest.py -k "base_checkpoint"` exits `0`.
-- [ ] 2.4 Add `test_the_pixel_checkpoint_has_two_sources_and_its_digest` to `tests/test_manifest.py`, which reads the entry by its dest and holds its digest, its size and each source's revision and file to the row, binding `model-provisioning:checkpoints:a-checkpoint-a-choice-names-has-two-sources`.
+- [x] 2.4 Add `test_the_pixel_checkpoint_has_two_sources_and_its_digest` to `tests/test_manifest.py`, which reads the entry by its dest and holds its digest, its size and each source's revision and file to the row, binding `model-provisioning:checkpoints:a-checkpoint-a-choice-names-has-two-sources`.
   Verify: `uv run pytest tests/test_manifest.py -k "pixel_checkpoint"` exits `0`.
-- [ ] 2.5 Re-derive `config/image.json` with `uv run python -m tools.image_record`; no other frozen file moves.
+- [x] 2.5 Re-derive `config/image.json` with `uv run python -m tools.image_record`; no other frozen file moves.
   Verify: `uv run pytest tests/test_infra.py` exits `0`.
-- [ ] 2.6 In `config/render.json` set `"boot_s": 600`, where it was 480 ([D17](design.md#d17)).
+- [x] 2.6 In `config/render.json` set `"boot_s": 600`, where it was 480 ([D17](design.md#d17)).
   Verify: `grep -c '"boot_s": 600' config/render.json` prints `1`.
 
 ## 3 — the flow `summon-pixel-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub

@@ -47,6 +47,8 @@ its new digest.
   (0214 D14).
 - A flow may declare the grid roles `grid_down` and `grid_up`, both or neither; a render scales the decode down to the
   canvas over `grid_cell` by `grid_method` and back up, and refuses an uneven cell or an unknown method (0215 D20, D21).
+- The models manifest gains the checkpoint `novaPixelsXL_v30.safetensors` with two pinned sources, and
+  `config/image.json` follows it; a render's `boot_s` is 600, for the window's longer first boot (0215 D8, D17, D24).
 
 ## [0.95.0] - 2026-12-17
 

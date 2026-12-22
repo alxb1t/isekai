@@ -1529,9 +1529,10 @@ def test_a_confirmation_shorter_than_the_quote_now_gives_is_refused(
 
     # An approval made while the dialog is open adds an image the limit may not show.
     _approved(folder, "beatrix.jpg", FLOW, schema, vocabulary)
+    now = client.post("/api/render/quote", json=asked).json()["estimate"]["limit_s"]
     grown = client.post(
         "/api/render",
-        json={**asked, "keep_open": False, "limit_s": shown, "images": 1, "bakes": 0},
+        json={**asked, "keep_open": False, "limit_s": now, "images": 1, "bakes": 0},
     )
 
     assert grown.status_code == 409
