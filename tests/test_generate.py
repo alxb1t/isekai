@@ -1867,6 +1867,25 @@ def test_a_flow_with_no_grid_nodes_builds_as_it_did(tmp_path: Path) -> None:
     assert graph[GRID_UP] == before[GRID_UP]
 
 
+@pytest.mark.spec("image-generation:pixel:it-builds-its-grid-from-the-photographs-size")
+def test_the_nova_flow_builds_its_grid_from_the_photographs_size(
+    tmp_path: Path,
+) -> None:
+    flow = load_flow("summon-pixel-ill")
+    photo = _photo_of(tmp_path)
+    width, height = photo_resolution(photo)
+
+    graph = build_graph(flow, photo, None, PROMPT, 7)
+
+    down = graph[flow.node("grid_down")]["inputs"]
+    assert (down["width"], down["height"]) == (width // 8, height // 8)
+    assert down["upscale_method"] == "area"
+    up = graph[flow.node("grid_up")]["inputs"]
+    assert (up["width"], up["height"]) == (width, height)
+    assert up["upscale_method"] == "nearest-exact"
+    assert graph["1"]["inputs"]["ckpt_name"] == "novaPixelsXL_v30.safetensors"
+
+
 # --- what a prompt and a render record ----------------------------------------
 
 

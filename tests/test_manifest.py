@@ -12,6 +12,7 @@ from isekai.boundary.provision import (
     mirror_entries_without_an_alternate,
     sources_on_a_mutable_ref,
 )
+from isekai.foundation.flow import load_flow, tracked_flows
 from tools.derive_manifest import civitai_file
 
 
@@ -242,6 +243,38 @@ def test_the_pixel_checkpoint_has_two_sources_and_its_digest(
     assert mirror_entries_without_an_alternate(only_nova) == []
     del entry["sources"][1:]
     assert mirror_entries_without_an_alternate(only_nova) == [NOVA_DEST]
+
+
+def _unnamed_checkpoints(manifest: Manifest) -> list[str]:
+    """Return the checkpoint dests beyond the base that no tracked flow's choice names.
+
+    e.g. `["checkpoints/stray.safetensors"]` for an entry no flow offers.
+    """
+    named = {
+        f"checkpoints/{choice.checkpoint}"
+        for name in tracked_flows()
+        for choice in load_flow(name).model_choices
+        if choice.checkpoint is not None
+    }
+    return sorted(
+        entry["dest"]
+        for entry in _checkpoints(manifest)
+        if entry["dest"] != WAI_DEST and entry["dest"] not in named
+    )
+
+
+@pytest.mark.spec(
+    "model-provisioning:checkpoints:a-checkpoint-no-flow-names-is-refused"
+)
+def test_every_checkpoint_beyond_the_base_is_named_by_a_flows_choice(
+    manifest: Manifest,
+) -> None:
+    assert _unnamed_checkpoints(manifest) == []
+
+    (nova,) = [entry for entry in _checkpoints(manifest) if entry["dest"] == NOVA_DEST]
+    stray = "checkpoints/stray.safetensors"
+    manifest["entries"].append({**nova, "dest": stray})
+    assert _unnamed_checkpoints(manifest) == [stray]
 
 
 # --- the trust root, derived rather than transcribed ---

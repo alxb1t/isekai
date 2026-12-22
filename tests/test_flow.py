@@ -73,6 +73,9 @@ PINNED: dict[str, str] = {
     "summon-gothic-ill": (
         "834ff82a1581411ade17a03f096e8066b1f975b1c238820e2f722f7704de293e"
     ),
+    "summon-pixel-ill": (
+        "a4d05c9e81f8be55640b155bcb3e9bbc405d9ffaaa27413b468cbadd052fac00"
+    ),
     "summon-semireal-anime-wai": (
         "933091d7963953a7279d2dc38a931dd32925f45471018fa8b96e63c96fbd90dd"
     ),
@@ -1606,6 +1609,130 @@ def test_the_gothic_manifest_differs_only_in_its_style(tmp_path: Path) -> None:
     document["dials"]["identity_cn_strength"] = 0.5
     (ours / MANIFEST_NAME).write_text(json.dumps(document, indent=2) + "\n")
     assert _gothic_differences(ours, subject) == [MANIFEST_NAME]
+
+
+# --- the pixel flow is the vivid flow without its hires pass, snapped to a grid -
+
+PIXEL = "summon-pixel-ill"
+VIVID = "summon-vivid-anime-wai"
+HIRES_NODES = ("30", "31", "32", "33", "34", "35")
+PIXEL_DIALS = ("ip_weight", "hires_scale", "hires_steps", "hires_denoise")
+PIXEL_GRID_DIALS = ("grid_cell", "grid_method")
+PIXEL_PROMPT = ("prefix", "trailer", "negative")
+PIXEL_KEYS = ("nodes", "models", "model_choices")
+
+
+def _saved(graph: dict[str, Any]) -> str:
+    """Return the id of the graph's save node."""
+    return next(
+        node for node, entry in graph.items() if entry["class_type"] == "SaveImage"
+    )
+
+
+def _pixel_graph_differs(pixel_dir: Path, vivid_dir: Path) -> bool:
+    """Return whether the graph differs from the vivid flow's beyond its grid.
+
+    Set aside: the hires nodes, the two grid nodes, the checkpoint's file name and
+    the save node's source.
+    """
+    ours = json.loads((pixel_dir / GRAPH_NAME).read_text())
+    theirs = json.loads((vivid_dir / GRAPH_NAME).read_text())
+    nodes = _manifest_without(pixel_dir)["nodes"]
+    for node in (nodes["grid_down"], nodes["grid_up"]):
+        ours.pop(node)
+    for node in HIRES_NODES:
+        theirs.pop(node)
+    checkpoint = nodes["checkpoint"]
+    ours[checkpoint]["inputs"]["ckpt_name"] = theirs[checkpoint]["inputs"]["ckpt_name"]
+    ours[_saved(ours)]["inputs"]["images"] = theirs[_saved(theirs)]["inputs"]["images"]
+    return ours != theirs
+
+
+def _pixel_manifest(directory: Path) -> dict:
+    """Return a manifest without the keys the pixel flow sets aside."""
+    document = _manifest_without(directory)
+    for key in PIXEL_DIALS + PIXEL_GRID_DIALS:
+        document["dials"].pop(key, None)
+    for key in PIXEL_PROMPT:
+        document["prompt"].pop(key)
+    for key in PIXEL_KEYS:
+        document.pop(key)
+    return document
+
+
+def _pixel_differences(pixel_dir: Path, vivid_dir: Path) -> list[str]:
+    """Return the files separating the pixel flow from the vivid flow.
+
+    e.g. `["schema.json"]` when the schema differs by a byte.
+    """
+    differing = []
+    if (pixel_dir / SCHEMA_NAME).read_bytes() != (vivid_dir / SCHEMA_NAME).read_bytes():
+        differing.append(SCHEMA_NAME)
+    if _pixel_graph_differs(pixel_dir, vivid_dir):
+        differing.append(GRAPH_NAME)
+    if _pixel_manifest(pixel_dir) != _pixel_manifest(vivid_dir):
+        differing.append(MANIFEST_NAME)
+    return differing
+
+
+@pytest.mark.spec("image-generation:pixel:the-schema-equals-the-vivid-flows")
+def test_the_pixel_schema_equals_the_vivid_flows(tmp_path: Path) -> None:
+    ours, subject = _pair(tmp_path, PIXEL, VIVID)
+    assert _pixel_differences(ours, subject) == []
+
+    (ours / SCHEMA_NAME).write_text("{}\n")
+    assert _pixel_differences(ours, subject) == [SCHEMA_NAME]
+
+
+@pytest.mark.spec("image-generation:pixel:the-graph-differs-only-in-the-grid")
+def test_the_pixel_graph_differs_only_in_the_grid(tmp_path: Path) -> None:
+    ours, subject = _pair(tmp_path, PIXEL, VIVID)
+    tracked = load_flow(PIXEL)
+    graph = tracked.graph()
+    saved = graph[_saved(graph)]["inputs"]["images"][0]
+    snapped = graph[saved]["inputs"]["image"][0]
+    decoded = graph[snapped]["inputs"]["image"][0]
+    assert _pixel_differences(ours, subject) == []
+    assert (saved, snapped) == (tracked.nodes["grid_up"], tracked.nodes["grid_down"])
+    assert graph[decoded]["class_type"] == "VAEDecode"
+    assert graph[decoded]["inputs"]["samples"][0] == tracked.nodes["sampler"]
+
+    graph[tracked.nodes["sampler"]]["inputs"]["steps"] = 99
+    (ours / GRAPH_NAME).write_text(json.dumps(graph, indent=2) + "\n")
+    assert _pixel_differences(ours, subject) == [GRAPH_NAME]
+
+
+@pytest.mark.spec("image-generation:pixel:the-manifest-differs-only-in-its-look")
+def test_the_pixel_manifest_differs_only_in_its_look(tmp_path: Path) -> None:
+    ours, subject = _pair(tmp_path, PIXEL, VIVID)
+    tracked = load_flow(PIXEL)
+    assert _pixel_differences(ours, subject) == []
+    assert tracked.dials["ip_weight"] == 0.9
+    assert tracked.dials["grid_cell"] == 8
+    assert tracked.dials["grid_method"] == "area"
+
+    document = json.loads((ours / MANIFEST_NAME).read_text())
+    document["dials"]["identity_cn_strength"] = 0.5
+    (ours / MANIFEST_NAME).write_text(json.dumps(document, indent=2) + "\n")
+    assert _pixel_differences(ours, subject) == [MANIFEST_NAME]
+
+
+@pytest.mark.spec(
+    "image-generation:pixel:it-offers-the-one-model-and-holds-its-checkpoint"
+)
+def test_the_pixel_flow_offers_the_one_model_and_holds_its_checkpoint() -> None:
+    tracked = load_flow(PIXEL)
+    held = {model.dest for model in tracked.models}
+    checkpoint = tracked.choice(None).checkpoint
+
+    assert tracked.choice_ids == ("nova",)
+    assert checkpoint == "novaPixelsXL_v30.safetensors"
+    assert _graph_disagrees(tracked) == []
+    assert _undeclared_choice_files(tracked) == []
+    assert f"checkpoints/{checkpoint}" in held
+    assert "checkpoints/waiIllustriousSDXL_v170.safetensors" not in held
+    assert "upscale_models/RealESRGAN_x4plus_anime_6B.pth" not in held
+    assert not {"hires_resize", "hires_sampler"} & set(tracked.nodes)
 
 
 # --- an edit -------------------------------------------------------------------
