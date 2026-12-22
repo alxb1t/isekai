@@ -53,6 +53,8 @@ its new digest.
   on the Nova Pixels checkpoint, snapped to a grid, offered in the hub (0215 D15, D16, D22, D23, D25).
 - A checkpoint beyond the base that no flow's choice names fails the suite (0215 D28).
 - The guide, the README's tree and the data-flow page name `summon-pixel-ill` and the grid roles with their dials.
+- New `config/civitai_models.json` declares the two Civitai files by destination, digest, size and ids, and a flow's
+  files are held to it or to the models manifest, never both (0216 D8, D14, D15, D27).
 
 ## [0.95.0] - 2026-12-17
 

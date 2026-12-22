@@ -17,6 +17,7 @@ import pytest
 from isekai.boundary.provision import VOCABULARY_MANIFEST_PATH
 from isekai.foundation import edit as registry
 from isekai.foundation import video as videos
+from isekai.foundation.civitai import civitai_dest, load_civitai_models
 from isekai.foundation.flow import (
     GRAPH_NAME,
     KNOWN,
@@ -261,18 +262,28 @@ def test_the_manifest_declares_the_version_of_its_own_format(flow: Flow) -> None
 
 @pytest.mark.spec("image-generation:manifest:tracked-flows-are-gate-checked")
 def test_every_model_a_flow_declares_has_a_manifest_entry() -> None:
-    from isekai.boundary.provision import load_manifest
-
-    declared = {entry["dest"] for entry in load_manifest()["entries"]}
+    declared = set(_declared())
     for name in tracked_flows():
         assert {model.dest for model in load_flow(name).models} <= declared
 
 
-def _manifest_digests() -> dict[str, str]:
-    """Return the provisioning manifest's destination-to-digest map."""
+def _declared() -> dict[str, str]:
+    """Return each destination either manifest declares, with its digest."""
     from isekai.boundary.provision import load_manifest
 
-    return {entry["dest"]: entry["sha256"] for entry in load_manifest()["entries"]}
+    models = {entry["dest"]: entry["sha256"] for entry in load_manifest()["entries"]}
+    civitai = {file.dest: file.sha256 for file in load_civitai_models()}
+    return models | civitai
+
+
+@pytest.mark.spec("model-provisioning:civitai:no-file-is-declared-in-both-manifests")
+def test_no_file_is_declared_in_both_manifests() -> None:
+    from isekai.boundary.provision import load_manifest
+
+    models = {entry["dest"] for entry in load_manifest()["entries"]}
+    civitai = {file.dest for file in load_civitai_models()}
+
+    assert models & civitai == set()
 
 
 @pytest.mark.spec("image-generation:manifest:flow-pins-its-models-by-digest")
@@ -280,7 +291,7 @@ def test_every_model_a_flow_declares_carries_the_manifests_digest_for_it() -> No
     # A destination path does not pin bytes. Re-pinning a checkpoint would
     # otherwise make an existing flow identifier render differently with the gate
     # green, on the 6.9 GB that decides what the image looks like.
-    digests = _manifest_digests()
+    digests = _declared()
     for name in tracked_flows():
         flow = load_flow(name)
         assert flow.models
@@ -299,12 +310,30 @@ def test_a_flow_whose_model_digest_disagrees_fails_naming_the_flow(
     document = json.loads((root / "summon-anime-wai" / MANIFEST_NAME).read_text())
     document["models"][0]["sha256"] = "0" * 64
     (root / "summon-anime-wai" / MANIFEST_NAME).write_text(json.dumps(document))
-    digests = _manifest_digests()
+    digests = _declared()
 
     flow = load_flow("summon-anime-wai", root)
     wrong = [model.dest for model in flow.models if model.sha256 != digests[model.dest]]
 
     assert wrong == [flow.models[0].dest]
+
+
+@pytest.mark.spec("image-generation:manifest:flow-pins-its-models-by-digest")
+def test_a_flow_whose_civitai_digest_disagrees_fails_naming_the_flow(
+    tmp_path: Path,
+) -> None:
+    civitai = load_civitai_models()[0]
+    root = _scratch(tmp_path)
+    manifest = root / "summon-anime-wai" / MANIFEST_NAME
+    document = json.loads(manifest.read_text())
+    document["models"].append({"dest": civitai.dest, "sha256": "0" * 64})
+    manifest.write_text(json.dumps(document))
+    digests = _declared()
+
+    flow = load_flow("summon-anime-wai", root)
+    wrong = [model.dest for model in flow.models if model.sha256 != digests[model.dest]]
+
+    assert wrong == [civitai.dest]
 
 
 @pytest.mark.spec("image-generation:manifest:tracked-flows-are-gate-checked")
@@ -322,6 +351,7 @@ def test_every_model_a_flows_graph_needs_is_declared_by_that_flow() -> None:
     )
 
     manifest = load_manifest()
+    civitai = load_civitai_models()
     for name in tracked_flows():
         flow = load_flow(name)
         graph = flow.graph()
@@ -334,7 +364,7 @@ def test_every_model_a_flows_graph_needs_is_declared_by_that_flow() -> None:
         assert needed
         pinned = {model.dest for model in flow.models}
         for filename in needed:
-            dest = manifest_dest(filename, manifest)
+            dest = manifest_dest(filename, manifest) or civitai_dest(filename, civitai)
             assert dest is not None, filename
             assert dest in pinned, filename
 
@@ -992,7 +1022,6 @@ def _offering(
 @pytest.mark.spec("image-generation:models:an-unsafe-or-repeated-id-is-refused")
 @pytest.mark.spec("image-generation:models:a-choice-needing-a-missing-role-is-refused")
 @pytest.mark.spec("image-generation:models:a-choice-dial-the-flow-lacks-is-refused")
-@pytest.mark.spec("image-generation:models:a-lora-flow-needs-a-lora-in-each-choice")
 @pytest.mark.parametrize(
     ("choices", "roles", "named"),
     [
@@ -1066,7 +1095,6 @@ def test_a_choice_that_cannot_resolve_is_refused_at_load(
 
 
 @pytest.mark.spec("image-generation:models:a-choice-needing-a-missing-role-is-refused")
-@pytest.mark.spec("image-generation:models:a-lora-flow-needs-a-lora-in-each-choice")
 def test_a_choice_naming_only_what_its_flow_declares_loads(tmp_path: Path) -> None:
     """The twin: every refusal above holds its fire for a choice that resolves."""
     full = {
@@ -1265,7 +1293,8 @@ def _undeclared_choice_files(flow: Flow) -> list[str]:
     from isekai.boundary.provision import load_manifest, manifest_dest
 
     manifest = load_manifest()
-    digests = _manifest_digests()
+    civitai = load_civitai_models()
+    digests = _declared()
     pinned = {model.dest: model.sha256 for model in flow.models}
     named = [
         name for choice in flow.model_choices for name in _choice_files(choice).values()
@@ -1273,7 +1302,8 @@ def _undeclared_choice_files(flow: Flow) -> list[str]:
     return sorted(
         name
         for name in set(named)
-        if (dest := manifest_dest(name, manifest)) is None
+        if (dest := manifest_dest(name, manifest) or civitai_dest(name, civitai))
+        is None
         or pinned.get(dest) != digests[dest]
     )
 
@@ -1295,6 +1325,9 @@ def test_the_graph_holds_the_default_choices_files(tmp_path: Path) -> None:
 @pytest.mark.spec("image-generation:models:the-graph-holds-the-default-choices-files")
 @pytest.mark.spec(
     "model-provisioning:loras:every-file-a-choice-names-is-in-the-manifest"
+)
+@pytest.mark.spec(
+    "model-provisioning:civitai:a-file-a-choice-names-is-held-to-a-manifest-and-its-flow"
 )
 def test_every_file_a_choice_names_is_declared_by_the_flow_and_the_manifest(
     tmp_path: Path,
@@ -1717,9 +1750,7 @@ def test_the_pixel_manifest_differs_only_in_its_look(tmp_path: Path) -> None:
     assert _pixel_differences(ours, subject) == [MANIFEST_NAME]
 
 
-@pytest.mark.spec(
-    "image-generation:pixel:it-offers-the-one-model-and-holds-its-checkpoint"
-)
+@pytest.mark.spec_exempt("structural: the pixel flow's one model and its checkpoint")
 def test_the_pixel_flow_offers_the_one_model_and_holds_its_checkpoint() -> None:
     tracked = load_flow(PIXEL)
     held = {model.dest for model in tracked.models}

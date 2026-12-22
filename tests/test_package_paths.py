@@ -26,7 +26,7 @@ import pytest
 
 from evaluation import eval_models
 from isekai.boundary import pod_start, provision, unpack
-from isekai.foundation import caption_config, edit, flow, run, video
+from isekai.foundation import caption_config, civitai, edit, flow, run, video
 from isekai.pipeline import tattoos
 from isekai.shared import field_map, ink, vocabulary
 
@@ -86,6 +86,11 @@ ANCHORS = (
         caption_config.CAPTION_CONFIG_PATH,
         ("config", "caption.json"),
         id="caption_config.CAPTION_CONFIG_PATH",
+    ),
+    pytest.param(
+        civitai.CIVITAI_PATH,
+        ("config", "civitai_models.json"),
+        id="civitai.CIVITAI_PATH",
     ),
     pytest.param(
         tattoos.TATTOO_CONFIG, ("config", "tattoo.json"), id="tattoos.TATTOO_CONFIG"
