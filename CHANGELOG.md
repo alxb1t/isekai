@@ -33,6 +33,8 @@ its new digest.
 - New flow `summon-gothic-ill` at `834ff82a1581411ade17a03f096e8066b1f975b1c238820e2f722f7704de293e`: the semireal
   flow's graph behind a LoRA, `moriimee` or `sinozick`, with a gothic wardrobe in its draft; offered in the hub
   (0213 D10, D11, D13).
+- The card 0000·U1 is paid: `AGENTS.md` and the two metric scripts name `.factory/`, the backlog metric counts every
+  card file under `.factory/debt/`, the metrics records name no folder, and `.gitignore` drops `.minions/` (0213 D25).
 
 ## [0.95.0] - 2026-12-17
 

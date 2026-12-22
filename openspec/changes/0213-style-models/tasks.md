@@ -9,7 +9,7 @@ The phases: the manifest's choices, the draft and approval, the render, the mode
 - [x] 3 — the render applies the choice, and its record names it · hard
 - [x] 4 — the two gothic LoRAs in the models manifest and its deriver, `LoraLoader` classified, the image record re-derived · moderate
 - [x] 5 — the flow `summon-gothic-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub · moderate
-- [ ] 6 — the card 0000·U1 · moderate
+- [x] 6 — the card 0000·U1 · moderate
 - [ ] 7 — the documents: D79, the amended decisions, the guide, the pins page, the operator's pages · moderate
 
 ## 1 — manifest 6: `model_choices` and `draft`, their refusals, the six flows re-pinned with one choice each
@@ -86,15 +86,15 @@ The phases: the manifest's choices, the draft and approval, the render, the mode
 
 ## 6 — the card 0000·U1
 
-- [ ] 6.1 In `AGENTS.md` make the bullet that names `.minions/` name `.factory/local/` ([D25](design.md#d25)).
+- [x] 6.1 In `AGENTS.md` make the bullet that names `.minions/` name `.factory/local/` ([D25](design.md#d25)).
   Verify: `git grep -c -F .minions -- AGENTS.md` exits `1` and prints nothing.
-- [ ] 6.2 In `scripts/metrics/backlog.py` make `backlog_path` the card folder of [D25](design.md#d25) in the primary checkout and `main` sum `cards` over every card file in it; follow it in `test_the_backlog_is_in_the_primary_checkouts_minions` and `test_a_missing_backlog_is_refused` of `tests/test_metric_scripts.py`, and add `test_the_backlog_counts_every_card_file`.
+- [x] 6.2 In `scripts/metrics/backlog.py` make `backlog_path` the card folder of [D25](design.md#d25) in the primary checkout and `main` sum `cards` over every card file in it; follow it in `test_the_backlog_is_in_the_primary_checkouts_minions` and `test_a_missing_backlog_is_refused` of `tests/test_metric_scripts.py`, and add `test_the_backlog_counts_every_card_file`.
   Verify: `uv run pytest tests/test_metric_scripts.py -k backlog` exits `0`.
-- [ ] 6.3 In `scripts/metrics/conformance.py` make `minions_files_tracked` count the tracked files under `.factory/local`, and follow it in `test_a_tracked_minions_file_is_counted` of `tests/test_metric_scripts.py`.
+- [x] 6.3 In `scripts/metrics/conformance.py` make `minions_files_tracked` count the tracked files under `.factory/local`, and follow it in `test_a_tracked_minions_file_is_counted` of `tests/test_metric_scripts.py`.
   Verify: `uv run pytest tests/test_metric_scripts.py -k tracked` exits `0`.
-- [ ] 6.4 In each record of `metrics/changes/` that says why a value was unreadable by a folder's name, `0107-the-slowest-card.json`, `0108-removing-a-photo.json`, `0109-the-paydown.json`, `0206-video-request.json`, `0207-video-session.json`, `0208-video-queue.json`, `0209-video-view.json`, `0210-video-session-screens.json`, `0211-video-oneway.json` and `0212-video-length.json`, make the `why` name no folder ([D25](design.md#d25)).
+- [x] 6.4 In each record of `metrics/changes/` that says why a value was unreadable by a folder's name, `0107-the-slowest-card.json`, `0108-removing-a-photo.json`, `0109-the-paydown.json`, `0206-video-request.json`, `0207-video-session.json`, `0208-video-queue.json`, `0209-video-view.json`, `0210-video-session-screens.json`, `0211-video-oneway.json` and `0212-video-length.json`, make the `why` name no folder ([D25](design.md#d25)).
   Verify: `git grep -c -F .minions -- metrics` exits `1` and prints nothing.
-- [ ] 6.5 In `.gitignore` take out the `.minions/` line and the comment above it.
+- [x] 6.5 In `.gitignore` take out the `.minions/` line and the comment above it.
   Verify: `git grep -c -F .minions -- .gitignore` exits `1` and prints nothing.
 
 ## 7 — the documents: D79, the amended decisions, the guide, the pins page, the operator's pages

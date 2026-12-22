@@ -69,7 +69,7 @@ files and who imports them, `isekai/README.md` sits over them, and the graph is 
   because Claude Code reads a `CLAUDE.md` *instead of* this file, and a second copy drifts.
 - **`openspec/`** — the living specs and the changes. Authoritative for what is being built and how far
   along it is.
-- **`.minions/`** — MinionsFactory's run artefacts, gitignored whole.
+- **`.factory/local/`** — MinionsFactory's run artefacts, gitignored whole.
 - **`metrics/` and `scripts/metrics/`** — the catalogue a change is measured by, and a script per measure
   ([docs D47](docs/decisions.md#d47--a-change-is-measured-from-isekais-own-catalogue)). The release commits a
   change's values under `metrics/changes/`.
