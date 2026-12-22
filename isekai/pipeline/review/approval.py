@@ -157,10 +157,10 @@ def approve(
         f"`{stage_command(run, 'approve', flow)}` again",
     )
     sheet_version, producer = body["sheet"], body["producer"]
-    origin = came_from(body)
-    if origin is not None:
+    prior = came_from(body)
+    if prior is not None:
         _refuse_unchanged(
-            run, flow, draft, origin, fields, renders, model=model, offer=definition
+            run, flow, draft, prior, fields, renders, model=model, definition=definition
         )
     sheet_path = run.directory(flow, SHEETS) / artifact_name(sheet_version)
     approved_body: ReviewApproved = {
@@ -301,6 +301,17 @@ def _copy_approval(
     return written
 
 
+def _named(model: object, definition: Flow | None) -> object:
+    """Return what `model` reads as: the first choice of `definition` where unnamed.
+
+    The id is compared as written, never resolved, so one the flow dropped stays
+    itself. e.g. None on a flow whose first choice is "wai-v17" -> "wai-v17"
+    """
+    if model is None and definition is not None:
+        return definition.choice(None).id
+    return model
+
+
 def _in_step(
     run: Run,
     flow: str,
@@ -332,15 +343,16 @@ def _refuse_unchanged(
     fields: Mapping[str, Sequence[str]],
     renders: Renders,
     *,
-    model: str | None = None,
-    offer: Flow | None = None,
+    model: str | None,
+    definition: Flow | None,
 ) -> None:
     """Refuse a draft that would render only images its approval already makes.
 
     That is a draft with its approval's fields and model whose every image is a
     listed seed its approval lists or rendered: rendering it pays for what
-    exists. New seeds alone are a change, and a count above its seeds draws new
-    ones, and so does another model: an absent one is the flow's first choice.
+    exists. New seeds alone are a change, a count above its seeds draws new
+    ones, and so does another model. With `definition`, an unnamed model is its
+    first choice, and an id it no longer offers differs from any other.
     e.g. 002 from 001, fields equal, `{count 1, seeds [7]}`, 001 rendered 7 -> refused
     """
     origin = approval_of(run, flow, version)
@@ -358,20 +370,18 @@ def _refuse_unchanged(
     }
     held = body.get("fields")
     same = isinstance(held, Mapping) and same_fields(held, fields)
-    before = body.get("model")
-    if offer is not None:
-        # An absent model is the first choice; read both the same way.
-        before = offer.choice(before).id
-        model = offer.choice(model).id
-    if before != model:
-        same = False
-    if not same or renders["count"] > len(seeds) or not set(seeds) <= made:
+    if (
+        not same
+        or _named(model, definition) != _named(body.get("model"), definition)
+        or renders["count"] > len(seeds)
+        or not set(seeds) <= made
+    ):
         return
     raise Refusal(
-        f"{draft.name}: has the fields of {origin.name} and only its seeds "
-        f"{', '.join(map(str, seeds))}, so it would render the images of "
-        f"{run.id}/{group.relative_to(run.path)}/ again; edit a field, the "
-        f"count or the seeds in {draft}, then run "
+        f"{draft.name}: has the fields and the model of {origin.name} and only its "
+        f"seeds {', '.join(map(str, seeds))}, so it would render the images of "
+        f"{run.id}/{group.relative_to(run.path)}/ again; edit a field, pick "
+        f"another model, change the count or the seeds in {draft}, then run "
         f"`{stage_command(run, 'approve', flow)}` again, or run "
         f"`{stage_command(run, STAGE, flow, options=DISCARD)}`"
     )

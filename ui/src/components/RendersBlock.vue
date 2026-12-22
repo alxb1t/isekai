@@ -1,14 +1,26 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { fewer, more, nearest, renders as read, set, slots, type Slot } from '../slots'
-import type { Renders } from '../types'
+import type { ModelChoice, Renders } from '../types'
 
 /* ④ Renders: one slot per image, each a seed or random (design spec J3). The
    slots are held here, so a seed typed into the third slot stays there while
    the draft lists it first. Review mounts this afresh for each read of the
-   sheet, so the draft never moves under it. */
-const props = defineProps<{ renders: Renders; readonly: boolean }>()
-const emit = defineEmits<{ change: [renders: Renders] }>()
+   sheet, so the draft never moves under it. The model is a select only where
+   there is a choice to make: a draft of a flow that offers several, holding
+   one of them or none. */
+const props = defineProps<{
+  renders: Renders
+  readonly: boolean
+  models: ModelChoice[]
+  model: string | null
+}>()
+const emit = defineEmits<{ change: [renders: Renders]; pick: [id: string] }>()
+
+const chosen = computed(() => props.model ?? props.models[0]?.id ?? null)
+const offered = computed(() => props.models.some((one) => one.id === chosen.value))
+const picking = computed(() => !props.readonly && props.models.length > 1 && offered.value)
+const named = computed(() => props.models.find((one) => one.id === chosen.value)?.label ?? chosen.value)
 
 const held = ref<Slot[]>(slots(props.renders))
 /* A refused entry, by slot: the slot keeps what was typed and says why. A new
@@ -58,6 +70,21 @@ const draws = computed(() => {
 <template>
   <section class="renders-block" tabindex="-1">
     <span class="section-label">④ Renders</span>
+    <div v-if="named !== null" class="renders-block__model mono">
+      <span class="renders-block__label">model</span>
+      <select
+        v-if="picking"
+        class="input mono"
+        aria-label="model"
+        data-model
+        @change="emit('pick', ($event.target as HTMLSelectElement).value)"
+      >
+        <option v-for="one in models" :key="one.id" :value="one.id" :selected="one.id === chosen">
+          {{ one.label }}
+        </option>
+      </select>
+      <span v-else>{{ named }}</span>
+    </div>
     <div class="renders-block__count mono">
       <span class="renders-block__label">images</span>
       <button

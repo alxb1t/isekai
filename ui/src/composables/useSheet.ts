@@ -13,12 +13,15 @@ const DEBOUNCE = 400
 interface Draft {
   payload: Record<string, string[]>
   asking: Renders
+  model: string | null
   asked: number
 }
 
 /** A save's draft while it waits behind an earlier save; null once sent. */
 interface Queued {
   unsent: Draft | null
+  /* The pick this save carries, kept after the draft is sent so a read can see it. */
+  model: string | null
 }
 
 /**
@@ -39,6 +42,12 @@ export function useSheet(scope: Omit<Place, 'digest'>) {
   const fields = ref<Record<string, string[]>>({})
   /* ④: saved with the fields in the one `PUT`, and outside the undo stack. */
   const renders = ref<Renders>({ count: 1, seeds: [] })
+  /* ④'s model: what the input holds, null where it holds none, else the pick. */
+  const model = ref<string | null>(null)
+  const models = computed(() => detail.value?.models ?? [])
+  /* The operator's pick, the only model a save sends: an id the flow no longer
+     offers is shown but never sent back, since the server refuses it. */
+  let picked: string | null = null
   const budget = ref<Budget | null>(null)
   const saved = ref<number | null>(null)
   /* A save is in flight. The receipt is the only thing on the page that talks
@@ -115,6 +124,14 @@ export function useSheet(scope: Omit<Place, 'digest'>) {
     edits = reloaded(edits, body.fields)
     fields.value = edits.fields
     renders.value = { count: body.renders.count, seeds: [...body.renders.seeds] }
+    /* A save of this input that carries a pick and has not answered is newer
+       than the read: the read may have been answered before it landed, so the
+       pick stands, and later saves keep sending it. */
+    const inFlightPick = [...inFlight.values()]
+      .filter((save) => save.id === id && save.queued.model !== null)
+      .at(-1)?.queued.model
+    picked = inFlightPick ?? null
+    model.value = picked ?? body.model
     budget.value = body.budget
     saved.value = body.saved
     refusal.value = null
@@ -177,15 +194,17 @@ export function useSheet(scope: Omit<Place, 'digest'>) {
     const draft: Draft = {
       payload: { ...fields.value },
       asking: { count: renders.value.count, seeds: [...renders.value.seeds] },
+      model: picked,
       asked: (generation += 1),
     }
     const last = [...inFlight.values()].filter((save) => save.id === id).at(-1)
     if (last?.queued.unsent) {
       last.queued.unsent = draft
+      last.queued.model = draft.model
       return
     }
     const mine = (token += 1)
-    const queued: Queued = { unsent: draft }
+    const queued: Queued = { unsent: draft, model: draft.model }
     if (last !== undefined) waiting += 1
     const outcome = write(id, queued, mine, last?.leaves ?? saved.value)
     inFlight.set(mine, { id, queued, landed: outcome.then((it) => it.ok), leaves: outcome.then((it) => it.saved) })
@@ -214,7 +233,13 @@ export function useSheet(scope: Omit<Place, 'digest'>) {
     queued.unsent = null
     try {
       if (draft === null) throw new Error('a save was sent with no draft')
-      const receipt = await saveDraft({ ...scope, digest: id }, draft.payload, draft.asking, precondition)
+      const receipt = await saveDraft(
+        { ...scope, digest: id },
+        draft.payload,
+        draft.asking,
+        draft.model,
+        precondition,
+      )
       if (current === id) {
         // The server's clock, never the browser's: a receipt the client wrote
         // for itself is a claim about a save rather than a record of one. Taken
@@ -265,6 +290,14 @@ export function useSheet(scope: Omit<Place, 'digest'>) {
     schedule()
   }
 
+  /* Pick ④'s model, saved like the count and outside the undo history. */
+  function setModel(id: string): void {
+    model.value = id
+    picked = id
+    dirty = true
+    schedule()
+  }
+
   function undo(): void {
     take(undone(edits))
   }
@@ -277,6 +310,8 @@ export function useSheet(scope: Omit<Place, 'digest'>) {
     detail,
     fields,
     renders,
+    model,
+    models,
     budget,
     saved,
     saving,
@@ -287,6 +322,7 @@ export function useSheet(scope: Omit<Place, 'digest'>) {
     commit,
     remove,
     setRenders,
+    setModel,
     undo,
     redo,
     flush,

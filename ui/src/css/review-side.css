@@ -33,6 +33,12 @@
   gap: 6px;
 }
 
+.renders-block__model {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .renders-block__step {
   width: 26px;
   height: 26px;

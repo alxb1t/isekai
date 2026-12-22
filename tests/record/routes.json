@@ -207,6 +207,8 @@
       "fields": {},
       "flow": "str",
       "kind": "null",
+      "model": "str",
+      "model_label": "str",
       "seed": "str",
       "seeds": [],
       "source": [
@@ -426,6 +428,13 @@
       "flow": "str",
       "height": "int",
       "id": "str",
+      "model": "null",
+      "models": [
+        {
+          "id": "str",
+          "label": "str"
+        }
+      ],
       "readonly": "bool",
       "renders": {
         "count": "int",

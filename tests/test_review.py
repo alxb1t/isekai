@@ -2127,6 +2127,54 @@ def test_a_revision_whose_only_change_is_its_seeds_is_approved(
     assert read(approved, APPROVED_FILE)["renders"] == {"count": 1, "seeds": [7]}
 
 
+@pytest.mark.spec("review:revise:another-model-alone-is-a-change")
+def test_another_model_alone_is_a_change(
+    run: Run, schema: Schema, vocabulary: Vocabulary, flow: Flow
+) -> None:
+    _approved(run, schema, vocabulary, {"count": 1, "seeds": [SEED]})
+    _image(run, 1, SEED)
+    draft = revise(run, FLOW, 1, SEED)
+    save_draft(run, FLOW, _fields_of(draft), model="styled", offered=OFFERED)
+
+    approved, _ = approve(run, FLOW, schema, vocabulary, definition=_offering(flow))
+
+    assert approved is not None
+    assert read(approved, APPROVED_FILE)["model"] == "styled"
+
+
+@pytest.mark.spec("review:revise:a-model-the-flow-no-longer-offers-is-a-change")
+def test_a_model_the_flow_no_longer_offers_is_a_change(
+    run: Run, schema: Schema, vocabulary: Vocabulary, flow: Flow
+) -> None:
+    _approved_with_model(run, schema, vocabulary, flow)
+    _image(run, 1, SEED)
+    draft = revise(run, FLOW, 1, SEED)
+    assert read(draft, DRAFT_FILE)["model"] == "styled"
+    save_draft(run, FLOW, _fields_of(draft), model="wai-v17", offered=OFFERED)
+
+    approved, _ = approve(run, FLOW, schema, vocabulary, definition=flow)
+
+    assert approved is not None
+    assert read(approved, APPROVED_FILE)["model"] == "wai-v17"
+
+
+@pytest.mark.spec("review:revise:the-first-choice-named-is-the-model-unnamed")
+def test_the_first_choice_named_is_the_model_unnamed(
+    run: Run, schema: Schema, vocabulary: Vocabulary, flow: Flow
+) -> None:
+    _approved(run, schema, vocabulary, {"count": 1, "seeds": [SEED]})
+    _image(run, 1, SEED)
+    draft = revise(run, FLOW, 1, SEED)
+    save_draft(run, FLOW, _fields_of(draft), model="wai-v17", offered=OFFERED)
+
+    with pytest.raises(Refusal) as refused:
+        approve(run, FLOW, schema, vocabulary, definition=flow)
+
+    assert f"seeds {SEED}," in str(refused.value)
+    assert "pick another model" in str(refused.value)
+    assert approved_versions(run.directory(FLOW, "review")) == [1]
+
+
 def _failure_alone(run: Run) -> Path:
     """Write a failed render's record into approval 1's group, and return the group."""
     group = run.directory(FLOW, "outputs", "001")

@@ -353,6 +353,10 @@ draft starts by. A draft first written from a sheet, or from another flow's appr
 the choice to the prompt and the graph, and writes `model` in its record, the first choice's id when the approval
 names none ([D79](decisions.md#d79--a-flow-offers-models-and-the-approval-picks-one)).
 
+Review's select sets the draft's `model` as the draft's file does, saved with the sheet and checked against the
+flow's choices; approving a revision under another model is a change, not a repeat. The large view reads the
+render's own `model` back from its record, and names it by the flow's label where the flow still offers the id.
+
 An approval carries `renders`, a count and seeds set in Review's ④, and
 `render <runs>…` with no request renders what each approval lacks of its count,
 its listed seeds first, leaving out each unapproved flow by name — many collections

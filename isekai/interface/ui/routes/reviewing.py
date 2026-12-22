@@ -20,6 +20,7 @@ from isekai.foundation.artifacts import (
     renders_of,
     require,
 )
+from isekai.foundation.flow import Flow
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
     CAPTIONS,
@@ -108,18 +109,20 @@ class ReviewRoutes:
             body = read(approved, APPROVED_FILE, remedy=remedy)
             fields = _fields(approved, body, remedy)
             renders = renders_of(approved, body, remedy)
+            model = _model_of(body)
             revision = _revision(one, body, renders)
             drafted = _drafted(one, approved, body, remedy)
-            model = body.get("model")
         elif draft is not None:
             remedy = _remedy(one, "review")
             body = read(draft, DRAFT_FILE)
             fields = _fields(draft, body, remedy)
             renders = renders_of(draft, body, remedy)
+            model = _model_of(body)
             revision = _revision(one, body, renders)
             drafted = _drafted(one, draft, body, remedy)
-            model = body.get("model")
-        budget = token_budget(fields, one.flow.schema, one.flow, model)
+        budget = token_budget(
+            fields, one.flow.schema, one.flow, _counted(one.flow, model)
+        )
         caption = latest_artifact(photo_of(one.run, CAPTIONS))
         width, height = _dimensions(one.run)
         return {
@@ -143,6 +146,13 @@ class ReviewRoutes:
             # Seeds as decimal strings: a 64-bit seed is past what a JavaScript
             # number holds exactly.
             "renders": _renders_out(renders),
+            # The flow's models, the default first, and the id the sheet holds;
+            # null says the flow's first applies.
+            "models": [
+                {"id": choice.id, "label": choice.label}
+                for choice in one.flow.model_choices
+            ],
+            "model": model,
             # The approval a draft or the approval shown was copied from, its
             # fields and the image being revised; null for a copy of a sheet.
             "revision": revision,
@@ -204,6 +214,7 @@ class ReviewRoutes:
         # Before the lock: a malformed body refuses without waiting on a write.
         fields = _update(payload)
         renders = _renders_in(payload)
+        model = _model_in(payload)
         with self.surface.draft_lock:
             if review_state(one.directory(REVIEW)) == "approved":
                 raise Refusal(
@@ -215,9 +226,18 @@ class ReviewRoutes:
                     "its approved artifact still named"
                 )
             self.surface.precondition(one, payload)
-            written = self.surface.save_draft(one.run, one.flow.id, fields, renders)
-        model = read(written, DRAFT_FILE).get("model")
-        budget = token_budget(fields, one.flow.schema, one.flow, model)
+            written = self.surface.save_draft(
+                one.run,
+                one.flow.id,
+                fields,
+                renders,
+                model=model,
+                offered=one.flow.choice_ids,
+            )
+            held = _model_of(read(written, DRAFT_FILE))
+        budget = token_budget(
+            fields, one.flow.schema, one.flow, _counted(one.flow, held)
+        )
         return {
             "draft": written.name,
             "saved": _saved(written),
@@ -544,6 +564,34 @@ def _renders_in(payload: Mapping[str, Any]) -> Renders | None:
     if not all(isinstance(seed, str) and _DECIMAL.fullmatch(seed) for seed in seeds):
         raise Refusal(f"the update's renders seeds are not decimal numbers; {fix}")
     return {"count": held.get("count"), "seeds": [int(seed) for seed in seeds]}
+
+
+def _model_in(payload: Mapping[str, Any]) -> str | None:
+    """Return an update's `model`, refusing one that is not an id, or None.
+
+    e.g. `{"model": "sinozick"}` -> `"sinozick"`
+    """
+    held = payload.get("model")
+    if held is None or isinstance(held, str):
+        return held
+    raise Refusal(
+        "the update's `model` is not an id; send one of the flow's model ids, or "
+        "none to leave the draft's model -- nothing was saved"
+    )
+
+
+def _model_of(body: Mapping[str, Any]) -> str | None:
+    """Return the `model` a draft or an approval holds, None where it names none."""
+    held = body.get("model")
+    return held if isinstance(held, str) else None
+
+
+def _counted(flow: Flow, model: str | None) -> str | None:
+    """Return `model` where `flow` offers it, else None: the budget counts the first.
+
+    e.g. "retired" on a flow offering only "wai-v17" -> None
+    """
+    return model if model in flow.choice_ids else None
 
 
 def _images(payload: Mapping[str, Any]) -> list[tuple[str, str, int, int]]:
