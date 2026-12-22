@@ -1,5 +1,6 @@
 ---
 bump: minor
+version: v0.97
 after: [0213-style-models]
 ---
 
