@@ -7,7 +7,7 @@ The phases: the server's answers and the draft's save, Review's select, the larg
 - [x] 1 — the review input and the draft's save carry the model; the render's detail carries it; the wire derived · moderate
 - [x] 2 — Review's `Model` select, and the label where there is one choice or an approved version · moderate
 - [x] 3 — the large view names the model · moderate
-- [ ] 4 — the documents: the design spec, the operator's pages · moderate
+- [x] 4 — the documents: the design spec, the operator's pages · moderate
 
 ## 1 — the review input and the draft's save carry the model; the render's detail carries it; the wire derived
 
@@ -62,9 +62,9 @@ The phases: the server's answers and the draft's save, Review's select, the larg
 
 ## 4 — the documents: the design spec, the operator's pages
 
-- [ ] 4.1 In `ui/design/spec.md` say in J3's ④ bullet and its picture that ④ opens on a select of the flow's models, saved with the sheet and read-only once approved, and in J5 that the large view's sheet carries a model line and that approval accepts a revision under another model.
+- [x] 4.1 In `ui/design/spec.md` say in J3's ④ bullet and its picture that ④ opens on a select of the flow's models, saved with the sheet and read-only once approved, and in J5 that the large view's sheet carries a model line and that approval accepts a revision under another model.
   Verify: `git grep -c "select of the flow's models" -- ui/design/spec.md` prints `ui/design/spec.md:1`, and `git grep -c "model line" -- ui/design/spec.md` prints `ui/design/spec.md:1`.
-- [ ] 4.2 In `docs/data-flow.md` say, beside the paragraph on an approval's `renders`, that Review's select sets the draft's `model` and that the large view reads the render's `model` back; in `README.md` say Review sets the model as the draft's file does.
+- [x] 4.2 In `docs/data-flow.md` say, beside the paragraph on an approval's `renders`, that Review's select sets the draft's `model` and that the large view reads the render's `model` back; in `README.md` say Review sets the model as the draft's file does.
   Verify: `git grep -c -F "Review's select" -- docs/data-flow.md` prints `docs/data-flow.md:1`.
-- [ ] 4.3 No frozen file, no flow and no manifest moved.
+- [x] 4.3 No frozen file, no flow and no manifest moved.
   Verify: `git diff --exit-code 2fe5cd1869c994550e9fa91a1961e929be319f32 -- Dockerfile config/image.json config/models.json isekai/boundary/pod_start.py isekai/boundary/provision.py flows` exits `0`.

@@ -43,6 +43,8 @@ its new digest.
 - Review's ④ opens on a `model` select of the flow's models, saved with the draft once picked; a flow with one model,
   an approved sheet and an id the flow lacks show text (0214 D26, D27).
 - The large view's side panel names the render's model under its heading, by label, else id, else no line (0214 D28).
+- The design spec's Review and large view, the data-flow page and the README say where the model is picked and read
+  (0214 D14).
 
 ## [0.95.0] - 2026-12-17
 

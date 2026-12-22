@@ -265,9 +265,10 @@ With two or more flows waiting, the Review tab is a chooser, a row per flow; ↵
 
 ```
 rail │ ① PHOTOGRAPH              │ ③ SHEET — DRAFT · saved 13:59      28 / 77 tokens │ ④ RENDERS
-●    │ [photograph]              │ hair_colour   [blonde hair ×]                     │ images [−] 2 [+]
-◐    │ ② CAPTION  231 words      │ eye_colour    [blue eyes ×]                       │ 1 [144     ]
-○    │ one sentence a block …    │ …16 fields, 34px rows                             │ 2 [random  ]
+●    │ [photograph]              │ hair_colour   [blonde hair ×]                     │ model [ MoriiMee Gothic Niji ▾ ]
+◐    │ ② CAPTION  231 words      │ eye_colour    [blue eyes ×]                       │ images [−] 2 [+]
+○    │ one sentence a block …    │ …16 fields, 34px rows                             │ 1 [144     ]
+     │                           │                                                   │ 2 [random  ]
      │                           │                                                   │ THE NEXT RENDER DRAWS
      │                           │                                                   │ 2 images · seed 144 + 1 random
      │                           │ [ Mark 7 empty fields intentional ]                       [ Approve sheet ⌘↵ ]
@@ -275,7 +276,9 @@ rail │ ① PHOTOGRAPH              │ ③ SHEET — DRAFT · saved 13:59     
 
 - The surface is today's review surface inside the shell: rail, ① source and ② caption, ③ sheet, approve bar. The
   sheet's kicker carries its receipt, never a path; there is no other header.
-- **④ Renders**, a 230 px panel right of the sheet rows: one slot per image, its seed or `random`, and a stepper
+- **④ Renders**, a 230 px panel right of the sheet rows, opens on a select of the flow's models, each by its label,
+  saved with the sheet and read-only once approved; a flow with one model shows its label as text, and an id the
+  flow no longer offers shows as the id. Below it, one slot per image, its seed or `random`, and a stepper
   for how many — `−` drops the last random slot, else the last seed; never below one. A typed digit sets its slot
   at once; a seed already in another slot is refused in the slot. Listed seeds render first; the rest are drawn.
   Both are approved with the sheet. `Tab` walks `−`, `+` and the slots; `j` `k` move between the count and the
@@ -421,6 +424,8 @@ J5·9  SUMMON-ANIME-WAI · V1 · SEED 1840266731     SUMMON-ANIME-WAI · V2 · S
   click compares, `Esc` closes. Each image's videos follow it as tiles of their own (J10).
 - **The photograph** shows on the large view's sheet at its thumbnail size, above the actions. It has no link and no
   key: a key belongs to the placement screen.
+- **A model line**, `model MoriiMee Gothic Niji`, stands under the sheet's heading: the label the flow gives the
+  render's model, else its id when the flow no longer offers it, and no line for a render whose record names none.
 - **The chain** stands under the actions, above the fields, when the render has bakes or videos: the render first, then
   each bake of its seed by number, one level further in for each bake it descends through, so a bake placed on another is
   drawn under it, with each image's videos under it (J10). The shown row is framed with `--chain-ring` on `--chain-ground`. A baked row (`edit 1 · baked 15:40:12`) opens that
@@ -447,9 +452,9 @@ J5·9  SUMMON-ANIME-WAI · V1 · SEED 1840266731     SUMMON-ANIME-WAI · V2 · S
   sends one image.
 - **The revision's sheet** marks changed rows with an accent gutter dot and a `was` line against the rendered sheet,
   and keeps them once approved; the image it revises stays, whatever its seeds become.
-- **Approve refuses an unchanged revision** — neither fields nor ④ changed — naming the image it would reproduce
- . *Discard draft*, 12 px left of Approve, asks, then deletes this unapproved draft, through `review --discard`;
-  the sheet stays open.
+- **Approve refuses an unchanged revision** — neither fields nor ④ changed — naming the image it would reproduce;
+  a revision under another model is a change, and is approved. *Discard draft*, 12 px left of Approve, asks, then
+  deletes this unapproved draft, through `review --discard`; the sheet stays open.
 - **One header row** names the photograph and its size, and the render and its seed, over the pair, with *Side by
   side* `⌃P` at its right: one dialog, the pair at one height, fit only, `Esc` to close. No how-to text. A click on
   either image opens it in the viewer. Every receipt sits in ③'s kicker, `· saved 15:52` or `APPROVED 14:12:40`, and every refusal in the
