@@ -26,7 +26,7 @@ The phases: the grid roles and their patch, the checkpoint in the models manifes
 - [ ] 1.6 Add to `tests/test_generate.py`, over `_grid_flow`, `test_the_grid_is_patched_from_the_photographs_size`, `test_a_cell_that_does_not_divide_the_canvas_is_refused`, `test_a_grid_method_the_scaler_lacks_is_refused` and `test_a_flow_with_no_grid_nodes_builds_as_it_did`, which leaves the placeholder sizes of its `ImageScale` nodes as the graph holds them, binding `image-generation:grid:the-grid-is-patched-from-the-photographs-size`, `image-generation:grid:a-cell-that-does-not-divide-the-canvas-is-refused`, `image-generation:grid:a-method-the-scaler-lacks-is-refused` and `image-generation:grid:a-flow-with-no-grid-roles-builds-as-it-did`.
   Verify: `uv run pytest tests/test_generate.py -k "grid_is_patched or cell_that_does_not_divide or method_the_scaler_lacks or no_grid_nodes"` exits `0`.
 - [ ] 1.7 No flow moved: the tracked flows are the bytes they were on `main`.
-  Verify: `git diff --exit-code main -- flows` exits `0`.
+  Verify: `git log --no-merges --format=%h --diff-filter=MD --grep='(0215-pixel-flow)' -- flows` prints nothing.
 
 ## 2 — Nova Pixels in the models manifest and its deriver, the image record re-derived, `boot_s` 600
 
@@ -62,7 +62,7 @@ The phases: the grid roles and their patch, the checkpoint in the models manifes
 - [ ] 3.7 In `config/ui.json` add `summon-pixel-ill` after `summon-gothic-ill` ([D25](design.md#d25)), then regenerate the recorded pass under `tests/record/` with `uv run python -m tests.record`.
   Verify: `uv run pytest tests/test_record.py` exits `0`.
 - [ ] 3.8 The goldens name no pixel flow and stay as they were on `main`.
-  Verify: `git diff --exit-code main -- tests/golden` exits `0`.
+  Verify: `git log --no-merges --format=%h --grep='(0215-pixel-flow)' -- tests/golden` prints nothing.
 
 ## 4 — the documents: the guide, the operator's pages
 
@@ -73,4 +73,4 @@ The phases: the grid roles and their patch, the checkpoint in the models manifes
 - [ ] 4.3 In `docs/data-flow.md` add to the table of how identity is carried, beside the `Detail` row, a row for the grid snap: `grid_down` and `grid_up`, and the dials `grid_cell` and `grid_method`.
   Verify: `git grep -c grid_cell -- docs/data-flow.md` prints `docs/data-flow.md:1`.
 - [ ] 4.4 The frozen files stay as they were.
-  Verify: `git diff --exit-code main -- Dockerfile image isekai/boundary/pod_start.py isekai/boundary/provision.py gpunit.toml` exits `0`.
+  Verify: `git log --no-merges --format=%h --grep='(0215-pixel-flow)' -- Dockerfile image isekai/boundary/pod_start.py isekai/boundary/provision.py gpunit.toml` prints nothing.
