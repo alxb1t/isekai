@@ -1,13 +1,14 @@
-"""Civitai: the link this machine asks for each file a session lands, with the key.
+"""Civitai: the link this machine asks for each file a session lands, and the landing.
 
 Civitai answers its download address with a redirect to a link that grants one
 file. The redirect is taken and not followed, so the key reaches Civitai alone and
-only the link crosses to a pod (D80).
+only the link crosses to a pod (D80), on the standard input `landing_input` writes.
 
 Stdlib and `foundation` only.
 """
 
 import http.client
+import json
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -118,3 +119,83 @@ def unkeyed(dests: Sequence[str]) -> str:
         f"{KEY_NAME} is not set; set it in .env to a key from Civitai's account "
         "settings, then render again"
     )
+
+
+# Where the pod's ComfyUI reads its models; a test lands in a scratch folder instead.
+MODELS_ROOT = "/opt/ComfyUI/models"
+
+# Run by the pod's Python after `ROOT` and `FILES`, with the standard library alone.
+# It prints a file's destination and never its link (D80).
+LANDING_SCRIPT = """
+import hashlib
+import os
+import sys
+import urllib.request
+
+CHUNK = 1 << 20
+
+
+def held(place, sha256, size):
+    try:
+        if os.path.getsize(place) != size:
+            return False
+        hashed = hashlib.sha256()
+        with open(place, "rb") as kept:
+            for block in iter(lambda: kept.read(CHUNK), b""):
+                hashed.update(block)
+    except OSError:
+        return False
+    return hashed.hexdigest() == sha256
+
+
+def fetched(link, partial, sha256, size):
+    hashed, read = hashlib.sha256(), 0
+    with urllib.request.urlopen(link, timeout=60) as answer:
+        with open(partial, "wb") as out:
+            for block in iter(lambda: answer.read(CHUNK), b""):
+                hashed.update(block)
+                read += len(block)
+                out.write(block)
+    if read != size:
+        return f"{read} bytes, not {size}"
+    if hashed.hexdigest() != sha256:
+        return "its digest is not the manifest's"
+    return None
+
+
+for dest, sha256, size, link in FILES:
+    place = os.path.join(ROOT, dest)
+    if held(place, sha256, size):
+        print(f"{dest}: present")
+        continue
+    partial = place + ".partial"
+    try:
+        os.makedirs(os.path.dirname(place), exist_ok=True)
+        why = fetched(link, partial, sha256, size)
+        if why is None:
+            os.replace(partial, place)
+    except Exception as failed:
+        why = type(failed).__name__
+    if why is None:
+        print(f"{dest}: landed")
+        continue
+    if os.path.lexists(partial):
+        os.remove(partial)
+    print(f"{dest}: refused: {why}")
+    sys.exit(1)
+"""
+
+
+def landing_input(root: str, rows: Sequence[tuple[CivitaiFile, str]]) -> str:
+    """Return the pod's standard input: `ROOT`, `FILES` a line a file, then the script.
+
+    A JSON string or whole number is a Python literal, so the script needs no parser.
+    e.g. ("/opt/ComfyUI/models", [(file, link)]) -> 'ROOT = "/opt/ComfyUI/models"',
+         'FILES = [', '  ["loras/a.safetensors", "<sha256>", 10, "<link>"],', ']', …
+    """
+    lines = [f"ROOT = {json.dumps(root)}", "FILES = ["]
+    lines += [
+        f"  {json.dumps([file.dest, file.sha256, file.bytes, link])},"
+        for file, link in rows
+    ]
+    return "\n".join([*lines, "]", LANDING_SCRIPT])

@@ -293,7 +293,8 @@ def _quote(
         "estimate": {
             "seconds": made.estimate.seconds,
             "limit_s": made.estimate.limit_s,
-            "boot_s": made.timing.boot_s,
+            # The landing of Civitai files rides with the boot, so the parts add up.
+            "boot_s": made.timing.boot_s + made.landing_s,
             "teardown_s": made.timing.teardown_s,
         },
         "price": {

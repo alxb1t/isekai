@@ -22,6 +22,7 @@ import argparse
 import contextlib
 import dataclasses
 import fcntl
+import functools
 import io
 import re
 import signal
@@ -30,10 +31,10 @@ import time
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any, NamedTuple, TextIO
 
 from isekai.boundary import gpu
-from isekai.boundary.civitai import unkeyed
+from isekai.boundary.civitai import MODELS_ROOT, landing_input, unkeyed
 from isekai.boundary.comfy import ComfyTransport, read_runtime
 from isekai.boundary.gpu import Seams
 from isekai.boundary.pod_start import HOLD_SECONDS as HOLD_SECONDS
@@ -433,9 +434,9 @@ def quote(
     """Return the quote for one session over what each of `roots` is short of.
 
     As the session would: one boot over every collection's images and pending
-    edits, less each `<runs>/<run-id>/<flow>` in `without`. The price is
-    at `gpunit.toml`'s `max_hourly`, which gpunit refuses a card above, with the
-    volume at `config/render.json`'s rate (D26).
+    edits less each `<runs>/<run-id>/<flow>` in `without`, and the landing of the
+    Civitai files their choices name, priced at `gpunit.toml`'s `max_hourly`, which
+    gpunit refuses a card above, with the volume at `config/render.json`'s rate (D26).
     """
     bound = gpu.bounds(REPOSITORY)
     if bound.max_hourly is None or bound.volume_ceiling_s is None:
@@ -455,8 +456,10 @@ def quote(
     }
     work = [(runs, ids[runs], one.images) for runs, one in shorts.items()]
     pending_count = {runs: held[runs].count for runs in shorts}
-    guess = estimated(work, timing, bound.ceiling_s, pending_count)
+    files = civitai_of([line for one in shorts.values() for line in one.lines], wired)
+    guess = estimated(work, timing, bound.ceiling_s, pending_count, landing=bool(files))
     hourly = bound.max_hourly + timing.volume_rate
+    keyless = files and gpu.civitai_key(wired.session) is None
     return Quote(
         shorts,
         held,
@@ -466,11 +469,12 @@ def quote(
         about=guess.seconds / 3600 * hourly,
         at_most=guess.limit_s / 3600 * hourly,
         keep_open=bound.volume_ceiling_s / 3600 * timing.volume_rate,
+        landing_s=timing.style_models_s if files else 0.0,
+        unkeyed=unkeyed([file.dest for file in files]) if keyless else None,
     )
 
 
-@dataclasses.dataclass(frozen=True)
-class Landing:
+class Landing(NamedTuple):
     """The Civitai files a session lands, and the link granted each, in order."""
 
     files: tuple[CivitaiFile, ...]
@@ -478,11 +482,7 @@ class Landing:
 
 
 def civitai_links(files: Sequence[CivitaiFile], seams: Seams) -> Landing:
-    """Return the links Civitai grants for `files`, asked before anything is rented.
-
-    With no file it reads no key and asks nothing; with no key it refuses naming
-    the first file and the key's name; else it asks for each file in order.
-    """
+    """Return the link Civitai grants each of `files`; with none, read no key."""
     if not files:
         return Landing((), ())
     key = gpu.civitai_key(seams)
@@ -559,7 +559,7 @@ def _session(
                 return 1
 
     # Before anything is rented, so a missing key or a refused link costs nothing.
-    civitai_links(civitai_of(lines, wired), seams)
+    landing = civitai_links(civitai_of(lines, wired), seams)
     if seams.busy(PORT):
         raise Refusal(
             f"127.0.0.1:{PORT} already answers, and would be rendered against; "
@@ -574,7 +574,8 @@ def _session(
     }
     work = [(runs, ids[runs], _images(its)) for runs, its in held.items()]
     pending_count = {runs: edits[runs].count for runs in held if runs in edits}
-    limit = asked or estimated(work, timing, ceiling_s, pending_count).limit_s
+    lands = bool(landing.files)
+    limit = asked or estimated(work, timing, ceiling_s, pending_count, lands).limit_s
     rest = "".join(f" {text}" for text in texts)
     names = [runs.parent.name for runs in held]
     record = Records(
@@ -598,7 +599,9 @@ def _session(
     )
     print(f"session limit {limit}s", file=wired.err)
     with watched(limit, ended, seams=seams, record=record, wired=wired):
-        return _rendered(lines, edits, limit, wired, generate, seams, steps, record)
+        return _rendered(
+            lines, edits, limit, wired, generate, seams, steps, record, landing
+        )
 
 
 @contextlib.contextmanager
@@ -637,9 +640,17 @@ def _rendered(
     seams: Seams,
     steps: Steps,
     record: Records,
+    landing: Landing,
 ) -> int:
+    say = functools.partial(print, file=wired.err)
+    land = functools.partial(gpu.land_civitai, run=seams.ssh_run, pause_s=seams.retry_s)
+
     def body(session: gpu.Pod, client: ComfyTransport, server: str) -> bool:
         steps.step("pod", "ready")
+        if landing.files:
+            rows = list(zip(landing.files, landing.links, strict=True))
+            payload = landing_input(MODELS_ROOT, rows).encode()
+            land(session.ssh, payload, landing.links, say)
         total = sum(line.images for line in lines)
         # One flow failing does not cost the next its render; the exit says so.
         failed = False

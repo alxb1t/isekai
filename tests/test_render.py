@@ -71,11 +71,12 @@ STATS = {"system": dict(FAKE_SYSTEM), "devices": []}
 
 @dataclass
 class FakeSession:
-    """What gpunit yields: the booted image and the forwarded port."""
+    """What gpunit yields: the booted image, the SSH argv and the forwarded port."""
 
     image: str = SESSION_IMAGE
     host: str = "203.0.113.7"
     local: int = LOCAL_PORT
+    ssh: tuple[str, ...] = ("ssh", "-p", "40022", "root@203.0.113.7")
 
     def port(self, remote: int) -> int:
         assert remote == render.PORT
@@ -133,6 +134,30 @@ class Calls:
         return [line for line in self.lines if "--server" in line]
 
 
+@dataclass
+class Landings:
+    """An `ssh_run` stand-in: each argv and input, answered in turn, else landed.
+
+    `seen` is asked at each call, and its answers kept in `saw`.
+    """
+
+    answers: list[tuple[int, bytes]] = field(default_factory=list)
+    seen: Callable[[], object] | None = None
+    calls: list[tuple[list[str], bytes]] = field(default_factory=list)
+    saw: list[object] = field(default_factory=list)
+
+    def __call__(
+        self,
+        argv: list[str],
+        **options: Any,  # noqa: ANN401 -- `subprocess.run`'s
+    ) -> subprocess.CompletedProcess[bytes]:
+        self.calls.append((argv, options["input"]))
+        if self.seen is not None:
+            self.saw.append(self.seen())
+        code, out = self.answers.pop(0) if self.answers else (0, b"")
+        return subprocess.CompletedProcess(argv, code, out)
+
+
 def collection(root: Path, *ids: str, name: str = "b") -> Path:
     runs = root / name / "runs"
     for run_id in ids or ("r1",):
@@ -176,6 +201,8 @@ def session(
         connect=lambda server: client or FakeComfyClient(),
         busy=lambda port: False,
         kill=lambda: None,
+        ssh_run=Landings(),
+        retry_s=0,
     )
     return render.run_session(
         argparse.Namespace(
@@ -1438,6 +1465,7 @@ TIMING = render.Timing(
     per_image_s=60,
     per_edit_s=30,
     models_s=360,
+    style_models_s=120,
     per_video_s=360,
     teardown_s=120,
     limit_factor=1.5,
@@ -2022,6 +2050,7 @@ def test_civitai_a_queue_naming_no_file_asks_nothing(
     def unasked(file: CivitaiFile) -> str:
         raise AssertionError(f"Civitai was asked for {file.dest}")
 
+    landings = Landings()
     status = session(
         runs,
         f"{FLOW}=1",
@@ -2029,9 +2058,141 @@ def test_civitai_a_queue_naming_no_file_asks_nothing(
         wiring=wiring,
         environ={},
         ask_link=Asks(unasked),
+        ssh_run=landings,
     )
 
     assert status == 0, log(runs)
     assert opener.opened == 1
+    assert landings.calls == []
     (record,) = records(runs)
     assert record["outcome"] == "done"
+
+
+KEYED = {"CIVITAI_API_KEY": CIVITAI_KEY}
+
+
+@pytest.mark.spec("cli:render-civitai:the-files-land-before-the-first-render")
+def test_civitai_the_files_land_before_the_first_render(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    runs, wiring = queued_cartoon(tmp_path, schema, vocabulary, "cartoon")
+    opener, calls = FakeOpen(), Calls()
+
+    def seen() -> object:
+        steps = records(runs)[0]["steps"]
+        return opener.opened, len(calls.rendered()), steps
+
+    landings = Landings(seen=seen)
+
+    status = session(
+        runs,
+        f"{FLOW}=1",
+        generate=calls,
+        opener=opener,
+        wiring=wiring,
+        environ=KEYED,
+        ask_link=Asks(),
+        ssh_run=landings,
+    )
+
+    assert status == 0, log(runs)
+    # Once the endpoint answered, which steps the pod ready, and before any render.
+    assert landings.saw == [(1, 0, {"pod": "ready"})]
+    assert len(calls.rendered()) == 1
+    ((argv, _),) = landings.calls
+    ssh = FakeSession().ssh
+    assert argv[0] == ssh[0]
+    assert argv[-1] == gpu.CIVITAI_COMMAND
+
+
+@pytest.mark.spec("cli:render-civitai:the-files-land-before-the-first-render")
+def test_civitai_a_landing_that_fails_ends_the_session_with_nothing_rendered(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    runs, wiring = queued_cartoon(tmp_path, schema, vocabulary, "cartoon")
+    opener, calls = FakeOpen(), Calls()
+    refused = f"{cartoon_file().dest}: refused: URLError\n".encode()
+    landings = Landings([(1, refused)] * gpu.LAND_TRIES)
+
+    status = session(
+        runs,
+        f"{FLOW}=1",
+        generate=calls,
+        opener=opener,
+        wiring=wiring,
+        environ=KEYED,
+        ask_link=Asks(),
+        ssh_run=landings,
+    )
+
+    assert status == 1
+    assert len(landings.calls) == gpu.LAND_TRIES
+    assert calls.rendered() == []
+    assert (opener.opened, opener.closed) == (1, 1)
+    assert isinstance(opener.ended, Refusal)
+    (record,) = records(runs)
+    assert (record["outcome"], record["steps"]["teardown"]) == ("failed", "done")
+    said = log(runs)
+    assert (
+        f"refused: the Civitai files did not land on the pod in {gpu.LAND_TRIES}"
+        in said
+    )
+    assert "nothing rendered; render again, which asks for new links" in said
+    assert "b2.civitai.com" not in said
+
+
+@pytest.mark.spec("model-provisioning:landing:the-pod-is-sent-links-and-never-the-key")
+def test_civitai_the_landing_argv_and_input_hold_no_key(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    runs, wiring = queued_cartoon(tmp_path, schema, vocabulary, "cartoon")
+    asks, landings = Asks(), Landings()
+
+    status = session(
+        runs,
+        f"{FLOW}=1",
+        wiring=wiring,
+        environ=KEYED | {"RUNPOD_API_KEY": "runpod"},
+        ask_link=asks,
+        ssh_run=landings,
+    )
+
+    assert status == 0, log(runs)
+    ((argv, sent),) = landings.calls
+    link = asks.answer(cartoon_file())
+    text = sent.decode()
+    assert CIVITAI_KEY not in " ".join(argv)
+    assert CIVITAI_KEY not in text
+    assert link not in " ".join(argv)
+    assert link in text
+    assert text.startswith('ROOT = "/opt/ComfyUI/models"\n')
+    assert CIVITAI_KEY not in log(runs)
+
+
+@pytest.mark.spec(
+    "cli:render-limit:the-landing-is-in-the-estimate-when-a-choice-names-a-civitai-file"
+)
+def test_civitai_the_landing_is_in_the_estimate_when_a_choice_names_a_file(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    keyed = gpu.Seams(environ=KEYED)
+    queued: dict[str | None, tuple[Path, Wiring]] = {}
+    for model in ("cartoon", None):
+        root = tmp_path / str(model)
+        root.mkdir()
+        queued[model] = queued_cartoon(root, schema, vocabulary, model)
+    cartoon, plain = (
+        render.quote([runs], dataclasses.replace(wiring, session=keyed))
+        for runs, wiring in queued.values()
+    )
+    timing = render.load_timing()
+
+    assert cartoon.estimate.seconds == plain.estimate.seconds + timing.style_models_s
+    assert (cartoon.landing_s, plain.landing_s) == (timing.style_models_s, 0.0)
+    assert plain.estimate.limit_s > render.FLOOR_S
+    # The session takes the quote's estimate, the landing with it.
+    runs, wiring = queued["cartoon"]
+    opener = FakeOpen()
+    status = session(runs, opener=opener, wiring=wiring, environ=KEYED, ask_link=Asks())
+    assert status == 0, log(runs)
+    assert opener.limits == [cartoon.estimate.limit_s]

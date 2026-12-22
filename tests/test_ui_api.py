@@ -140,6 +140,7 @@ from tests.stages import (  # noqa: E402
     rendered_image,
     sheet,
 )
+from tests.test_render import CARTOON, civitai_flows  # noqa: E402
 from tests.test_ui_shapes import faults  # noqa: E402
 from tests.test_video_session import FakeCodec  # noqa: E402
 from tests.test_video_session import Session as VideoSession  # noqa: E402
@@ -3628,6 +3629,70 @@ def test_an_estimate_past_the_ceiling_disables_render_naming_it(
     )
     assert started.status_code == 409
     assert f"ceiling of {ceiling}s" in started.json()["refusal"]
+
+
+def _quoting_cartoon(
+    wired: Wiring,
+    made: Run,
+    tmp_path: Path,
+    schema: Schema,
+    vocabulary: Vocabulary,
+    environ: Mapping[str, str],
+) -> TestClient:
+    """Return a client over `made` approved on a choice naming a Civitai file."""
+    flows = civitai_flows(tmp_path)
+    offering = load_flow(FLOW, flows)
+    draft = review(made, FLOW)
+    assert draft is not None
+    fields = read(draft, DRAFT_FILE)["fields"]
+    save_draft(made, FLOW, fields, model="cartoon", offered=offering.choice_ids)
+    approve(made, FLOW, schema, vocabulary, definition=offering)
+    surface = replace(wired, flows_dir=flows, session=Seams(environ=environ))
+    return _client(surface, made, tmp_path, drafted=False)
+
+
+@pytest.mark.spec("ui:render-civitai:without-a-key-render-is-disabled")
+def test_civitai_render_is_disabled_without_the_key(
+    wired: Wiring, made: Run, tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    client = _quoting_cartoon(
+        wired, made, tmp_path, schema, vocabulary, {"RUNPOD_API_KEY": "k"}
+    )
+
+    quoted = client.post("/api/render/quote", json={"collections": [COLLECTION]}).json()
+    started = client.post(
+        "/api/render",
+        json={
+            "collections": [COLLECTION],
+            "limit_s": quoted["estimate"]["limit_s"],
+            "images": 1,
+            "bakes": 0,
+        },
+    )
+
+    disabled = quoted["disabled"]
+    assert f"loras/{CARTOON}" in disabled
+    assert "CIVITAI_API_KEY" in disabled
+    assert started.status_code == 409
+    assert started.json()["refusal"] == disabled
+
+
+@pytest.mark.spec("ui:render-civitai:the-quote-boot-holds-the-landing")
+def test_civitai_the_quotes_boot_holds_the_landing(
+    wired: Wiring, made: Run, tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    environ = {"RUNPOD_API_KEY": "k", "CIVITAI_API_KEY": "sekret"}
+    client = _quoting_cartoon(wired, made, tmp_path, schema, vocabulary, environ)
+    timing = render_module.load_timing()
+
+    quoted = client.post("/api/render/quote", json={"collections": [COLLECTION]}).json()
+
+    shown = quoted["estimate"]
+    assert quoted["disabled"] is None
+    assert shown["boot_s"] == timing.boot_s + timing.style_models_s
+    assert shown["seconds"] == (
+        shown["boot_s"] + timing.per_image_s + shown["teardown_s"]
+    )
 
 
 def _counted(made: Run, schema: Schema, vocabulary: Vocabulary) -> None:

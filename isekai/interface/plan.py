@@ -46,14 +46,15 @@ class Timing:
     """`config/render.json`: the figures, and the least time an image is quoted at.
 
     Seconds for the boot, an image, an edit, a video session's landing of its
-    models, a video and the teardown; the limit's factor over the estimate; and the
-    volume's rate per hour.
+    models, a render session's landing of its Civitai files, a video and the
+    teardown; the limit's factor over the estimate; and the volume's rate per hour.
     """
 
     boot_s: float
     per_image_s: float
     per_edit_s: float
     models_s: float
+    style_models_s: float
     per_video_s: float
     teardown_s: float
     limit_factor: float
@@ -136,6 +137,8 @@ def estimate[K, E](
     ceiling_s: int,
     edits: Mapping[E, int] | None = None,
     edit_recorded: Mapping[E, Sequence[float]] | None = None,
+    *,
+    landing_s: float = 0.0,
 ) -> Estimate:
     """Return a session's estimate and its limit, both in seconds.
 
@@ -143,11 +146,11 @@ def estimate[K, E](
     `edit_recorded` share another: a collection. The limit is the estimate times the
     factor, at least `FLOOR_S` and at most `ceiling_s`. Each key's images take its
     recorded median or `per_image_s`, whichever is higher, and its edits the same
-    with `per_edit_s`.
+    with `per_edit_s`; `landing_s` is added with the boot.
     e.g. 4 images at a recorded median of 90 s, per image 95, boot 480,
          teardown 120, factor 1.5 -> Estimate(980.0, 1470, False)
     """
-    seconds = timing.boot_s + timing.teardown_s
+    seconds = timing.boot_s + landing_s + timing.teardown_s
     for key, count in images.items():
         median = statistics.median(recorded.get(key) or [timing.per_image_s])
         seconds += count * max(median, timing.per_image_s)
@@ -224,12 +227,14 @@ def estimated(
     timing: Timing,
     ceiling_s: int,
     edits: Mapping[Path, int] | None = None,
+    landing: bool = False,
 ) -> Estimate:
     """Return one session's estimate for every collection's images in `work`.
 
-    One boot and one teardown; each collection's images at its own recorded
-    durations, and its pending edits, `edits` by runs root, at its own recorded
-    edit durations. The quote and the session both take it here, so the two cannot
+    One boot and one teardown, and `style_models_s` with the boot when `landing`
+    lands Civitai files; each collection's images at its own recorded durations,
+    and its pending edits, `edits` by runs root, at its own recorded edit
+    durations. The quote and the session both take it here, so the two cannot
     disagree.
     """
     images = {(runs, flow): n for runs, _, found in work for flow, n in found.items()}
@@ -242,7 +247,10 @@ def estimated(
     edit_recorded = {
         runs: recent_edits(runs, held.get(runs, [])) for runs in edits or {}
     }
-    return estimate(images, recorded, timing, ceiling_s, edits, edit_recorded)
+    landing_s = timing.style_models_s if landing else 0.0
+    return estimate(
+        images, recorded, timing, ceiling_s, edits, edit_recorded, landing_s=landing_s
+    )
 
 
 @dataclass(frozen=True)
@@ -447,6 +455,10 @@ class Quote:
     about: float
     at_most: float
     keep_open: float
+    # Seconds the estimate holds to land Civitai files, with the boot.
+    landing_s: float = 0.0
+    # Why a queue naming a Civitai file cannot render with no key, else None.
+    unkeyed: str | None = None
 
     @property
     def images(self) -> int:
@@ -462,15 +474,17 @@ class Quote:
     def blocked(self) -> str | None:
         """Return why nothing would render, or None while the session may start.
 
-        A refused count first, then no image short and no bake queued, then an
-        estimate whose limit would pass the ceiling: the session would end before
-        its work.
+        A refused count first, then no image short and no bake queued, then a
+        Civitai file with no key, then an estimate whose limit would pass the
+        ceiling: the session would end before its work.
         """
         refused = (found.blocked for found in self.shorts.values() if found.refused)
         if (first := next(refused, None)) is not None:
             return first
         if not self.images and not self.bakes:
             return NOTHING_SHORT
+        if self.unkeyed is not None:
+            return self.unkeyed
         if self.estimate.capped:
             return (
                 f"The estimate passes gpunit.toml's ceiling of {self.ceiling_s}s; "

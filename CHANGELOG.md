@@ -58,6 +58,8 @@ its new digest.
 - A render session whose queued choices name a Civitai file reads `CIVITAI_API_KEY` and asks Civitai for a link to
   each file before anything is rented, refusing with nothing rented when the key or a link is lacking; gpunit is
   handed no Civitai key (0216 D6, D9, D16, D19, D20, D21).
+- The session lands those files before the first render, by a stdlib script and their links over its SSH, kept by
+  digest and tried three times; the estimate adds `style_models_s`, and the app needs the key (0216 D7, D17, D22).
 
 ## [0.95.0] - 2026-12-17
 

@@ -6,7 +6,7 @@ The phases: the Civitai manifest and its gate, the links, the landing and the es
 
 - [x] 1 — the Civitai manifest and its gate: `config/civitai_models.json`, a flow's files held to either manifest · moderate
 - [x] 2 — the links: the key read from the environment, the redirect taken and not followed, the refusals before anything is rented · hard
-- [ ] 3 — the landing: the script over the session's SSH, the digest check, the retries, the lines printed; `style_models_s` in the estimate · hard
+- [x] 3 — the landing: the script over the session's SSH, the digest check, the retries, the lines printed; `style_models_s` in the estimate · hard
 - [ ] 4 — the pixel flow's second choice: the roles, the bypass, the flow re-pinned · hard
 - [ ] 5 — the flow `summon-cartoon-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub · moderate
 - [ ] 6 — the documents: the threat model, `.env.example`, D80, the amended decisions, the guide, the operator's pages · moderate
@@ -65,30 +65,30 @@ The phases: the Civitai manifest and its gate, the links, the landing and the es
 
 ## 3 — the landing: the script over the session's SSH, the digest check, the retries, the lines printed; `style_models_s` in the estimate
 
-- [ ] 3.1 **HALT CHECK** The session lands no Civitai file yet.
+- [x] 3.1 **HALT CHECK** The session lands no Civitai file yet.
   Verify: `git grep -c land_civitai -- isekai` exits `1` and prints nothing.
-- [ ] 3.2 In `isekai/boundary/civitai.py` add the script text, the pod's models root `/opt/ComfyUI/models` as a constant and `landing_input(root, rows)` of [D17](design.md#d17), which writes the root a test may set to a scratch directory.
+- [x] 3.2 In `isekai/boundary/civitai.py` add the script text, the pod's models root `/opt/ComfyUI/models` as a constant and `landing_input(root, rows)` of [D17](design.md#d17), which writes the root a test may set to a scratch directory.
   Verify: `git grep -c -w landing_input -- isekai/boundary/civitai.py` exits `0`.
-- [ ] 3.3 Add to `tests/test_civitai.py`, running the script from `landing_input` as `python -I -` in a child over a scratch root and `file://` links, `test_a_file_the_pod_holds_is_skipped`, `test_a_file_is_landed_beside_its_place_and_moved_in` and `test_a_digest_that_does_not_match_lands_nothing`, binding `model-provisioning:landing:a-file-the-pod-holds-is-skipped`, `model-provisioning:landing:a-file-is-landed-beside-its-place-and-moved-in` and `model-provisioning:landing:a-digest-that-does-not-match-lands-nothing`.
+- [x] 3.3 Add to `tests/test_civitai.py`, running the script from `landing_input` as `python -I -` in a child over a scratch root and `file://` links, `test_a_file_the_pod_holds_is_skipped`, `test_a_file_is_landed_beside_its_place_and_moved_in` and `test_a_digest_that_does_not_match_lands_nothing`, binding `model-provisioning:landing:a-file-the-pod-holds-is-skipped`, `model-provisioning:landing:a-file-is-landed-beside-its-place-and-moved-in` and `model-provisioning:landing:a-digest-that-does-not-match-lands-nothing`.
   Verify: `uv run pytest tests/test_civitai.py -k "pod_holds or landed_beside or does_not_match_lands"` exits `0`.
-- [ ] 3.4 In `isekai/boundary/gpu.py` move the send and the retry of `land_models` into one function and add `land_civitai` over it, per [D18](design.md#d18), holding the pod's command `/opt/ComfyUI/.venv/bin/python -u -`; `LAND_SCRIPT` and the video's lines stay, and the video's tests of its models stay green.
+- [x] 3.4 In `isekai/boundary/gpu.py` move the send and the retry of `land_models` into one function and add `land_civitai` over it, per [D18](design.md#d18), holding the pod's command `/opt/ComfyUI/.venv/bin/python -u -`; `LAND_SCRIPT` and the video's lines stay, and the video's tests of its models stay green.
   Verify: `git grep -c -w land_civitai -- isekai/boundary/gpu.py` exits `0`.
-- [ ] 3.5 Add to `tests/test_civitai.py`, over a stand-in `run`, `test_a_failed_try_is_tried_again_and_three_end_the_session`, `test_the_pod_is_sent_links_and_never_the_key` and `test_the_pods_lines_are_printable_and_hide_the_link`, binding `model-provisioning:landing:a-failed-try-is-tried-again-and-three-end-the-session`, `model-provisioning:landing:the-pod-is-sent-links-and-never-the-key` and `model-provisioning:landing:the-pods-lines-are-printable-and-hide-the-link`.
+- [x] 3.5 Add to `tests/test_civitai.py`, over a stand-in `run`, `test_a_failed_try_is_tried_again_and_three_end_the_session`, `test_the_pod_is_sent_links_and_never_the_key` and `test_the_pods_lines_are_printable_and_hide_the_link`, binding `model-provisioning:landing:a-failed-try-is-tried-again-and-three-end-the-session`, `model-provisioning:landing:the-pod-is-sent-links-and-never-the-key` and `model-provisioning:landing:the-pods-lines-are-printable-and-hide-the-link`.
   Verify: `uv run pytest tests/test_civitai.py -k "tried_again or sent_links or printable"` exits `0`.
-- [ ] 3.6 In `_session` and `_rendered` of `isekai/interface/render.py` keep `civitai_links`'s `Landing` and land it first in the body, before the first line renders, per [D20](design.md#d20); `_rendered` builds the payload with `landing_input` over the pod's models root.
+- [x] 3.6 In `_session` and `_rendered` of `isekai/interface/render.py` keep `civitai_links`'s `Landing` and land it first in the body, before the first line renders, per [D20](design.md#d20); `_rendered` builds the payload with `landing_input` over the pod's models root.
   Give `FakeSession` of `tests/test_render.py` the field `ssh`.
   Verify: `git grep -c land_civitai -- isekai/interface/render.py` exits `0`.
-- [ ] 3.7 Add to `tests/test_render.py` `test_civitai_the_files_land_before_the_first_render` and `test_civitai_a_landing_that_fails_ends_the_session_with_nothing_rendered`, over a stand-in `ssh_run`, binding `cli:render-civitai:the-files-land-before-the-first-render`; add `test_civitai_the_landing_argv_and_input_hold_no_key`, which reads the argv and the input the stand-in saw.
+- [x] 3.7 Add to `tests/test_render.py` `test_civitai_the_files_land_before_the_first_render` and `test_civitai_a_landing_that_fails_ends_the_session_with_nothing_rendered`, over a stand-in `ssh_run`, binding `cli:render-civitai:the-files-land-before-the-first-render`; add `test_civitai_the_landing_argv_and_input_hold_no_key`, which reads the argv and the input the stand-in saw.
   Verify: `uv run pytest tests/test_render.py -k "land_before_the_first or landing_that_fails or landing_argv"` exits `0`.
-- [ ] 3.8 In `config/render.json` add `"style_models_s": 120`; in `isekai/interface/plan.py` add the field `Timing.style_models_s`, the argument `landing_s` of `estimate` and `landing` of `estimated`, and the call sites of `quote` and `_session` in `isekai/interface/render.py` of [D22](design.md#d22).
+- [x] 3.8 In `config/render.json` add `"style_models_s": 120`; in `isekai/interface/plan.py` add the field `Timing.style_models_s`, the argument `landing_s` of `estimate` and `landing` of `estimated`, and the call sites of `quote` and `_session` in `isekai/interface/render.py` of [D22](design.md#d22).
   Verify: `grep -c '"style_models_s": 120' config/render.json` prints `1`.
-- [ ] 3.9 In `tests/test_render.py` give `TIMING` the field `style_models_s`, and add `test_civitai_the_landing_is_in_the_estimate_when_a_choice_names_a_file`, which also holds the quote and the session to one estimate, binding `cli:render-limit:the-landing-is-in-the-estimate-when-a-choice-names-a-civitai-file`.
+- [x] 3.9 In `tests/test_render.py` give `TIMING` the field `style_models_s`, and add `test_civitai_the_landing_is_in_the_estimate_when_a_choice_names_a_file`, which also holds the quote and the session to one estimate, binding `cli:render-limit:the-landing-is-in-the-estimate-when-a-choice-names-a-civitai-file`.
   Verify: `uv run pytest tests/test_render.py -k landing_is_in_the_estimate` exits `0`.
-- [ ] 3.10 Give `Quote` in `isekai/interface/plan.py` the fields `landing_s` and `unkeyed`, make `blocked` return `unkeyed`'s text of [D22](design.md#d22), and make `_quote` of `isekai/interface/ui/routes/rendering.py` send `boot_s` as the boot plus `landing_s`.
+- [x] 3.10 Give `Quote` in `isekai/interface/plan.py` the fields `landing_s` and `unkeyed`, make `blocked` return `unkeyed`'s text of [D22](design.md#d22), and make `_quote` of `isekai/interface/ui/routes/rendering.py` send `boot_s` as the boot plus `landing_s`.
   Verify: `git grep -c landing_s -- isekai/interface/ui/routes/rendering.py` exits `0`.
-- [ ] 3.11 Add to `tests/test_ui_api.py` `test_civitai_render_is_disabled_without_the_key` and `test_civitai_the_quotes_boot_holds_the_landing`, binding `ui:render-civitai:without-a-key-render-is-disabled` and `ui:render-civitai:the-quote-boot-holds-the-landing`.
+- [x] 3.11 Add to `tests/test_ui_api.py` `test_civitai_render_is_disabled_without_the_key` and `test_civitai_the_quotes_boot_holds_the_landing`, binding `ui:render-civitai:without-a-key-render-is-disabled` and `ui:render-civitai:the-quote-boot-holds-the-landing`.
   Verify: `uv run pytest tests/test_ui_api.py -k "disabled_without_the_key or quotes_boot_holds"` exits `0`.
-- [ ] 3.12 Run `uv run python -m tools.derive_imported_by` so the *Imported by* tables carry the new imports.
+- [x] 3.12 Run `uv run python -m tools.derive_imported_by` so the *Imported by* tables carry the new imports.
   Verify: `uv run pytest tests/test_docs.py tests/test_layers.py` exits `0`.
 
 ## 4 — the pixel flow's second choice: the roles, the bypass, the flow re-pinned

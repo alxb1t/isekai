@@ -1,7 +1,10 @@
-"""The Civitai manifest and the ask: what is read, what is refused, and the links."""
+"""The Civitai manifest, the ask and the landing: what is read, refused and sent."""
 
+import hashlib
 import io
 import json
+import subprocess
+import sys
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -12,7 +15,14 @@ from typing import Any
 
 import pytest
 
-from isekai.boundary.civitai import OPENER, NoRedirect, ask_link
+from isekai.boundary.civitai import (
+    MODELS_ROOT,
+    OPENER,
+    NoRedirect,
+    ask_link,
+    landing_input,
+)
+from isekai.boundary.gpu import CIVITAI_COMMAND, LAND_TRIES, land_civitai
 from isekai.foundation.civitai import (
     CIVITAI_PATH,
     CivitaiFile,
@@ -355,3 +365,185 @@ def test_a_refused_key_and_a_withdrawn_file_are_refused_naming_the_file(
     assert named in message
     assert str(status) in message
     assert len(civitai.asked) == 1
+
+
+# --- the landing: the pod's script, on a scratch root over file:// links --------
+
+WEIGHTS = b"the weights of a LoRA"
+LANDED = CivitaiFile(
+    "loras/a.safetensors", hashlib.sha256(WEIGHTS).hexdigest(), len(WEIGHTS), 3, 4
+)
+
+
+def _source(tmp_path: Path) -> str:
+    """Return a file:// link to `WEIGHTS`, standing in for Civitai's storage."""
+    served = tmp_path / "served" / "a.safetensors"
+    served.parent.mkdir(parents=True, exist_ok=True)
+    served.write_bytes(WEIGHTS)
+    return served.as_uri()
+
+
+def _land(root: Path, file: CivitaiFile, link: str) -> subprocess.CompletedProcess[str]:
+    """Run the pod's script from `landing_input` on `root` in a child Python."""
+    return subprocess.run(
+        [sys.executable, "-I", "-"],
+        input=landing_input(str(root), [(file, link)]),
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=root.parent,
+        timeout=60,
+    )
+
+
+@pytest.mark.spec("model-provisioning:landing:a-file-the-pod-holds-is-skipped")
+def test_a_file_the_pod_holds_is_skipped(tmp_path: Path) -> None:
+    root = tmp_path / "models"
+    place = root / LANDED.dest
+    place.parent.mkdir(parents=True)
+    place.write_bytes(WEIGHTS)
+    gone = (tmp_path / "gone.safetensors").as_uri()
+
+    done = _land(root, LANDED, gone)
+
+    assert (done.returncode, done.stdout) == (0, f"{LANDED.dest}: present\n")
+    assert place.read_bytes() == WEIGHTS
+    # The twins: other bytes of its size, or of another, are no file the pod holds.
+    for other in (b"x" * len(WEIGHTS), WEIGHTS + b"x"):
+        place.write_bytes(other)
+        again = _land(root, LANDED, _source(tmp_path))
+        assert (again.returncode, again.stdout) == (0, f"{LANDED.dest}: landed\n")
+        assert place.read_bytes() == WEIGHTS
+
+
+@pytest.mark.spec(
+    "model-provisioning:landing:a-file-is-landed-beside-its-place-and-moved-in"
+)
+def test_a_file_is_landed_beside_its_place_and_moved_in(tmp_path: Path) -> None:
+    root = tmp_path / "models"
+    root.mkdir()
+    link = _source(tmp_path)
+
+    done = _land(root, LANDED, link)
+
+    assert (done.returncode, done.stdout, done.stderr) == (
+        0,
+        f"{LANDED.dest}: landed\n",
+        "",
+    )
+    assert (root / LANDED.dest).read_bytes() == WEIGHTS
+    assert [path.name for path in (root / "loras").iterdir()] == ["a.safetensors"]
+
+
+@pytest.mark.spec(
+    "model-provisioning:landing:a-digest-that-does-not-match-lands-nothing"
+)
+@pytest.mark.parametrize(
+    ("file", "served", "named"),
+    [
+        pytest.param(
+            CivitaiFile(LANDED.dest, DIGEST, len(WEIGHTS), 3, 4),
+            True,
+            "its digest is not the manifest's",
+            id="digest",
+        ),
+        pytest.param(
+            CivitaiFile(LANDED.dest, LANDED.sha256, len(WEIGHTS) + 1, 3, 4),
+            True,
+            f"{len(WEIGHTS)} bytes, not {len(WEIGHTS) + 1}",
+            id="size",
+        ),
+        pytest.param(LANDED, False, "URLError", id="no-transfer"),
+    ],
+)
+def test_a_digest_that_does_not_match_lands_nothing(
+    tmp_path: Path, file: CivitaiFile, served: bool, named: str
+) -> None:
+    root = tmp_path / "models"
+    root.mkdir()
+    link = _source(tmp_path) if served else (tmp_path / "gone").as_uri()
+
+    done = _land(root, file, link)
+
+    assert done.returncode == 1
+    assert done.stdout == f"{file.dest}: refused: {named}\n"
+    assert link not in done.stdout + done.stderr
+    assert not (root / file.dest).exists()
+    assert list((root / "loras").iterdir()) == []
+
+
+# --- the landing: sent over the session's SSH -----------------------------------
+
+POD_SSH = ("ssh", "-p", "40022", "root@203.0.113.7")
+
+
+class _Pod:
+    """A stand-in `subprocess.run` for `ssh`: each argv and input, answered in turn."""
+
+    def __init__(self, *answers: tuple[int, bytes]) -> None:
+        self.answers = list(answers)
+        self.calls: list[tuple[list[str], bytes]] = []
+
+    def __call__(
+        self,
+        argv: list[str],
+        **options: Any,  # noqa: ANN401 -- `subprocess.run`'s
+    ) -> subprocess.CompletedProcess[bytes]:
+        self.calls.append((argv, options["input"]))
+        code, out = self.answers.pop(0)
+        return subprocess.CompletedProcess(argv, code, out)
+
+
+@pytest.mark.spec(
+    "model-provisioning:landing:a-failed-try-is-tried-again-and-three-end-the-session"
+)
+def test_a_failed_try_is_tried_again_and_three_end_the_session() -> None:
+    said: list[str] = []
+    pod = _Pod((1, b""), (0, b""))
+
+    land_civitai(POD_SSH, b"FILES", [GRANT], said.append, run=pod, pause_s=0)
+
+    assert len(pod.calls) == 2
+    assert said == ["the Civitai files did not land (exit 1); trying again"]
+    failing = _Pod(*[(255, b"")] * LAND_TRIES)
+    with pytest.raises(Refusal, match=f"in {LAND_TRIES} tries") as refused:
+        land_civitai(POD_SSH, b"FILES", [GRANT], said.append, run=failing, pause_s=0)
+    assert len(failing.calls) == LAND_TRIES
+    assert GRANT not in str(refused.value)
+
+
+@pytest.mark.spec("model-provisioning:landing:the-pod-is-sent-links-and-never-the-key")
+def test_the_pod_is_sent_links_and_never_the_key() -> None:
+    payload = landing_input(MODELS_ROOT, [(ASKED, GRANT)]).encode()
+    pod = _Pod((0, b""))
+
+    land_civitai(POD_SSH, payload, [GRANT], lambda line: None, run=pod, pause_s=0)
+
+    ((argv, sent),) = pod.calls
+    assert argv == [
+        "ssh",
+        *"-o BatchMode=yes -o ConnectTimeout=10".split(),
+        *POD_SSH[1:],
+        CIVITAI_COMMAND,
+    ]
+    assert sent == payload
+    text = sent.decode()
+    assert text.startswith(f'ROOT = "{MODELS_ROOT}"\nFILES = [\n')
+    row = [ASKED.dest, ASKED.sha256, ASKED.bytes, GRANT]
+    assert f"\n  {json.dumps(row)},\n]\n" in text
+    assert GRANT not in " ".join(argv)
+    assert KEY not in " ".join(argv)
+    assert KEY not in text
+
+
+@pytest.mark.spec(
+    "model-provisioning:landing:the-pods-lines-are-printable-and-hide-the-link"
+)
+def test_the_pods_lines_are_printable_and_hide_the_link() -> None:
+    said: list[str] = []
+    split = f"{GRANT[:12]}\x1b{GRANT[12:]}"
+    out = f"\x1b[2Kgot {GRANT}\x07\r\nand {split}\n".encode()
+
+    land_civitai(POD_SSH, b"FILES", [GRANT], said.append, run=_Pod((0, out)), pause_s=0)
+
+    assert said == ["[2Kgot <link>", "and <link>"]
