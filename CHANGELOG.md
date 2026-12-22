@@ -28,6 +28,8 @@ its new digest.
 - A render applies the choice its approval names, or the first: its checkpoint, LoRA, words and dials over the
   flow's. An id the flow does not offer is refused before anything is submitted, and the render's record names the
   choice as `model` (0213 D7, D23, D24).
+- The models manifest and its deriver gain the two gothic LoRAs, each with two pinned sources, and the fetcher
+  classifies `LoraLoader`; the image record is re-derived, and the image's rebuild is still to come (0213 D8, D9).
 
 ## [0.95.0] - 2026-12-17
 

@@ -7,7 +7,7 @@ The phases: the manifest's choices, the draft and approval, the render, the mode
 - [x] 1 — manifest 6: `model_choices` and `draft`, their refusals, the six flows re-pinned with one choice each · hard
 - [x] 2 — the draft and the approval carry `model`; a draft starts by the flow's `draft` rules · hard
 - [x] 3 — the render applies the choice, and its record names it · hard
-- [ ] 4 — the two gothic LoRAs in the models manifest and its deriver, `LoraLoader` classified, the image record re-derived · moderate
+- [x] 4 — the two gothic LoRAs in the models manifest and its deriver, `LoraLoader` classified, the image record re-derived · moderate
 - [ ] 5 — the flow `summon-gothic-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub · moderate
 - [ ] 6 — the card 0000·U1 · moderate
 - [ ] 7 — the documents: D79, the amended decisions, the guide, the pins page, the operator's pages · moderate
@@ -62,15 +62,15 @@ The phases: the manifest's choices, the draft and approval, the render, the mode
 
 ## 4 — the two gothic LoRAs in the models manifest and its deriver, `LoraLoader` classified, the image record re-derived
 
-- [ ] 4.1 **HALT CHECK** The fetcher classifies no `LoraLoader` yet.
+- [x] 4.1 **HALT CHECK** The fetcher classifies no `LoraLoader` yet.
   Verify: `git grep -c LoraLoader -- isekai/boundary/provision.py` exits `1` and prints nothing.
-- [ ] 4.2 In `isekai/boundary/provision.py` add `"LoraLoader": ()` to `SELF_FETCHING_MODELS`, after `LoadImageMask` ([D9](design.md#d9)).
+- [x] 4.2 In `isekai/boundary/provision.py` add `"LoraLoader": ()` to `SELF_FETCHING_MODELS`, after `LoadImageMask` ([D9](design.md#d9)).
   Verify: `git grep -c '"LoraLoader": ()' -- isekai/boundary/provision.py` prints `isekai/boundary/provision.py:1`.
-- [ ] 4.3 In `config/models.json` and in `SPECS` of `tools/derive_manifest.py` add the entry and the `Spec` of each LoRA of [D8](design.md#d8), after the upscaler's, with the dest, digest, size and sources the row gives.
+- [x] 4.3 In `config/models.json` and in `SPECS` of `tools/derive_manifest.py` add the entry and the `Spec` of each LoRA of [D8](design.md#d8), after the upscaler's, with the dest, digest, size and sources the row gives.
   Verify: `grep -c 'loras/' config/models.json` prints `2`.
-- [ ] 4.4 Add `test_the_loader_is_classified` to `tests/test_provision.py` and `test_a_lora_a_flow_names_has_its_sources` to `tests/test_manifest.py`, which reads the entries of the `loras/` dests of [D8](design.md#d8) by name.
+- [x] 4.4 Add `test_the_loader_is_classified` to `tests/test_provision.py` and `test_a_lora_a_flow_names_has_its_sources` to `tests/test_manifest.py`, which reads the entries of the `loras/` dests of [D8](design.md#d8) by name.
   Verify: `uv run pytest tests/test_provision.py tests/test_manifest.py -k "loader_is_classified or lora_a_flow_names"` exits `0`.
-- [ ] 4.5 Re-derive `config/image.json` with `uv run python -m tools.image_record`; no other frozen file moves.
+- [x] 4.5 Re-derive `config/image.json` with `uv run python -m tools.image_record`; no other frozen file moves.
   Verify: `uv run pytest tests/test_infra.py` exits `0`.
 
 ## 5 — the flow `summon-gothic-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub
