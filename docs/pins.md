@@ -95,8 +95,8 @@ diff is what to review.
   `uv run python -m isekai.boundary.provision fetch config/reader.json` and
   `ollama create joycaption-beta-one-q4k -f config/joycaption.Modelfile`. For the placement models, then run
   `uv run python -m isekai.boundary.unpack fetch config/placement.json`, which also unpacks the archive.
-- **A flow.** A variant is a new flow; an abandoned configuration is re-pinned — update `PINNED` in
-  `tests/test_flow.py` and name the new digest in `CHANGELOG.md`
+- **A flow.** A model added to a flow is a re-pin of that flow, and another look is a new flow; an abandoned
+  configuration is re-pinned — update `PINNED` in `tests/test_flow.py` and name the new digest in `CHANGELOG.md`
   ([D14](decisions.md#d14--a-flow-is-one-flat-directory)).
 - **A video recipe.** Update `VIDEO_PINNED` in `tests/test_flow.py` and name the new digest in `CHANGELOG.md`
   ([D78](decisions.md#d78--a-video-is-requested-free-and-lives-and-dies-with-its-render)). Its `motions.json` is

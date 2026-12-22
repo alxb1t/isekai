@@ -117,7 +117,7 @@ def test_a_missing_backlog_is_refused(
     capsys: pytest.CaptureFixture[str],
     tmp_path: Path,
 ) -> None:
-    monkeypatch.setattr(backlog, "backlog_path", lambda: tmp_path / "none.md")
+    monkeypatch.setattr(backlog, "backlog_path", lambda: tmp_path / "none")
 
     assert backlog.main() == 1
     assert "unreadable" in capsys.readouterr().err
@@ -129,7 +129,22 @@ def test_the_backlog_is_in_the_primary_checkouts_minions(
 ) -> None:
     monkeypatch.chdir(repo)
 
-    assert backlog.backlog_path() == repo.resolve() / ".minions" / "debt.md"
+    assert backlog.backlog_path() == repo.resolve() / ".factory" / "debt"
+
+
+@pytest.mark.spec_exempt("structural: the backlog counts every card file")
+def test_the_backlog_counts_every_card_file(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    write(tmp_path, "0001-R1.md", "- **0001·R1 — a**\n  - **Status:** open\n")
+    write(tmp_path, "0002-S1.md", "- **0002·S1 — b**\n")
+    write(tmp_path, "notes.txt", "- **0003·R1 — not a card file**\n")
+    monkeypatch.setattr(backlog, "backlog_path", lambda: tmp_path)
+
+    assert backlog.main() == 0
+    assert capsys.readouterr().out == "2\n"
 
 
 @pytest.mark.spec_exempt("structural: a commit needs the change's trailer")
@@ -153,12 +168,12 @@ def test_an_amend_is_a_named_subject(repo: Path) -> None:
     assert conformance.amends(repo, CHANGE, base, "HEAD") == 1
 
 
-@pytest.mark.spec_exempt("structural: a tracked .minions file is counted")
+@pytest.mark.spec_exempt("structural: a tracked .factory/local file is counted")
 def test_a_tracked_minions_file_is_counted(repo: Path) -> None:
-    write(repo, ".minions/a.json", "{}")
-    write(repo, ".minions/sub/b.json", "{}")
+    write(repo, ".factory/local/a.json", "{}")
+    write(repo, ".factory/local/sub/b.json", "{}")
     write(repo, "other.txt", "x")
-    conformance.git(repo, "add", ".minions/a.json", "other.txt")
+    conformance.git(repo, "add", ".factory/local/a.json", "other.txt")
 
     assert conformance.minions_files_tracked(repo) == 1
 

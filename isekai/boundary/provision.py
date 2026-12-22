@@ -628,6 +628,7 @@ SELF_FETCHING_MODELS: dict[str, tuple[str, ...]] = {
     "KSampler": (),
     "LoadImage": (),
     "LoadImageMask": (),
+    "LoraLoader": (),
     "SaveImage": (),
     "SetLatentNoiseMask": (),
     "SetUnionControlNetType": (),

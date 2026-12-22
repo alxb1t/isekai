@@ -109,6 +109,25 @@
               "stage": "str",
               "status": "str"
             },
+            "summon-gothic-ill": {
+              "images": [
+                {
+                  "seed": "str",
+                  "version": "int",
+                  "videos": "int"
+                }
+              ],
+              "newest": {
+                "seed": "str",
+                "version": "int",
+                "videos": "int"
+              },
+              "refusal": "null",
+              "renders": "int",
+              "short": "int",
+              "stage": "str",
+              "status": "str"
+            },
             "summon-semireal-anime-wai": {
               "images": [
                 {

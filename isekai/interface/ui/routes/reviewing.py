@@ -94,7 +94,7 @@ class ReviewRoutes:
         if latest_artifact(one.directory(SHEETS)) is not None:
             # Opening a sheet takes its draft through the stage that owns it (D5);
             # `review` writes nothing where a draft or an approval is there.
-            review(one.run, one.flow.id)
+            review(one.run, one.flow.id, rules=one.flow.draft)
         draft = one.draft()
         approved = one.approved()
         state = review_state(one.directory(REVIEW))

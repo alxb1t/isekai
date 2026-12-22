@@ -45,16 +45,19 @@ class TokenBudget:
 
 
 def token_budget(
-    fields: Mapping[str, Sequence[str]], schema: Schema, flow: Flow
+    fields: Mapping[str, Sequence[str]],
+    schema: Schema,
+    flow: Flow,
+    model: str | None = None,
 ) -> TokenBudget:
     """Count the assembled positive prompt, and split it into shares.
 
-    `total` is taken over `assemble()`'s own output, so the flow's prefix, its
-    trailer and the separators that join them fall out of one rule rather than
-    being added back by hand. That is the whole point: counting the tags alone
-    understates what the encoder reads by about nineteen tokens against a window
-    of seventy-seven, so a sheet reported comfortably inside the budget is past it
-    and silently chunked.
+    `total` is taken over `assemble()`'s own output for the choice `model` names,
+    so the prefix, the trailer and the separators that join them fall out of one
+    rule rather than being added back by hand. That is the whole point: counting
+    the tags alone understates what the encoder reads by about nineteen tokens
+    against a window of seventy-seven, so a sheet reported comfortably inside the
+    budget is past it and silently chunked.
 
     `approve()` warns on `total` when it is given the flow, and on
     `estimate_tokens`, the tags alone, when it is not.
@@ -63,7 +66,7 @@ def token_budget(
     because the surface recomputes this on every keystroke.
     """
     separator = flow.prompt["separator"]
-    positive, _ = assemble(fields, schema.names, flow)
+    positive, _ = assemble(fields, schema.names, flow, model)
     total = len(positive.split()) + positive.count(separator) + 2
 
     per_field: dict[str, int] = {}
