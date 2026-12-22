@@ -20,6 +20,8 @@ interface Draft {
 /** A save's draft while it waits behind an earlier save; null once sent. */
 interface Queued {
   unsent: Draft | null
+  /* The pick this save carries, kept after the draft is sent so a read can see it. */
+  model: string | null
 }
 
 /**
@@ -122,8 +124,14 @@ export function useSheet(scope: Omit<Place, 'digest'>) {
     edits = reloaded(edits, body.fields)
     fields.value = edits.fields
     renders.value = { count: body.renders.count, seeds: [...body.renders.seeds] }
-    model.value = body.model
-    picked = null
+    /* A save of this input that carries a pick and has not answered is newer
+       than the read: the read may have been answered before it landed, so the
+       pick stands, and later saves keep sending it. */
+    const inFlightPick = [...inFlight.values()]
+      .filter((save) => save.id === id && save.queued.model !== null)
+      .at(-1)?.queued.model
+    picked = inFlightPick ?? null
+    model.value = picked ?? body.model
     budget.value = body.budget
     saved.value = body.saved
     refusal.value = null
@@ -192,10 +200,11 @@ export function useSheet(scope: Omit<Place, 'digest'>) {
     const last = [...inFlight.values()].filter((save) => save.id === id).at(-1)
     if (last?.queued.unsent) {
       last.queued.unsent = draft
+      last.queued.model = draft.model
       return
     }
     const mine = (token += 1)
-    const queued: Queued = { unsent: draft }
+    const queued: Queued = { unsent: draft, model: draft.model }
     if (last !== undefined) waiting += 1
     const outcome = write(id, queued, mine, last?.leaves ?? saved.value)
     inFlight.set(mine, { id, queued, landed: outcome.then((it) => it.ok), leaves: outcome.then((it) => it.saved) })
