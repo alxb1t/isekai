@@ -22,7 +22,8 @@ The phases: the Civitai manifest and its gate, the links, the landing and the es
 - [ ] 1.4 Write `config/civitai_models.json` of [D8](design.md#d8) and [D15](design.md#d15): its format's version and one entry for each file, in dest order.
   Verify: `uv run python -c "import json; print(len(json.load(open('config/civitai_models.json'))['entries']))"` prints `2`.
 - [ ] 1.5 Write `isekai/foundation/civitai.py` of [D14](design.md#d14) and [D15](design.md#d15): `CivitaiFile`, `load_civitai_models`, `civitai_dest` and `civitai_files_of`, the loader reading through `read_keyed`.
-  Verify: `test -f isekai/foundation/civitai.py` exits `0`.
+  Add its `CIVITAI_PATH` to `ANCHORS` in `tests/test_package_paths.py`, as `("config", "civitai_models.json")`.
+  Verify: `test -f isekai/foundation/civitai.py` exits `0`, and `uv run pytest tests/test_package_paths.py` exits `0`.
 - [ ] 1.6 Add `tests/test_civitai.py` with `test_the_civitai_manifest_is_read` and `test_an_entry_that_cannot_be_read_is_refused`, a row per case, binding `model-provisioning:civitai:the-manifest-is-read` and `model-provisioning:civitai:an-entry-that-cannot-be-read-is-refused`.
   Verify: `uv run pytest tests/test_civitai.py` exits `0`.
 - [ ] 1.7 Add to `tests/test_civitai.py` `test_the_files_a_choice_names_are_found_by_the_tail_of_a_destination`, carrying `spec_exempt("structural: a choice's file names, matched as the models manifest's are")`.
@@ -30,7 +31,8 @@ The phases: the Civitai manifest and its gate, the links, the landing and the es
 - [ ] 1.8 In `tests/test_flow.py` add the helper `_declared` of [D27](design.md#d27), which reads both manifests.
   Verify: `git grep -c -w _declared -- tests/test_flow.py` exits `0`.
 - [ ] 1.9 In `tests/test_flow.py` make `test_every_model_a_flow_declares_has_a_manifest_entry`, `test_every_model_a_flow_declares_carries_the_manifests_digest_for_it`, `test_every_model_a_flows_graph_needs_is_declared_by_that_flow` and `test_every_file_a_choice_names_is_declared_by_the_flow_and_the_manifest` read it; the last binds `model-provisioning:civitai:a-file-a-choice-names-is-held-to-a-manifest-and-its-flow` too.
-  Verify: `uv run pytest tests/test_flow.py -k "has_a_manifest_entry or carries_the_manifests_digest or graph_needs or file_a_choice_names"` exits `0`.
+  The delta drops two keys that `tests/test_flow.py` still binds, so retire their markers here: take `image-generation:models:a-lora-flow-needs-a-lora-in-each-choice` off `test_a_choice_that_cannot_resolve_is_refused_at_load` and `test_a_choice_naming_only_what_its_flow_declares_loads`, their cases kept for 4.3; and give `test_the_pixel_flow_offers_the_one_model_and_holds_its_checkpoint`, in place of `image-generation:pixel:it-offers-the-one-model-and-holds-its-checkpoint`, the marker `spec_exempt("structural: the pixel flow's one model and its checkpoint")`, its body unchanged, until 4.9 replaces it.
+  Verify: `uv run pytest tests/test_flow.py -k "has_a_manifest_entry or carries_the_manifests_digest or graph_needs or file_a_choice_names or cannot_resolve_is_refused_at_load or naming_only_what_its_flow_declares or pixel_flow_offers"` exits `0`, and `uv run pytest tests/test_spec_bindings.py` exits `0`.
 - [ ] 1.10 Add to `tests/test_flow.py` `test_no_file_is_declared_in_both_manifests` and `test_a_flow_whose_civitai_digest_disagrees_fails_naming_the_flow`, the second over a scratch flow pinning a Civitai file under a wrong digest, binding `model-provisioning:civitai:no-file-is-declared-in-both-manifests` and `image-generation:manifest:flow-pins-its-models-by-digest`.
   Verify: `uv run pytest tests/test_flow.py -k "both_manifests or civitai_digest"` exits `0`.
 - [ ] 1.11 In `isekai/foundation/README.md` add `civitai.py` to the module table and a row of it to the *Imported by* table, then run `uv run python -m tools.derive_imported_by`.
@@ -93,8 +95,8 @@ The phases: the Civitai manifest and its gate, the links, the landing and the es
 
 - [ ] 4.1 **HALT CHECK** The pixel flow declares no `lora` role yet.
   Verify: `git grep -c '"lora"' -- flows/summon-pixel-ill/flow.json` exits `1` and prints nothing.
-- [ ] 4.2 **HALT CHECK** The living spec still holds the rule that a flow with the `lora` role needs a LoRA in each choice.
-  Verify: `git grep -c a-lora-flow-needs-a-lora-in-each-choice -- openspec/specs` exits `0`.
+- [ ] 4.2 **HALT CHECK** The living spec, or the open delta of `style-models` that adds it, still holds the rule that a flow with the `lora` role needs a LoRA in each choice.
+  Verify: `git grep -c a-lora-flow-needs-a-lora-in-each-choice -- openspec/specs openspec/changes/0213-style-models` exits `0`.
 - [ ] 4.3 In `isekai/foundation/flow.py` take out the refusal at load of a flow with the role `lora` whose choice names no LoRA ([D23](design.md#d23)).
   Take that case, and the marker `image-generation:models:a-lora-flow-needs-a-lora-in-each-choice` if the test carries it, out of `test_a_choice_that_cannot_resolve_is_refused_at_load` in `tests/test_flow.py` and add `test_a_choice_without_a_lora_is_allowed_in_a_lora_flow`, binding `image-generation:models:a-choice-without-a-lora-is-allowed-in-a-lora-flow`.
   Verify: `uv run pytest tests/test_flow.py -k without_a_lora_is_allowed` exits `0`.
@@ -109,7 +111,7 @@ The phases: the Civitai manifest and its gate, the links, the landing and the es
   Verify: `uv run python -c "import json; print(json.load(open('flows/summon-pixel-ill/graph.json'))['38']['class_type'])"` prints `LoraLoader`.
 - [ ] 4.8 In `flows/summon-pixel-ill/flow.json` add the node role `lora` `38`, the base checkpoint and the LoRA to `models` in dest order, and the choice `core` of [D3](design.md#d3) and [D25](design.md#d25) after `nova`.
   Verify: `uv run python -c "from isekai.foundation.flow import load_flow; print(load_flow('summon-pixel-ill').choice('core').label)"` prints `New Pixel Core`.
-- [ ] 4.9 In `tests/test_flow.py` replace `test_the_pixel_flow_offers_the_one_model_and_holds_its_checkpoint` by `test_the_pixel_flow_offers_two_models_and_holds_their_files`, binding `image-generation:pixel:it-offers-two-models-and-holds-their-files`, and make `test_the_pixel_graph_differs_only_in_the_grid` set the loader and the inputs that read it aside.
+- [ ] 4.9 In `tests/test_flow.py` replace `test_the_pixel_flow_offers_the_one_model_and_holds_its_checkpoint`, its exemption of 1.9 with it, by `test_the_pixel_flow_offers_two_models_and_holds_their_files`, binding `image-generation:pixel:it-offers-two-models-and-holds-their-files`, and make `test_the_pixel_graph_differs_only_in_the_grid` set the loader and the inputs that read it aside.
   Verify: `uv run pytest tests/test_flow.py -k "pixel_flow_offers or pixel_graph_differs or pixel_manifest_differs or pixel_schema"` exits `0`.
 - [ ] 4.10 Add to `tests/test_generate.py`, over the tracked flow, `test_the_pixel_flows_first_model_builds_without_the_loader` and `test_the_pixel_flows_second_model_builds_a_finer_grid`, binding `image-generation:pixel:its-first-model-builds-without-the-loader` and `image-generation:pixel:its-second-model-builds-a-finer-grid`.
   Verify: `uv run pytest tests/test_generate.py -k "first_model_builds or second_model_builds"` exits `0`.

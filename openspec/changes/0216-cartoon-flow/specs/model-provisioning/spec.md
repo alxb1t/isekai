@@ -2,15 +2,16 @@
 
 ### Requirement: The manifest declares every model a flow's choices name, and the fetcher classifies the loader
 
-The system SHALL declare in the models manifest each checkpoint and LoRA that a flow's model choices name and that is not
-a Civitai file, each with two pinned sources and its digest, and SHALL classify the `LoraLoader` node, as a node that
-names its file in its own inputs, among the node classes the fetcher knows. A graph holding a node class that is not
-classified SHALL fail the suite.
+The system SHALL declare in the models manifest each checkpoint and LoRA that a flow's model choices name and that is
+not a Civitai file, each with two pinned sources and its digest, and SHALL classify the `LoraLoader` node, as a node
+that names its file in its own inputs, among the node classes the fetcher knows. A graph holding a node class that is
+not classified SHALL fail the suite.
 
 A choice's file is named by the manifest of the flow and not by its graph, so a gate that read the graph alone would
 pass a flow whose second choice has nothing to load. A LoRA names its file in its own inputs, as a checkpoint does, so
 the classification holds it without an extra file. A Civitai file is declared in its own manifest, which a pod reads at
-session time and not at boot ([D80](../../../docs/decisions.md#d80--a-civitai-file-lands-at-session-time-by-a-link-that-grants-one-file)).
+session time and not at boot
+([D80](../../../docs/decisions.md#d80--a-civitai-file-lands-at-session-time-by-a-link-that-grants-one-file)).
 
 #### Scenario: the loader is classified
 - **Key:** `model-provisioning:loras:the-loader-is-classified`
@@ -37,13 +38,15 @@ session time and not at boot ([D80](../../../docs/decisions.md#d80--a-civitai-fi
 ### Requirement: A Civitai file is declared with its digest and size, and held to the flows that name it
 
 The system SHALL declare in `config/civitai_models.json` each file a flow's model choice names that comes from Civitai,
-with its destination, digest, size, and Civitai's version and file ids, SHALL refuse at load an entry it cannot read, and
-SHALL hold every checkpoint and LoRA a tracked flow's choices name to the models manifest or to this one, never both, and
-to the flow's own `models` by digest.
+with its destination, digest, size, and Civitai's version and file ids, SHALL refuse at load an entry it cannot read,
+and SHALL hold every checkpoint and LoRA a tracked flow's choices name to the models manifest or to this one, never
+both, and to the flow's own `models` by digest.
 
-A Civitai link lives for hours, so it cannot sit in a manifest the image carries; the pinned entry is what the pod checks
-the bytes against when the file lands ([D80](../../../docs/decisions.md#d80--a-civitai-file-lands-at-session-time-by-a-link-that-grants-one-file)).
-A file in both manifests would be fetched at boot from one and landed at session time from the other, so the gate refuses it.
+A Civitai link lives for hours, so it cannot sit in a manifest the image carries; the pinned entry is what the pod
+checks the bytes against when the file lands
+([D80](../../../docs/decisions.md#d80--a-civitai-file-lands-at-session-time-by-a-link-that-grants-one-file)).
+A file in both manifests would be fetched at boot from one and landed at session time from the other, so the gate
+refuses it.
 
 #### Scenario: the manifest is read
 - **Key:** `model-provisioning:civitai:the-manifest-is-read`
@@ -54,7 +57,8 @@ A file in both manifests would be fetched at boot from one and landed at session
 #### Scenario: an entry that cannot be read is refused
 - **Key:** `model-provisioning:civitai:an-entry-that-cannot-be-read-is-refused`
 - **Layers:** unit
-- **WHEN** an entry lacks a key, carries a key the build does not read, repeats a destination, or holds a destination outside `loras/` and `checkpoints/`, a digest that is not hex or a size that is not a whole number
+- **WHEN** an entry lacks a key, carries a key the build does not read, repeats a destination, or holds a destination
+  outside `loras/` and `checkpoints/`, a digest that is not hex or a size that is not a whole number
 - **THEN** loading is refused naming the file and the entry
 
 #### Scenario: a file a choice names is held to a manifest and to its flow
@@ -75,18 +79,19 @@ A file in both manifests would be fetched at boot from one and landed at session
 The system SHALL, for each Civitai file a render session's queued choices name, ask Civitai from this machine for a
 download link with the key `CIVITAI_API_KEY` names, take the redirect's address without following it, and refuse a link
 that is not https or that holds the key; SHALL send the pod over the session's SSH, on standard input, a script of the
-standard library and a line a file of destination, digest, size and link; and SHALL have the pod skip a file it holds with
-that digest, else download it beside its place, hash it and move it in only when the digest matches. It SHALL send the
-key to no pod, command line or log, SHALL try the landing three times, print the pod's lines in printable characters
-alone and no link, and end the session before any render when no try lands the files.
+standard library and a line a file of destination, digest, size and link; and SHALL have the pod skip a file it holds
+with that digest, else download it beside its place, hash it and move it in only when the digest matches. It SHALL
+send the key to no pod, command line or log, SHALL try the landing three times, print the pod's lines in printable
+characters alone and no link, and end the session before any render when no try lands the files.
 
 ```
-this machine   key ─▶ Civitai ─▶ link for one file ──── SSH, standard input ────▶ pod   link ─▶ <dest>.partial ─▶ sha256 ─▶ <dest>
+this machine   key ─▶ Civitai ─▶ link for one file ──── SSH, standard input ────▶ pod
+pod            link ─▶ <dest>.partial ─▶ sha256 ─▶ <dest>
 ```
 
 A link is a grant for one file and not a credential, so only links cross to a machine whose operator can read its memory
-([D80](../../../docs/decisions.md#d80--a-civitai-file-lands-at-session-time-by-a-link-that-grants-one-file)). The digest is
-checked on the pod, so a withdrawn or swapped file lands nothing.
+([D80](../../../docs/decisions.md#d80--a-civitai-file-lands-at-session-time-by-a-link-that-grants-one-file)).
+The digest is checked on the pod, so a withdrawn or swapped file lands nothing.
 
 #### Scenario: a link is asked with the key and not followed
 - **Key:** `model-provisioning:landing:a-link-is-asked-with-the-key-and-not-followed`

@@ -2,9 +2,9 @@
 
 ### Requirement: Render is disabled for a queue naming a Civitai file when the surface holds no Civitai key
 
-The system SHALL disable Render, naming the file and the key, when a collection's queued renders include one whose choice
-names a Civitai file and the surface's environment holds no key for Civitai, and SHALL count the time to land such files
-in the boot seconds the dialog quotes, so that its parts add up to its estimate.
+The system SHALL disable Render, naming the file and the key, when a collection's queued renders include one whose
+choice names a Civitai file and the surface's environment holds no key for Civitai, and SHALL count the time to land
+such files in the boot seconds the dialog quotes, so that its parts add up to its estimate.
 
 The session refuses the same queue before it rents, and the app refuses first because its Render opens the window's
 volume before its child asks ([D36](../../../docs/decisions.md#d36--a-render-session-is-isekai-render)). The key is read

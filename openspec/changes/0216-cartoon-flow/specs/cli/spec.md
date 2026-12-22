@@ -85,7 +85,8 @@ first's source instead, which renders the same seeds.
 #### Scenario: the landing of Civitai files is in the estimate when a choice names one
 - **Key:** `cli:render-limit:the-landing-is-in-the-estimate-when-a-choice-names-a-civitai-file`
 - **Layers:** unit
-- **WHEN** the limit is estimated for a queue holding a render whose choice names a Civitai file, and for one holding none
+- **WHEN** the limit is estimated for a queue holding a render whose choice names a Civitai file, and for one
+  holding none
 - **THEN** the first estimate is the second's plus the configured time to land the files
 
 ## ADDED Requirements
@@ -95,7 +96,8 @@ first's source instead, which renders the same seeds.
 The system SHALL, before it opens a session, read the choice each queued render's approval names and, for a choice
 naming a Civitai file, require the key `CIVITAI_API_KEY` names and ask for the file's link, refusing with nothing rented
 when the key is absent or a link is refused; SHALL ask Civitai nothing and need no key for a queue naming no such file;
-and SHALL land the files once the endpoint answers and before the first render, ending the session when they do not land.
+and SHALL land the files once the endpoint answers and before the first render, ending the session when they do
+not land.
 
 ```
 free pass ─▶ choices read ─▶ key ─▶ links asked ─▶ pod ─▶ endpoint answers ─▶ files land ─▶ renders ─▶ teardown

@@ -191,20 +191,22 @@ strength zero would still need a file to name, so a choice without a LoRA drops 
 
 ### Requirement: A pixel flow is the vivid flow's face chain on its own checkpoint, snapped to a grid
 
-The system SHALL hold `summon-pixel-ill` equal to `summon-vivid-anime-wai` but for its look: the schema byte for byte; the
-graph equal once the hires nodes, the two grid nodes, a `LoraLoader` node and the inputs that read it, the checkpoint's
-file name and the save node's source are set aside; and the manifest equal once the identifier, `ip_weight`, the nodes,
-the dials, the models, the prompt's prefix, trailer and negative, and the model choices are set aside. A difference
-anywhere else SHALL fail the suite naming the file. The flow SHALL declare no hires role and the dials of none, SHALL
-offer two choices, `nova` first, naming its checkpoint, and `core`, naming the base checkpoint, a LoRA, words of its
-own and a finer grid, and SHALL hold in its `models` both checkpoints and the LoRA and not the upscaler.
+The system SHALL hold `summon-pixel-ill` equal to `summon-vivid-anime-wai` but for its look: the schema byte for byte;
+the graph equal once the hires nodes, the two grid nodes, a `LoraLoader` node and the inputs that read it, the
+checkpoint's file name and the save node's source are set aside; and the manifest equal once the identifier,
+`ip_weight`, the nodes, the dials, the models, the prompt's prefix, trailer and negative, and the model choices are set
+aside. A difference anywhere else SHALL fail the suite naming the file. The flow SHALL declare no hires role and the
+dials of none, SHALL offer two choices, `nova` first, naming its checkpoint, and `core`, naming the base checkpoint, a
+LoRA, words of its own and a finer grid, and SHALL hold in its `models` both checkpoints and the LoRA and not the
+upscaler.
 
 ```
-summon-vivid-anime-wai ─▶ no hires pass, a grid snap after the decode, a loader the first choice leaves out ─▶ summon-pixel-ill
+summon-vivid-anime-wai ─▶ no hires pass, a grid snap after the decode,
+                          a loader the first choice leaves out ─▶ summon-pixel-ill
 ```
 
-The prototype's hires pass smeared the grid, and a snap after the decode squares the pixels. The face chain, the pose and
-the sampler stay the vivid flow's, so what differs is the look and nothing else
+The prototype's hires pass smeared the grid, and a snap after the decode squares the pixels. The face chain, the pose
+and the sampler stay the vivid flow's, so what differs is the look and nothing else
 ([D15](../../../docs/decisions.md#d15--a-flow-is-named-for-what-it-is)).
 
 #### Scenario: its schema equals the vivid flow's
@@ -258,10 +260,11 @@ the sampler stay the vivid flow's, so what differs is the look and nothing else
 ### Requirement: A cartoon flow is the vivid flow's graph behind a LoRA
 
 The system SHALL hold `summon-cartoon-ill` equal to `summon-vivid-anime-wai` but for its LoRA and its words: the schema
-byte for byte; the graph equal once a `LoraLoader` node is set aside, with every input that read the checkpoint's model or
-clip reading the loader and the VAE still the checkpoint's; and the manifest equal once the identifier, `ip_weight`, the
-nodes, the models, the model choices and the prompt's trailer and negative are set aside. A difference anywhere else SHALL
-fail the suite naming the file. The flow SHALL offer one choice, `sakimichan`, naming its LoRA, whose file is a Civitai file.
+byte for byte; the graph equal once a `LoraLoader` node is set aside, with every input that read the checkpoint's model
+or clip reading the loader and the VAE still the checkpoint's; and the manifest equal once the identifier, `ip_weight`,
+the nodes, the models, the model choices and the prompt's trailer and negative are set aside. A difference anywhere
+else SHALL fail the suite naming the file. The flow SHALL offer one choice, `sakimichan`, naming its LoRA, whose file is
+a Civitai file.
 
 ```
 checkpoint ─▶ LoraLoader ─▶ identity ─▶ sampler ─▶ hires pass
