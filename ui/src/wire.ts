@@ -186,6 +186,8 @@ export interface RenderDetail {
   count: number | null
   seeds: string[]
   damaged: string | null
+  model: string | null
+  model_label: string | null
   bakes: Bake[]
   videos: ListedVideo[]
   compare: number | null
@@ -265,6 +267,11 @@ export interface Drafted {
   version: number
 }
 
+export interface ModelChoice {
+  id: string
+  label: string
+}
+
 export interface InputDetail {
   id: string
   run: string
@@ -279,6 +286,8 @@ export interface InputDetail {
   tags: OfferedTag[] | null
   fields: Record<string, string[]>
   renders: Renders
+  models: ModelChoice[]
+  model: string | null
   revision: Revision | null
   drafted: Drafted | null
   readonly: boolean

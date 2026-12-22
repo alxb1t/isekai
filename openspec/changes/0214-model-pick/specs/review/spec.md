@@ -42,7 +42,8 @@ is the first choice's, as a render reads it
 #### Scenario: another model alone is a change
 - **Key:** `review:revise:another-model-alone-is-a-change`
 - **Layers:** unit
-- **WHEN** approval is asked for a revision with its approval's fields and seeds and a model that approval did not render
+- **WHEN** approval is asked for a revision with its approval's fields and seeds and a model that approval did not
+  render
 - **THEN** it is approved
 
 #### Scenario: a model the flow no longer offers is a change
@@ -55,6 +56,6 @@ is the first choice's, as a render reads it
 #### Scenario: the first choice named is the model unnamed
 - **Key:** `review:revise:the-first-choice-named-is-the-model-unnamed`
 - **Layers:** unit
-- **WHEN** approval is asked for a revision with its approval's fields and seeds, naming the flow's first choice, and its
-  approval names no model
+- **WHEN** approval is asked for a revision with its approval's fields and seeds, naming the flow's first choice,
+  and its approval names no model
 - **THEN** it is refused naming the images it would reproduce

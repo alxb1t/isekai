@@ -30,6 +30,8 @@ function detail(id: string, saved: number): InputDetail {
     tags: null,
     fields: { hair: ['long hair'] },
     renders: { count: 1, seeds: [] },
+    models: [],
+    model: null,
     revision: null,
     drafted: null,
     readonly: false,

@@ -38,6 +38,8 @@ its new digest.
 - The decisions say so: D79 is new, and D8, D12, D14, D15 and D29 are amended; the pins page counts a model added to a
   flow as a re-pin, and the guide, the data-flow page and the README name the gothic flow and where the model is read
   (0213 D12).
+- The review input and a draft update carry the flow's models and the draft's `model`; the budget counts its words.
+  A render's detail names its record's model and label, and another model is a change to a revision (0214 D21-D25).
 
 ## [0.95.0] - 2026-12-17
 

@@ -3,13 +3,13 @@
 ### Requirement: Review offers the flow's models and saves the pick with the draft
 
 The system SHALL answer a review input with the models its flow offers, each as an id and a label in the manifest's
-order, and with the model its draft or approval holds, or null where it holds none. A draft update SHALL take the model as an
-optional key, SHALL leave the draft's model as it was where the update names none, and SHALL refuse an id the flow does
-not offer, naming the ids it offers and leaving the draft as it was. The token budget the input and the update answer SHALL
-count the prompt of the model the draft holds, or of the flow's first where the flow does not offer it. Review SHALL show the models in ④ as a select of labels, the draft's
-model chosen or, where it holds none, the flow's first; SHALL save a pick with the draft in the one update, outside
-the undo history; and SHALL show a flow that offers one model, an approved sheet and a model the flow no longer offers
-as text, never as a select.
+order, and with the model its draft or approval holds, or null where it holds none. A draft update SHALL take the
+model as an optional key, SHALL leave the draft's model as it was where the update names none, and SHALL refuse an
+id the flow does not offer, naming the ids it offers and leaving the draft as it was. The token budget the input and
+the update answer SHALL count the prompt of the model the draft holds, or of the flow's first where the flow does
+not offer it. Review SHALL show the models in ④ as a select of labels, the draft's model chosen or, where it holds
+none, the flow's first; SHALL save a pick with the draft in the one update, outside the undo history; and SHALL show
+a flow that offers one model, an approved sheet and a model the flow no longer offers as text, never as a select.
 
 ```
 GET review input ─▶ models [{id, label}…], model | null
@@ -72,7 +72,8 @@ by its id, since a label would be a guess.
 #### Scenario: one model, an approval or an unoffered model is text
 - **Key:** `ui:model-pick:one-model-an-approval-or-an-unoffered-model-is-text`
 - **Layers:** unit
-- **WHEN** ④ is drawn for a flow that offers one model, for an approved sheet, or for a draft holding an id the flow lacks
+- **WHEN** ④ is drawn for a flow that offers one model, for an approved sheet, or for a draft holding an id the flow
+  lacks
 - **THEN** it holds no select
 - **AND** it shows the model's label, or the id where the flow lacks it
 
@@ -85,10 +86,10 @@ by its id, since a label would be a guess.
 
 ### Requirement: A render's large view names the model it was made with
 
-The system SHALL answer a render's detail with the id of the model its record names and with the label the flow now gives
-that id, each null where there is none, and the large view's side panel SHALL carry a line naming the model: the label, the id
-where the flow no longer offers it, and no line where the record names none. A record it cannot read SHALL leave the
-line out and fail nothing else.
+The system SHALL answer a render's detail with the id of the model its record names and with the label the flow now
+gives that id, each null where there is none, and the large view's side panel SHALL carry a line naming the model:
+the label, the id where the flow no longer offers it, and no line where the record names none. A record it cannot
+read SHALL leave the line out and fail nothing else.
 
 A render made before models were recorded names none, and a guess would be a claim. The id is what ran; the label is
 the flow's present words for it.
