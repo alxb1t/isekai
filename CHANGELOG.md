@@ -10,6 +10,10 @@ its new digest.
 
 ## [Unreleased]
 
+## [0.98.0] - 2026-12-22
+
+Gate: local 1m37s · CI not read under mf-ship · 0.97.0: local 1m41s · CI not read under mf-ship
+
 - A flow may declare the grid roles `grid_down` and `grid_up`, both or neither; a render scales the decode down to the
   canvas over `grid_cell` by `grid_method` and back up, and refuses an uneven cell or an unknown method (0215 D20, D21).
 - The models manifest gains the checkpoint `novaPixelsXL_v30.safetensors` with two pinned sources, and
