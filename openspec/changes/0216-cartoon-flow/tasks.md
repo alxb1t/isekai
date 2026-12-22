@@ -5,7 +5,7 @@ The phases: the Civitai manifest and its gate, the links, the landing and the es
 ## Progress
 
 - [x] 1 — the Civitai manifest and its gate: `config/civitai_models.json`, a flow's files held to either manifest · moderate
-- [ ] 2 — the links: the key read from the environment, the redirect taken and not followed, the refusals before anything is rented · hard
+- [x] 2 — the links: the key read from the environment, the redirect taken and not followed, the refusals before anything is rented · hard
 - [ ] 3 — the landing: the script over the session's SSH, the digest check, the retries, the lines printed; `style_models_s` in the estimate · hard
 - [ ] 4 — the pixel flow's second choice: the roles, the bypass, the flow re-pinned · hard
 - [ ] 5 — the flow `summon-cartoon-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub · moderate
@@ -40,27 +40,27 @@ The phases: the Civitai manifest and its gate, the links, the landing and the es
 
 ## 2 — the links: the key read from the environment, the redirect taken and not followed, the refusals before anything is rented
 
-- [ ] 2.1 **HALT CHECK** No module reads the key yet.
+- [x] 2.1 **HALT CHECK** No module reads the key yet.
   Verify: `git grep -c CIVITAI_API_KEY -- isekai` exits `1` and prints nothing.
-- [ ] 2.2 Write `isekai/boundary/civitai.py` of [D14](design.md#d14) and [D16](design.md#d16): the key's name, the opener that follows no redirect, `ask_link` and `unkeyed`.
+- [x] 2.2 Write `isekai/boundary/civitai.py` of [D14](design.md#d14) and [D16](design.md#d16): the key's name, the opener that follows no redirect, `ask_link` and `unkeyed`.
   Verify: `test -f isekai/boundary/civitai.py` exits `0`.
-- [ ] 2.3 Add to `tests/test_civitai.py`, over a stand-in opener, `test_a_link_is_asked_with_the_key_and_not_followed`, binding `model-provisioning:landing:a-link-is-asked-with-the-key-and-not-followed`, and `test_the_opener_follows_no_redirect`, carrying `spec_exempt("structural: the opener's redirect handler")`.
+- [x] 2.3 Add to `tests/test_civitai.py`, over a stand-in opener, `test_a_link_is_asked_with_the_key_and_not_followed`, binding `model-provisioning:landing:a-link-is-asked-with-the-key-and-not-followed`, and `test_the_opener_follows_no_redirect`, carrying `spec_exempt("structural: the opener's redirect handler")`.
   Verify: `uv run pytest tests/test_civitai.py -k "asked_with_the_key or follows_no_redirect"` exits `0`.
-- [ ] 2.4 Add to `tests/test_civitai.py` `test_a_link_that_is_no_grant_is_refused`, a row per case of [D16](design.md#d16), and `test_a_refused_key_and_a_withdrawn_file_are_refused_naming_the_file`, a row per status, each holding the refusal free of the key, binding `model-provisioning:landing:a-link-that-is-no-grant-is-refused` and `model-provisioning:landing:a-refused-key-or-a-withdrawn-file-is-refused-naming-the-file`.
+- [x] 2.4 Add to `tests/test_civitai.py` `test_a_link_that_is_no_grant_is_refused`, a row per case of [D16](design.md#d16), and `test_a_refused_key_and_a_withdrawn_file_are_refused_naming_the_file`, a row per status, each holding the refusal free of the key, binding `model-provisioning:landing:a-link-that-is-no-grant-is-refused` and `model-provisioning:landing:a-refused-key-or-a-withdrawn-file-is-refused-naming-the-file`.
   Verify: `uv run pytest tests/test_civitai.py -k "no_grant or withdrawn_file"` exits `0`.
-- [ ] 2.5 In `isekai/boundary/gpu.py` add `civitai_key`, `without_civitai_key` and the field `Seams.ask_link`, defaulting to `ask_link` ([D19](design.md#d19), [D20](design.md#d20)).
+- [x] 2.5 In `isekai/boundary/gpu.py` add `civitai_key`, `without_civitai_key` and the field `Seams.ask_link`, defaulting to `ask_link` ([D19](design.md#d19), [D20](design.md#d20)).
   Verify: `git grep -c -w civitai_key -- isekai/boundary/gpu.py` exits `0`.
-- [ ] 2.6 In `in_pod` of `isekai/interface/render.py` hand `open_session` the environment `without_civitai_key` gives, and in `run_gpunit` of `isekai/boundary/gpu.py` hand the child the same.
+- [x] 2.6 In `in_pod` of `isekai/interface/render.py` hand `open_session` the environment `without_civitai_key` gives, and in `run_gpunit` of `isekai/boundary/gpu.py` hand the child the same.
   Add to `tests/test_render.py` `test_civitai_the_key_reaches_no_session_and_no_log`, over a `FakeOpen` that records the environment it is handed, binding `cli:render-civitai:the-key-reaches-no-session-and-no-log`.
   Verify: `uv run pytest tests/test_render.py -k key_reaches_no_session` exits `0`.
-- [ ] 2.7 In `isekai/pipeline/generate.py` add `queued_choice`, and in `isekai/interface/plan.py` add `civitai_of`, per [D21](design.md#d21).
+- [x] 2.7 In `isekai/pipeline/generate.py` add `queued_choice`, and in `isekai/interface/plan.py` add `civitai_of`, per [D21](design.md#d21).
   Add to `tests/test_render.py` `test_civitai_a_queue_names_the_files_its_choices_need`, over a scratch flows directory whose flow offers a choice naming `Sakimi_Cartoon_Ill.safetensors`, carrying `spec_exempt("structural: the files a queue's choices name")`.
   Verify: `uv run pytest tests/test_render.py -k queue_names_the_files` exits `0`.
-- [ ] 2.8 In `_session` of `isekai/interface/render.py`, between the free pass and `seams.busy`, call `civitai_links` of [D20](design.md#d20): it asks nothing for a queue naming no Civitai file, refuses naming the file and the key's name when the key is absent, and else asks `seams.ask_link` for each file in order.
+- [x] 2.8 In `_session` of `isekai/interface/render.py`, between the free pass and `seams.busy`, call `civitai_links` of [D20](design.md#d20): it asks nothing for a queue naming no Civitai file, refuses naming the file and the key's name when the key is absent, and else asks `seams.ask_link` for each file in order.
   Verify: `git grep -c -w civitai_links -- isekai/interface/render.py` exits `0`.
-- [ ] 2.9 Add to `tests/test_render.py` `test_civitai_a_queue_naming_a_file_needs_the_key`, `test_civitai_a_refused_link_ends_the_session_before_renting` and `test_civitai_a_queue_naming_no_file_asks_nothing`, each over the scratch flows of 2.7, binding the keys `cli:render-civitai:a-queue-naming-a-civitai-file-needs-the-key`, `cli:render-civitai:a-refused-link-ends-the-session-before-renting` and `cli:render-civitai:a-queue-naming-no-civitai-file-asks-nothing`.
+- [x] 2.9 Add to `tests/test_render.py` `test_civitai_a_queue_naming_a_file_needs_the_key`, `test_civitai_a_refused_link_ends_the_session_before_renting` and `test_civitai_a_queue_naming_no_file_asks_nothing`, each over the scratch flows of 2.7, binding the keys `cli:render-civitai:a-queue-naming-a-civitai-file-needs-the-key`, `cli:render-civitai:a-refused-link-ends-the-session-before-renting` and `cli:render-civitai:a-queue-naming-no-civitai-file-asks-nothing`.
   Verify: `uv run pytest tests/test_render.py -k "needs_the_key or refused_link_ends or asks_nothing"` exits `0`.
-- [ ] 2.10 In `isekai/boundary/README.md` add `civitai.py` to the module table and a row of it to the *Imported by* table, name `civitai_key` and `without_civitai_key` in the `gpu.py` row, then run `uv run python -m tools.derive_imported_by`.
+- [x] 2.10 In `isekai/boundary/README.md` add `civitai.py` to the module table and a row of it to the *Imported by* table, name `civitai_key` and `without_civitai_key` in the `gpu.py` row, then run `uv run python -m tools.derive_imported_by`.
   Verify: `uv run pytest tests/test_docs.py tests/test_layers.py` exits `0`.
 
 ## 3 — the landing: the script over the session's SSH, the digest check, the retries, the lines printed; `style_models_s` in the estimate

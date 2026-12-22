@@ -55,6 +55,9 @@ its new digest.
 - The guide, the README's tree and the data-flow page name `summon-pixel-ill` and the grid roles with their dials.
 - New `config/civitai_models.json` declares the two Civitai files by destination, digest, size and ids, and a flow's
   files are held to it or to the models manifest, never both (0216 D8, D14, D15, D27).
+- A render session whose queued choices name a Civitai file reads `CIVITAI_API_KEY` and asks Civitai for a link to
+  each file before anything is rented, refusing with nothing rented when the key or a link is lacking; gpunit is
+  handed no Civitai key (0216 D6, D9, D16, D19, D20, D21).
 
 ## [0.95.0] - 2026-12-17
 

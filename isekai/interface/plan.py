@@ -1,4 +1,4 @@
-"""The plan of a session: its timing, its estimate and a render's pending edits.
+"""A session's plan: its timing, its estimate, its pending edits, its Civitai files.
 
 It reads folders and config, never a process, and never imports `render.py`, which
 imports it.
@@ -14,6 +14,7 @@ from pathlib import Path
 
 from isekai.boundary.pod_start import HOLD_SECONDS
 from isekai.foundation.artifacts import VIDEO_FILE, SessionPlan, read
+from isekai.foundation.civitai import CivitaiFile, civitai_files_of, load_civitai_models
 from isekai.foundation.flow import Flow, load_flow, tracked_flows
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
@@ -29,7 +30,7 @@ from isekai.foundation.run import (
 )
 from isekai.interface.wiring import Wiring
 from isekai.pipeline.edit import duration_of, pending, records
-from isekai.pipeline.generate import duration, shortfall
+from isekai.pipeline.generate import duration, queued_choice, shortfall
 from isekai.pipeline.video import SEGMENT, seconds_of, videos_of
 
 # A session's figures, and the least time an image is quoted at (D26).
@@ -392,6 +393,33 @@ def short(
         where = ("--runs", str(runs), *(run_id for run_id, _ in held))
         lines.append(Line(runs, flow, ("--flow", flow), where, tuple(held)))
     return Short(lines, wanted, left_out, refused)
+
+
+def civitai_of(lines: Sequence[Line], wired: Wiring) -> tuple[CivitaiFile, ...]:
+    """Return the Civitai files the choices `lines` render name, each once, in order.
+
+    Each run a line plans images for is read for its approval's choice, as the
+    render reads it; a flow none of whose choices names a Civitai file reads none.
+    e.g. a line whose approval picks a choice naming `a.safetensors`
+         -> (CivitaiFile("loras/a.safetensors", …),)
+    """
+    if not lines:
+        return ()
+    declared = load_civitai_models()
+    loaded: dict[str, Flow] = {}
+    found: dict[str, CivitaiFile] = {}
+    for line in lines:
+        if line.flow not in loaded:
+            loaded[line.flow] = load_flow(line.flow, wired.flows_dir)
+        flow = loaded[line.flow]
+        if not any(civitai_files_of(each, declared) for each in flow.model_choices):
+            continue
+        for run_id, images in line.planned:
+            if images:
+                choice = queued_choice(Run(run_id, line.runs / run_id), flow)
+                for file in civitai_files_of(choice, declared):
+                    found.setdefault(file.dest, file)
+    return tuple(found.values())
 
 
 def _unready(run: Run, flow: str) -> str:

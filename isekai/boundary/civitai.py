@@ -1,0 +1,120 @@
+"""Civitai: the link this machine asks for each file a session lands, with the key.
+
+Civitai answers its download address with a redirect to a link that grants one
+file. The redirect is taken and not followed, so the key reaches Civitai alone and
+only the link crosses to a pod (D80).
+
+Stdlib and `foundation` only.
+"""
+
+import http.client
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections.abc import Sequence
+from email.message import Message
+from typing import IO
+
+from isekai.foundation.civitai import CivitaiFile
+from isekai.foundation.refusal import Refusal
+
+# The environment variable the key is read from, on this machine alone.
+KEY_NAME = "CIVITAI_API_KEY"
+DOWNLOAD = "https://civitai.com/api/download/models/{version}"
+CLIENT = "isekai"
+ASK_S = 30.0
+# A link the pod reads as one line: none of these, and no control character.
+UNSAFE = frozenset(" \"'\\")
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Stop urllib from following a redirect, so the 307 reaches the caller."""
+
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: IO[bytes],
+        code: int,
+        msg: str,
+        headers: Message,
+        newurl: str,
+    ) -> None:
+        """Never produce a follow-up request."""
+        return None
+
+
+OPENER = urllib.request.build_opener(NoRedirect)
+
+
+def _no_grant(link: str, key: str) -> str | None:
+    """Return why `link` is no grant a pod may be sent, or None when it is one."""
+    parts = urllib.parse.urlsplit(link)
+    if parts.scheme != "https" or not parts.netloc:
+        return "is not https"
+    if key and key in link:
+        return "holds the key"
+    if any(char in UNSAFE or not char.isprintable() for char in link):
+        return "holds a space, a quote, a backslash or a control character"
+    return None
+
+
+def ask_link(
+    file: CivitaiFile, key: str, *, opener: urllib.request.OpenerDirector = OPENER
+) -> str:
+    """Return Civitai's link for `file`, refusing naming the file and never the key.
+
+    One GET of the download address for the file's version, with the key as a
+    bearer token; the 307's `Location` is the link.
+    e.g. 307 to "https://b2.civitai.com/file/a.safetensors?grant=g" -> that link
+    """
+    request = urllib.request.Request(
+        DOWNLOAD.format(version=file.version),
+        headers={"Authorization": f"Bearer {key}", "User-Agent": CLIENT},
+    )
+    again = "render again, which asks once more and rents nothing first"
+    try:
+        with opener.open(request, timeout=ASK_S) as answer:
+            status, link = answer.status, None
+    except urllib.error.HTTPError as redirected:
+        status, link = redirected.code, redirected.headers.get("Location")
+        redirected.close()
+    except (OSError, http.client.HTTPException) as unanswered:
+        raise Refusal(
+            f"Civitai did not answer the ask for {file.dest} "
+            f"({type(unanswered).__name__}); {again}"
+        ) from None
+    if status in (401, 403):
+        raise Refusal(
+            f"Civitai refused the key for {file.dest} (status {status}); set "
+            f"{KEY_NAME} in .env to a key of an account that may download it, then "
+            "render again"
+        )
+    if status == 404:
+        raise Refusal(
+            f"Civitai no longer offers {file.dest} (status 404, version "
+            f"{file.version}); a choice naming it cannot render until "
+            "config/civitai_models.json declares a file Civitai offers"
+        )
+    if status != 307:
+        raise Refusal(
+            f"Civitai answered {status} to the ask for {file.dest}, not a link; {again}"
+        )
+    if not link:
+        raise Refusal(f"Civitai gave no link for {file.dest} (status 307); {again}")
+    if (why := _no_grant(link, key)) is not None:
+        raise Refusal(
+            f"Civitai's link for {file.dest} {why}, so no pod is sent it; {again}"
+        )
+    return link
+
+
+def unkeyed(dests: Sequence[str]) -> str:
+    """Return why a queue naming the Civitai files `dests` needs the key, and the fix.
+
+    e.g. ("loras/a.safetensors",) -> "loras/a.safetensors comes from Civitai, …"
+    """
+    return (
+        f"{dests[0]} comes from Civitai, which serves it only with a key, and "
+        f"{KEY_NAME} is not set; set it in .env to a key from Civitai's account "
+        "settings, then render again"
+    )

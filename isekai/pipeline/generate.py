@@ -52,6 +52,7 @@ from isekai.foundation.discard import discard_render as discard_render
 from isekai.foundation.flow import (
     SAMPLER_DIALS,
     SECOND_PASS_DIALS,
+    Choice,
     Flow,
     Schema,
     Workflow,
@@ -182,6 +183,12 @@ def _approved_renders(approval: Path) -> Renders:
 def _approved_model(approval: Path) -> str | None:
     """Return the model id an approval names, or None where it names none."""
     return read(approval, APPROVED_FILE, remedy=_repair(approval)).get("model")
+
+
+def queued_choice(run: Run, flow: Flow) -> Choice:
+    """Return the choice `flow`'s newest approval in `run` names, as `render` does."""
+    _, approval = approved_artifact(run, flow.id)
+    return flow.choice(_approved_model(approval))
 
 
 def _repair(approval: Path) -> str:

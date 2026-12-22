@@ -19,8 +19,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from isekai.boundary.civitai import KEY_NAME, ask_link
 from isekai.boundary.comfy import ComfyClient, ComfyTransport
 from isekai.boundary.ffmpeg import Codec, Ffmpeg
+from isekai.foundation.civitai import CivitaiFile
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import REPOSITORY
 
@@ -160,6 +162,7 @@ class Seams:
     codec: Codec = Ffmpeg()
     ssh_run: Callable[..., subprocess.CompletedProcess[bytes]] = subprocess.run
     retry_s: float = RETRY_S
+    ask_link: Callable[[CivitaiFile, str], str] = ask_link
 
 
 # Where each line of gpunit's output goes, without its newline.
@@ -235,7 +238,8 @@ Gpunit = Callable[[Sequence[str], Say], GpunitExit]
 def run_gpunit(argv: Sequence[str], say: Say, folder: Path = REPOSITORY) -> GpunitExit:
     """Run `gpunit <argv>` in `folder` on the repository's `.env`, saying each line.
 
-    gpunit reads no `.env`, where the key lives, so it is handed one. It runs in
+    gpunit reads no `.env`, where the key lives, so it is handed one, less the
+    Civitai key, which it never needs. It runs in
     its own session, so a Ctrl-C at the caller's terminal never cuts a create or
     a delete halfway. Its output is handed on line by line as it comes, so the
     caller decides how each line reads in its log. The exit carries the last
@@ -245,7 +249,7 @@ def run_gpunit(argv: Sequence[str], say: Say, folder: Path = REPOSITORY) -> Gpun
     with subprocess.Popen(
         [sys.executable, "-m", "gpunit", *argv],
         cwd=folder,
-        env=_dotenv(),
+        env=without_civitai_key(_dotenv()),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -304,3 +308,13 @@ def environ_of(seams: Seams) -> Mapping[str, str]:
 def keyed(seams: Seams) -> bool:
     """Return whether a session on `seams` would be handed a RunPod key."""
     return bool(environ_of(seams).get("RUNPOD_API_KEY"))
+
+
+def civitai_key(seams: Seams) -> str | None:
+    """Return the Civitai key a session on `seams` reads; None if absent or empty."""
+    return environ_of(seams).get(KEY_NAME) or None
+
+
+def without_civitai_key(environ: Mapping[str, str]) -> dict[str, str]:
+    """Return `environ` without the Civitai key, which gpunit is never handed."""
+    return {name: value for name, value in environ.items() if name != KEY_NAME}

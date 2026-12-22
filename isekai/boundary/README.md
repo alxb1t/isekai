@@ -12,13 +12,14 @@ that quietly refactors is two changes wearing one name (`0024` design.md D6).
 
 | file | does | reaches |
 |---|---|---|
+| `civitai.py` | `ask_link`, one GET of Civitai's download address with the key, through `OPENER`, which follows no redirect, taking the 307's link and refusing one that is no grant for one file; `KEY_NAME`, the key's variable; `unkeyed`, the refusal of a queue that names a Civitai file with no key; stdlib only | Civitai, over HTTPS from this machine |
 | `comfy/__init__.py` | the ComfyUI transport's front door: `ComfyTransport`, `ComfyClient`, `Image`, `TransportFailure`, `unread`, `submit_and_wait`, `read_runtime` | nothing |
 | `comfy/contract.py` | the `ComfyTransport` Protocol, the image type, `TransportFailure`, which carries its kind, and `unread`, the permanent failure for an answer in a shape this build does not read — the network boundary's shape, with no network in it | nothing |
 | `comfy/client.py` | upload · submit · poll · retrieve · the server's own report, over `urllib`, never through a proxy and never past `TIMEOUT`; every failure it meets is raised as a `TransportFailure`: a 4xx or an unreadable answer permanent, a 5xx, a closed tunnel or a timeout transient | the rented GPU |
 | `comfy/multipart.py` | builds one multipart body; private to the package | nothing |
 | `comfy/prompt.py` | the helpers a stage submits a graph with: `submit_and_wait` queues one graph, waits for its history and returns the image's bytes, `read_runtime` returns the versions the server reports and its first device; the render and the edit share them, so neither stage imports the other | the rented GPU, over the transport it is handed |
 | `ffmpeg.py` | `Codec`, the seam a video session reads a clip and writes a video through, and `Ffmpeg`, which runs this machine's `ffmpeg`: `check` refuses one missing or without `libx264`, naming `brew install ffmpeg`; `read` takes a clip as an MP4 file over the `file` protocol alone; `write` encodes h264 through a temporary file it removes on any failure; stdlib only | `ffmpeg`, as a process |
-| `gpu.py` | `read_env`, the `.env` file read into the session's environment; `bounds`, what `gpunit.toml` bounds; `open_session`, gpunit's session stopping at the session's limit; `Seams`, what a session reaches through; and `Volume`, the window volume and `.gpunit/` through gpunit's verbs; `run_gpunit`, a gpunit verb whose lines reach `say` as they come, and its `GpunitExit`, the exit with the last `refused:` line `refused_line` reads; `land_models`, the video's manifest sent over the session's SSH to the image's own fetcher, `LAND_SCRIPT`; gpunit is imported inside each | the rented GPU, through gpunit and its SSH |
+| `gpu.py` | `read_env`, the `.env` file read into the session's environment; `bounds`, what `gpunit.toml` bounds; `open_session`, gpunit's session stopping at the session's limit; `Seams`, what a session reaches through; and `Volume`, the window volume and `.gpunit/` through gpunit's verbs; `run_gpunit`, a gpunit verb whose lines reach `say` as they come, and its `GpunitExit`, the exit with the last `refused:` line `refused_line` reads; `land_models`, the video's manifest sent over the session's SSH to the image's own fetcher, `LAND_SCRIPT`; `civitai_key`, the Civitai key a session reads, and `without_civitai_key`, the environment gpunit is handed, less that key; gpunit is imported inside each | the rented GPU, through gpunit and its SSH |
 | `ollama.py` | one POST to a local runtime, the classification of what comes back, the check that a model is built from the files `config/reader.json` pins, and the probe a job asks before it starts | the hosted model, over HTTP to localhost; Ollama's model records on disk |
 | `onnx.py` | `silence_onnxruntime`, the telemetry switch set before the runtime loads, and `cpu_session`, the one maker of a session on the CPU provider alone; it imports the standard library alone | nothing |
 | `pod_start.py` | the pod's start, run as the image's command: the volume, the models link, `provision.py fetch`, the memory checks, then `exec` into ComfyUI; stdlib only | the pod's volume and memory, and `provision.py` as a process |
@@ -34,6 +35,7 @@ that quietly refactors is two changes wearing one name (`0024` design.md D6).
 
 | file | inside `isekai/` | outside |
 |---|---|---|
+| `civitai.py` | `gpu.py`, `interface/render.py` | — |
 | `comfy/` | `gpu.py`, `interface/render.py`, `interface/verbs/common.py`, `interface/verbs/edits.py`, `interface/verbs/generate.py`, `interface/video_session.py`, `interface/wiring.py`, `pipeline/edit.py`, `pipeline/generate.py`, `pipeline/video.py` | — |
 | `comfy/multipart.py` | `comfy/client.py` | — |
 | `comfy/prompt.py` | `comfy/__init__.py` | — |

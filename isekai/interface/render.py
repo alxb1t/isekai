@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any, TextIO
 
 from isekai.boundary import gpu
+from isekai.boundary.civitai import unkeyed
 from isekai.boundary.comfy import ComfyTransport, read_runtime
 from isekai.boundary.gpu import Seams
 from isekai.boundary.pod_start import HOLD_SECONDS as HOLD_SECONDS
@@ -45,6 +46,7 @@ from isekai.foundation.artifacts import (
     replace,
     session_id,
 )
+from isekai.foundation.civitai import CivitaiFile
 from isekai.foundation.flow import tracked_flows
 from isekai.foundation.library import UNSUPPORTED
 from isekai.foundation.library import record_running as record_running
@@ -57,6 +59,7 @@ from isekai.interface.plan import (
     Quote,
     _images,
     _plan,
+    civitai_of,
     edits_of,
     estimated,
     load_timing,
@@ -466,6 +469,28 @@ def quote(
     )
 
 
+@dataclasses.dataclass(frozen=True)
+class Landing:
+    """The Civitai files a session lands, and the link granted each, in order."""
+
+    files: tuple[CivitaiFile, ...]
+    links: tuple[str, ...]
+
+
+def civitai_links(files: Sequence[CivitaiFile], seams: Seams) -> Landing:
+    """Return the links Civitai grants for `files`, asked before anything is rented.
+
+    With no file it reads no key and asks nothing; with no key it refuses naming
+    the first file and the key's name; else it asks for each file in order.
+    """
+    if not files:
+        return Landing((), ())
+    key = gpu.civitai_key(seams)
+    if key is None:
+        raise Refusal(unkeyed([file.dest for file in files]))
+    return Landing(tuple(files), tuple(seams.ask_link(file, key) for file in files))
+
+
 def _session(
     roots: list[Path],
     texts: list[str],
@@ -533,6 +558,8 @@ def _session(
             if held.cells and generate(_edit_argv(runs, held, steps.flag), free) != 0:
                 return 1
 
+    # Before anything is rented, so a missing key or a refused link costs nothing.
+    civitai_links(civitai_of(lines, wired), seams)
     if seams.busy(PORT):
         raise Refusal(
             f"127.0.0.1:{PORT} already answers, and would be rendered against; "
@@ -694,7 +721,7 @@ def in_pod(
 
     opened = False
     try:
-        environ = gpu.environ_of(seams)
+        environ = gpu.without_civitai_key(gpu.environ_of(seams))
         record.open()
         steps.step("pod", "starting")
         with seams.open_session(folder, environ, say, limit) as session:
