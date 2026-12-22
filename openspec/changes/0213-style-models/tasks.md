@@ -35,7 +35,7 @@ The phases: the manifest's choices, the draft and approval, the render, the mode
 ## 2 — the draft and the approval carry `model`; a draft starts by the flow's `draft` rules
 
 - [x] 2.1 In `isekai/foundation/artifacts.py` give `ReviewDraft` and `ReviewApproved` the optional key `model: NotRequired[str]`; no version moves ([D5](design.md#d5)).
-  Verify: `grep -c 'model: NotRequired' isekai/foundation/artifacts.py` prints `2`.
+  Verify: `grep -c 'model: NotRequired' isekai/foundation/artifacts.py` prints `3` — these two and 3.3's `Render`.
 - [x] 2.2 In `isekai/foundation/flow.py` give `assemble` its `model` argument and add `apply_rules` and `NO_RULES` ([D20](design.md#d20), [D22](design.md#d22)); add `test_a_choices_words_replace_the_flows` and `test_draft_rules_run_replace_then_add_then_drop` to `tests/test_flow.py`.
   Verify: `uv run pytest tests/test_flow.py -k "choices_words or draft_rules"` exits `0`.
 - [x] 2.3 In `isekai/pipeline/review/records.py` give `_write_draft` a `model` and `save_draft` a `model` and the `offered` ids ([D23](design.md#d23)); add `test_an_update_names_the_model` and `test_an_update_naming_an_unoffered_model_is_refused` to `tests/test_review.py`.
