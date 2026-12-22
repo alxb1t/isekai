@@ -39,7 +39,7 @@ def _side(
         "version": version,
         "approved_at": _saved(approval),
         "renders": _renders_out(renders_of(approval, body, remedy)),
-        "tokens": token_budget(fields, flow.schema, flow).total,
+        "tokens": token_budget(fields, flow.schema, flow, body.get("model")).total,
         "video": video,
     }
 

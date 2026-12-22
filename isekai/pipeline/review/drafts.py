@@ -317,11 +317,14 @@ def _edited(run: Run, flow: str, draft: Path, remedy: str) -> bool:
 
     Its fields differ from the sheet it records, as approval says, or it renders
     anything but one drawn seed: a count or seeds set in Review, or the seed a
-    revision lists. A draft taken from a sheet does neither.
+    revision lists, or it names a `model`: a pick no sheet holds. A draft taken
+    from a sheet does none of these.
     """
     body = read(draft, DRAFT_FILE, remedy=remedy)
     require(draft, body, "sheet", int, remedy)
     require(draft, body, "fields", dict, remedy)
+    if body.get("model") is not None:
+        return True
     if renders_of(draft, body, remedy) != ONE_RENDER:
         return True
     return _differs(body["fields"], draft, sheet_of(run, flow, body["sheet"]), remedy)
