@@ -42,6 +42,7 @@ its new digest.
   A render's detail names its record's model and label, and another model is a change to a revision (0214 D21-D25).
 - Review's ④ opens on a `model` select of the flow's models, saved with the draft once picked; a flow with one model,
   an approved sheet and an id the flow lacks show text (0214 D26, D27).
+- The large view's side panel names the render's model under its heading, by label, else id, else no line (0214 D28).
 
 ## [0.95.0] - 2026-12-17
 

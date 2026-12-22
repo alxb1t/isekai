@@ -6,7 +6,7 @@ The phases: the server's answers and the draft's save, Review's select, the larg
 
 - [x] 1 — the review input and the draft's save carry the model; the render's detail carries it; the wire derived · moderate
 - [x] 2 — Review's `Model` select, and the label where there is one choice or an approved version · moderate
-- [ ] 3 — the large view names the model · moderate
+- [x] 3 — the large view names the model · moderate
 - [ ] 4 — the documents: the design spec, the operator's pages · moderate
 
 ## 1 — the review input and the draft's save carry the model; the render's detail carries it; the wire derived
@@ -55,9 +55,9 @@ The phases: the server's answers and the draft's save, Review's select, the larg
 
 ## 3 — the large view names the model
 
-- [ ] 3.1 Add `ui/src/models.ts` with `modelLine` of [D28](design.md#d28); add a case to `ui/src/views/RenderLarge.test.ts` binding `ui:model-pick:the-side-panels-line-is-the-label-the-id-or-none`.
+- [x] 3.1 Add `ui/src/models.ts` with `modelLine` of [D28](design.md#d28); add a case to `ui/src/views/RenderLarge.test.ts` binding `ui:model-pick:the-side-panels-line-is-the-label-the-id-or-none`.
   Verify: `grep -c 'ui:model-pick:the-side-panels-line-is-the-label-the-id-or-none' ui/src/views/RenderLarge.test.ts` prints `1`, and `uv run python -m tools.test_ui ui/src/views/RenderLarge.test.ts` exits `0`.
-- [ ] 3.2 In `ui/src/views/RenderLarge.vue` draw `model <line>` under the heading with `modelLine(detail)`, in the head's own classes, marked `data-model`, where the line is not null.
+- [x] 3.2 In `ui/src/views/RenderLarge.vue` draw `model <line>` under the heading with `modelLine(detail)`, in the head's own classes, marked `data-model`, where the line is not null.
   Verify: `git grep -c data-model -- ui/src/views/RenderLarge.vue` prints `ui/src/views/RenderLarge.vue:1`.
 
 ## 4 — the documents: the design spec, the operator's pages

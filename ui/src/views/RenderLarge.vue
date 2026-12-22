@@ -28,6 +28,7 @@ import VideoPlayer from '../components/VideoPlayer.vue'
 import { deletion, videoDeletion } from '../confirm'
 import { useDeletion } from '../composables/useDeletion'
 import { useKeys } from '../composables/useKeys'
+import { modelLine } from '../models'
 import { useCollectionStore } from '../stores/collection'
 import { isControl, plain, shifted } from '../stores/keys'
 import type { Bake, RenderDetail, VideoDetail } from '../types'
@@ -341,6 +342,9 @@ onMounted(async () => {
             · seeds {{ detail.seeds.join(', ') }}</template
           ></template
         ><template v-else> · damaged</template>
+      </span>
+      <span v-if="modelLine(detail) !== null" class="large__head mono" data-model>
+        model {{ modelLine(detail) }}
       </span>
       <p v-if="detail.damaged" class="large__refusal">
         <span class="refusal__mark" />{{ detail.damaged }}
