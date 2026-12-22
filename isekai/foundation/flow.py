@@ -140,7 +140,14 @@ ROLE_DIALS: Mapping[str, tuple[str, ...]] = {
     "clip_skip": ("clip_skip",),
     "hires_resize": ("hires_scale",),
     "hires_sampler": ("hires_steps", "hires_denoise", *SECOND_PASS_DIALS),
+    "grid_down": ("grid_cell", "grid_method"),
+    "grid_up": (),
 }
+
+# The grid snap's roles, declared both or neither: the node scaling down and the
+# one scaling back up share the canvas, so one alone saves a small image or
+# resizes nothing, with the suite green.
+GRID_ROLES = ("grid_down", "grid_up")
 
 # The form every flow this build carries produces. It is answered by the flow
 # rather than written into the resume predicate, so "which of my outputs are
@@ -640,6 +647,20 @@ def load_flow(flow: str, flows_dir: Path = FLOWS_DIR) -> Flow:
                 f"transfers a {role} no node reads -- add {role!r} to "
                 f"`{sides[0]}`, under a new flow identifier"
             )
+    lone = [role for role in GRID_ROLES if role in document["nodes"]]
+    if len(lone) == 1:
+        (missing,) = (role for role in GRID_ROLES if role not in lone)
+        raise Refusal(
+            f"{flow}/{MANIFEST_NAME}: `nodes` declares {lone[0]!r} and no "
+            f"{missing!r}; a flow declares both grid roles or neither -- add "
+            f"{missing!r}, under a new flow identifier"
+        )
+    if len(lone) == len(GRID_ROLES) and len({document["nodes"][r] for r in lone}) == 1:
+        raise Refusal(
+            f"{flow}/{MANIFEST_NAME}: `nodes` names one node for both grid roles; "
+            "the second patch would write the full canvas over the first and the "
+            "render would save no snap -- name two nodes, under a new flow identifier"
+        )
     # Role-conditional: only the dials the roles this flow *declares* are read.
     # A flow with no identity adapter and no pose preprocessor declares neither
     # `ip_weight` nor `openpose_strength`, and is correct.

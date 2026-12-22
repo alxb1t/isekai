@@ -12,6 +12,7 @@ from isekai.boundary.provision import (
     mirror_entries_without_an_alternate,
     sources_on_a_mutable_ref,
 )
+from isekai.foundation.flow import load_flow, tracked_flows
 from tools.derive_manifest import civitai_file
 
 
@@ -186,12 +187,20 @@ def _checkpoints(manifest: Manifest) -> list[Entry]:
     ]
 
 
+WAI_DEST = "checkpoints/waiIllustriousSDXL_v170.safetensors"
+
+
+def _base_checkpoints(manifest: Manifest) -> list[Entry]:
+    """Return the entries the manifest declares at the base's dest."""
+    return [entry for entry in _checkpoints(manifest) if entry["dest"] == WAI_DEST]
+
+
 @pytest.mark.spec_exempt(
-    "structural: the one-path rule, not a provisioning scenario: D8 admits one base"
+    "structural: the one-path rule, not a provisioning scenario: "
+    "the base is declared once"
 )
-def test_the_manifest_declares_exactly_one_base_checkpoint(manifest: Manifest) -> None:
-    # A second declared checkpoint would be a second path in everything but name.
-    assert len(_checkpoints(manifest)) == 1
+def test_the_manifest_declares_the_base_checkpoint_once(manifest: Manifest) -> None:
+    assert len(_base_checkpoints(manifest)) == 1
 
 
 @pytest.mark.spec(
@@ -200,12 +209,72 @@ def test_the_manifest_declares_exactly_one_base_checkpoint(manifest: Manifest) -
 def test_the_base_checkpoint_carries_the_digest_its_publisher_states(
     manifest: Manifest,
 ) -> None:
-    (checkpoint,) = _checkpoints(manifest)
+    (checkpoint,) = _base_checkpoints(manifest)
     assert checkpoint["sha256"] == WAI_PUBLISHED_SHA256
 
     # Every source is a mirror, which is why the digest above is load-bearing.
     publishers = set(manifest["publishers"])
     assert all(_org_of(source) not in publishers for source in checkpoint["sources"])
+
+
+NOVA_DEST = "checkpoints/novaPixelsXL_v30.safetensors"
+NOVA_SHA256 = "7ad23f0e280df8acd756c4252858e4ff8eee5e64e0112cb7119c0666355fa144"
+NOVA_BYTES = 6938481596
+NOVA_SOURCES = [
+    "https://huggingface.co/publikey/nova-pixels-xl/resolve/"
+    "5fd8ac235cb97b49cf1a9267d53070d5d54d6dfd/novaPixelsXL_v30.safetensors",
+    "https://huggingface.co/aaron-chm/OtherModelArchive/resolve/"
+    "525ee82f917b8197f68f081fef7a33daed24fd9c/Crody/novaPixelsXL_v30.safetensors",
+]
+
+
+@pytest.mark.spec(
+    "model-provisioning:checkpoints:a-checkpoint-a-choice-names-has-two-sources"
+)
+def test_the_pixel_checkpoint_has_two_sources_and_its_digest(
+    manifest: Manifest,
+) -> None:
+    (entry,) = [e for e in _checkpoints(manifest) if e["dest"] == NOVA_DEST]
+    assert entry["sha256"] == NOVA_SHA256
+    assert entry["bytes"] == NOVA_BYTES
+    assert entry["sources"] == NOVA_SOURCES
+    only_nova: Manifest = {**manifest, "entries": [entry]}
+    assert sources_on_a_mutable_ref(only_nova) == []
+    assert mirror_entries_without_an_alternate(only_nova) == []
+    del entry["sources"][1:]
+    assert mirror_entries_without_an_alternate(only_nova) == [NOVA_DEST]
+
+
+def _unnamed_checkpoints(manifest: Manifest) -> list[str]:
+    """Return the checkpoint dests beyond the base that no tracked flow's choice names.
+
+    e.g. `["checkpoints/stray.safetensors"]` for an entry no flow offers.
+    """
+    named = {
+        f"checkpoints/{choice.checkpoint}"
+        for name in tracked_flows()
+        for choice in load_flow(name).model_choices
+        if choice.checkpoint is not None
+    }
+    return sorted(
+        entry["dest"]
+        for entry in _checkpoints(manifest)
+        if entry["dest"] != WAI_DEST and entry["dest"] not in named
+    )
+
+
+@pytest.mark.spec(
+    "model-provisioning:checkpoints:a-checkpoint-no-flow-names-is-refused"
+)
+def test_every_checkpoint_beyond_the_base_is_named_by_a_flows_choice(
+    manifest: Manifest,
+) -> None:
+    assert _unnamed_checkpoints(manifest) == []
+
+    (nova,) = [entry for entry in _checkpoints(manifest) if entry["dest"] == NOVA_DEST]
+    stray = "checkpoints/stray.safetensors"
+    manifest["entries"].append({**nova, "dest": stray})
+    assert _unnamed_checkpoints(manifest) == [stray]
 
 
 # --- the trust root, derived rather than transcribed ---

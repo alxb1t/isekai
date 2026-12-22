@@ -130,6 +130,12 @@ SINOZICK_FILE = "Sinozick_Style.safetensors"
 SINOZICK_LYLIA = "1fb5f66b6223200b2edd1761861e4c75914e06e9"
 SINOZICK_SYTCS = "61eb90253b92323956de4c826762fb6589143837"
 
+# The pixel flow's checkpoint. Two Hugging Face mirrors; Civitai publishes the digest
+# both equal.
+NOVA_FILE = "novaPixelsXL_v30.safetensors"
+NOVA_PUBLIKEY = "5fd8ac235cb97b49cf1a9267d53070d5d54d6dfd"
+NOVA_ARCHIVE = "525ee82f917b8197f68f081fef7a33daed24fd9c"
+
 ANTELOPE_FILES = (
     "1k3d68.onnx",
     "2d106det.onnx",
@@ -282,6 +288,13 @@ SPECS: tuple[Spec, ...] = (
         (
             Source("LyliaEngine/Sinozick_Style", SINOZICK_LYLIA, SINOZICK_FILE),
             Source("Sytcs/sinozick", SINOZICK_SYTCS, "Sinozick_style-.safetensors"),
+        ),
+    ),
+    Spec(
+        f"checkpoints/{NOVA_FILE}",
+        (
+            Source("publikey/nova-pixels-xl", NOVA_PUBLIKEY, NOVA_FILE),
+            Source("aaron-chm/OtherModelArchive", NOVA_ARCHIVE, f"Crody/{NOVA_FILE}"),
         ),
     ),
 )

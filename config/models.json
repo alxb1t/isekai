@@ -141,6 +141,15 @@
         "https://huggingface.co/LyliaEngine/Sinozick_Style/resolve/1fb5f66b6223200b2edd1761861e4c75914e06e9/Sinozick_Style.safetensors",
         "https://huggingface.co/Sytcs/sinozick/resolve/61eb90253b92323956de4c826762fb6589143837/Sinozick_style-.safetensors"
       ]
+    },
+    {
+      "dest": "checkpoints/novaPixelsXL_v30.safetensors",
+      "sha256": "7ad23f0e280df8acd756c4252858e4ff8eee5e64e0112cb7119c0666355fa144",
+      "bytes": 6938481596,
+      "sources": [
+        "https://huggingface.co/publikey/nova-pixels-xl/resolve/5fd8ac235cb97b49cf1a9267d53070d5d54d6dfd/novaPixelsXL_v30.safetensors",
+        "https://huggingface.co/aaron-chm/OtherModelArchive/resolve/525ee82f917b8197f68f081fef7a33daed24fd9c/Crody/novaPixelsXL_v30.safetensors"
+      ]
     }
   ]
 }

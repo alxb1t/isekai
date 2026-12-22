@@ -10,6 +10,20 @@ its new digest.
 
 ## [Unreleased]
 
+## [0.98.0] - 2026-12-22
+
+Gate: local 1m37s · CI not read under mf-ship · 0.97.0: local 1m41s · CI not read under mf-ship
+
+- A flow may declare the grid roles `grid_down` and `grid_up`, both or neither; a render scales the decode down to the
+  canvas over `grid_cell` by `grid_method` and back up, and refuses an uneven cell or an unknown method (0215 D20, D21).
+- The models manifest gains the checkpoint `novaPixelsXL_v30.safetensors` with two pinned sources, and
+  `config/image.json` follows it; a render's `boot_s` is 600, for the window's longer first boot (0215 D8, D17, D24).
+- New flow `summon-pixel-ill` at `a4d05c9e81f8be55640b155bcb3e9bbc405d9ffaaa27413b468cbadd052fac00`: the vivid flow
+  on the Nova Pixels checkpoint, snapped to a grid, offered in the hub; a checkpoint beyond the base that no flow's
+  choice names fails the suite (0215 D15, D16, D22, D23, D25, D28).
+- The guide, the README's tree and the data-flow page name `summon-pixel-ill` and the grid roles with their dials
+  (0215 D15).
+
 ## [0.97.0] - 2026-12-22
 
 Gate: local 1m41s · CI not read under mf-ship · 0.96.0: local 1m58s · CI not read under mf-ship

@@ -1964,6 +1964,307 @@
         }
       }
     },
+    "summon-pixel-ill": {
+      "1": {
+        "_meta": {
+          "title": "Load Checkpoint"
+        },
+        "class_type": "CheckpointLoaderSimple",
+        "inputs": {
+          "ckpt_name": "novaPixelsXL_v30.safetensors"
+        }
+      },
+      "10": {
+        "_meta": {
+          "title": "KSampler"
+        },
+        "class_type": "KSampler",
+        "inputs": {
+          "cfg": 5,
+          "denoise": 1.0,
+          "latent_image": [
+            "9",
+            0
+          ],
+          "model": [
+            "8",
+            0
+          ],
+          "negative": [
+            "18",
+            1
+          ],
+          "positive": [
+            "18",
+            0
+          ],
+          "sampler_name": "euler_ancestral",
+          "scheduler": "normal",
+          "seed": 42,
+          "steps": 28
+        }
+      },
+      "11": {
+        "_meta": {
+          "title": "VAE Decode"
+        },
+        "class_type": "VAEDecode",
+        "inputs": {
+          "samples": [
+            "10",
+            0
+          ],
+          "vae": [
+            "1",
+            2
+          ]
+        }
+      },
+      "12": {
+        "_meta": {
+          "title": "Save Image"
+        },
+        "class_type": "SaveImage",
+        "inputs": {
+          "filename_prefix": "summon-anime-wai",
+          "images": [
+            "37",
+            0
+          ]
+        }
+      },
+      "16": {
+        "_meta": {
+          "title": "DWPose Estimator"
+        },
+        "class_type": "DWPreprocessor",
+        "inputs": {
+          "bbox_detector": "yolox_l.onnx",
+          "detect_body": "enable",
+          "detect_face": "enable",
+          "detect_hand": "enable",
+          "image": [
+            "22",
+            0
+          ],
+          "pose_estimator": "dw-ll_ucoco_384_bs5.torchscript.pt",
+          "resolution": 512,
+          "scale_stick_for_xinsr_cn": "enable"
+        }
+      },
+      "17": {
+        "_meta": {
+          "title": "Load ControlNet Model"
+        },
+        "class_type": "ControlNetLoader",
+        "inputs": {
+          "control_net_name": "openpose/diffusion_pytorch_model.safetensors"
+        }
+      },
+      "18": {
+        "_meta": {
+          "title": "Apply ControlNet"
+        },
+        "class_type": "ControlNetApplyAdvanced",
+        "inputs": {
+          "control_net": [
+            "17",
+            0
+          ],
+          "end_percent": 1,
+          "image": [
+            "16",
+            0
+          ],
+          "negative": [
+            "8",
+            2
+          ],
+          "positive": [
+            "8",
+            1
+          ],
+          "start_percent": 0,
+          "strength": 0.6
+        }
+      },
+      "2": {
+        "_meta": {
+          "title": "Load Image"
+        },
+        "class_type": "LoadImage",
+        "inputs": {
+          "image": "uploaded.png"
+        }
+      },
+      "22": {
+        "_meta": {
+          "title": "Scale to the working resolution"
+        },
+        "class_type": "ImageScale",
+        "inputs": {
+          "crop": "disabled",
+          "height": 1024,
+          "image": [
+            "2",
+            0
+          ],
+          "upscale_method": "lanczos",
+          "width": 1344
+        }
+      },
+      "23": {
+        "_meta": {
+          "title": "Clip skip 2, as the base's samples generate at"
+        },
+        "class_type": "CLIPSetLastLayer",
+        "inputs": {
+          "clip": [
+            "1",
+            1
+          ],
+          "stop_at_clip_layer": -2
+        }
+      },
+      "3": {
+        "_meta": {
+          "title": "Positive \u2014 written from the criteria sheet, set per subject"
+        },
+        "class_type": "CLIPTextEncode",
+        "inputs": {
+          "clip": [
+            "23",
+            0
+          ],
+          "text": "masterpiece, best quality, amazing quality, 4k, very aesthetic, ultra-detailed, (pixel art, dithering, pixelated, sprite art, 8-bit:1.2)"
+        }
+      },
+      "36": {
+        "_meta": {
+          "title": "Snap down to the grid"
+        },
+        "class_type": "ImageScale",
+        "inputs": {
+          "crop": "disabled",
+          "height": 128,
+          "image": [
+            "11",
+            0
+          ],
+          "upscale_method": "area",
+          "width": 168
+        }
+      },
+      "37": {
+        "_meta": {
+          "title": "Back up to the canvas, square pixels"
+        },
+        "class_type": "ImageScale",
+        "inputs": {
+          "crop": "disabled",
+          "height": 1024,
+          "image": [
+            "36",
+            0
+          ],
+          "upscale_method": "nearest-exact",
+          "width": 1344
+        }
+      },
+      "4": {
+        "_meta": {
+          "title": "CLIP Text Encode (Prompt)"
+        },
+        "class_type": "CLIPTextEncode",
+        "inputs": {
+          "clip": [
+            "23",
+            0
+          ],
+          "text": "anime, illustration, cartoon, painting, sketch, (worst quality, bad quality:1.2), lowres, bad anatomy, bad hands, jpeg artifacts, signature, watermark, realistic, photorealistic, 3d, monochrome, greyscale"
+        }
+      },
+      "5": {
+        "_meta": {
+          "title": "Load InstantID Model"
+        },
+        "class_type": "InstantIDModelLoader",
+        "inputs": {
+          "instantid_file": "ip-adapter.bin"
+        }
+      },
+      "6": {
+        "_meta": {
+          "title": "InstantID Face Analysis"
+        },
+        "class_type": "InstantIDFaceAnalysis",
+        "inputs": {
+          "provider": "CPU"
+        }
+      },
+      "7": {
+        "_meta": {
+          "title": "Load ControlNet Model"
+        },
+        "class_type": "ControlNetLoader",
+        "inputs": {
+          "control_net_name": "instantid/diffusion_pytorch_model.safetensors"
+        }
+      },
+      "8": {
+        "_meta": {
+          "title": "Apply InstantID Advanced"
+        },
+        "class_type": "ApplyInstantIDAdvanced",
+        "inputs": {
+          "cn_strength": 0.8,
+          "combine_embeds": "average",
+          "control_net": [
+            "7",
+            0
+          ],
+          "end_at": 0.65,
+          "image": [
+            "22",
+            0
+          ],
+          "insightface": [
+            "6",
+            0
+          ],
+          "instantid": [
+            "5",
+            0
+          ],
+          "ip_weight": 0.9,
+          "model": [
+            "1",
+            0
+          ],
+          "negative": [
+            "4",
+            0
+          ],
+          "noise": 0,
+          "positive": [
+            "3",
+            0
+          ],
+          "start_at": 0
+        }
+      },
+      "9": {
+        "_meta": {
+          "title": "Empty latent \u2014 the photograph never enters it"
+        },
+        "class_type": "EmptyLatentImage",
+        "inputs": {
+          "batch_size": 1,
+          "height": 1024,
+          "width": 1344
+        }
+      }
+    },
     "summon-semireal-anime-wai": {
       "1": {
         "_meta": {

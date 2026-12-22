@@ -314,6 +314,7 @@ disagree with itself.
 | Composition | **from noise** — `EmptyLatentImage` at full `denoise` | — |
 | Pose | a ControlNet on OpenPose, off `DWPreprocessor` | `openpose_strength` |
 | Detail | a hires pass — `RealESRGAN_x4plus_anime_6B` upscale, then a second sampler | `hires_scale`, `hires_denoise` |
+| Grid | a flow's `grid_down` and `grid_up` nodes snap the decode to a coarse grid, from the photograph's size | `grid_cell`, `grid_method` |
 | Register | the prompts, **assembled per run** from an approved sheet | the manifest's prefix, trailer and negative |
 
 **Composition comes from noise, and that is settled.** Taking the photograph out of the latent is what

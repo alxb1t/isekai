@@ -204,6 +204,13 @@ def _run_for_fewer(
 ) -> tuple[Run, Flow]:
     """Return a run approved for the four-role flow, and the flow itself."""
     flow = _fewer_roles_flow(tmp_path)
+    return _approved_for(tmp_path, schema, vocabulary, flow), flow
+
+
+def _approved_for(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary, flow: Flow
+) -> Run:
+    """Return a run approved for the scratch `flow`, its prompt assembled."""
     photo = tmp_path / "fewer.jpg"
     photo.write_bytes(jpeg_bytes(1200, 900))
     made = open_run(photo, tmp_path / "runs")
@@ -212,12 +219,12 @@ def _run_for_fewer(
         made,
         schema,
         vocabulary,
-        flow=FEWER,
+        flow=flow.id,
     )
-    review(made, FEWER)
-    approve(made, FEWER, schema, vocabulary)
+    review(made, flow.id)
+    approve(made, flow.id, schema, vocabulary)
     prompt_artifact(made, flow, schema)
-    return made, flow
+    return made
 
 
 # --- assembly -----------------------------------------------------------------
@@ -1749,6 +1756,134 @@ def test_a_flow_that_declares_no_photograph_uploads_nothing(
 
     assert client.uploaded is None
     assert client.submissions
+
+
+# --- a grid snap --------------------------------------------------------------
+
+GRID = "grid-roles-v1"
+GRID_DOWN, GRID_UP = "36", "37"
+
+
+def _grid_flow(tmp_path: Path, *, grid: bool = True, **dials: object) -> Flow:
+    """Return `_fewer_roles_flow` with an `ImageScale` down and one back up.
+
+    It declares `grid_down` and `grid_up` at cell 8 and `area`, with `dials` set
+    over them; without `grid` it declares neither role nor their dials.
+    """
+    fewer = _fewer_roles_flow(tmp_path)
+    graph = fewer.graph()
+    for node, source in ((GRID_DOWN, "10"), (GRID_UP, GRID_DOWN)):
+        graph[node] = {
+            "class_type": "ImageScale",
+            "inputs": {
+                "upscale_method": "nearest-exact",
+                "width": 64,
+                "height": 64,
+                "crop": "disabled",
+                "image": [source, 0],
+            },
+        }
+    manifest = json.loads((fewer.path / MANIFEST_NAME).read_text())
+    manifest["flow"] = GRID
+    if grid:
+        manifest["nodes"].update(grid_down=GRID_DOWN, grid_up=GRID_UP)
+        manifest["dials"].update({"grid_cell": 8, "grid_method": "area", **dials})
+    root = tmp_path / "scratch-flows" / GRID
+    root.mkdir()
+    (root / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n")
+    (root / GRAPH_NAME).write_text(json.dumps(graph, indent=2) + "\n")
+    (root / SCHEMA_NAME).write_bytes((fewer.path / SCHEMA_NAME).read_bytes())
+    return load_flow(GRID, root.parent)
+
+
+def _grid_refused(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary, flow: Flow
+) -> tuple[str, tuple[int, int], FakeComfyClient]:
+    """Return the refusal rendering `flow` gives, its canvas, and the client."""
+    made = _approved_for(tmp_path, schema, vocabulary, flow)
+    client = FakeComfyClient()
+
+    with pytest.raises(Refusal) as refused:
+        render(made, flow, client, seeds=[11], rng=random.Random(0))
+
+    return str(refused.value), photo_resolution(made.photo), client
+
+
+@pytest.mark.spec("image-generation:grid:the-grid-is-patched-from-the-photographs-size")
+def test_the_grid_is_patched_from_the_photographs_size(tmp_path: Path) -> None:
+    flow = _grid_flow(tmp_path, grid_method="bicubic")
+    photo = _photo_of(tmp_path)
+    width, height = photo_resolution(photo)
+
+    graph = build_graph(flow, photo, None, PROMPT, 7)
+
+    down = graph[GRID_DOWN]["inputs"]
+    assert (down["width"], down["height"]) == (width // 8, height // 8)
+    assert down["upscale_method"] == "bicubic"
+    up = graph[GRID_UP]["inputs"]
+    assert (up["width"], up["height"]) == (width, height)
+    assert up["upscale_method"] == "nearest-exact"
+
+
+@pytest.mark.spec(
+    "image-generation:grid:a-cell-that-does-not-divide-the-canvas-is-refused"
+)
+@pytest.mark.parametrize("cell", [7, 128, 0, -8, True, "8"])
+def test_a_cell_that_does_not_divide_the_canvas_is_refused(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary, cell: object
+) -> None:
+    """7 divides the canvas's width alone, and 128 its height alone."""
+    flow = _grid_flow(tmp_path, grid_cell=cell)
+
+    message, (width, height), client = _grid_refused(tmp_path, schema, vocabulary, flow)
+
+    assert f"flow {GRID}: a grid cell of {cell!r}" in message
+    assert f"the canvas {width}x{height}" in message
+    assert client.submissions == []
+
+
+@pytest.mark.spec("image-generation:grid:a-method-the-scaler-lacks-is-refused")
+@pytest.mark.parametrize("method", ["nearest", "Area"])
+def test_a_grid_method_the_scaler_lacks_is_refused(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary, method: str
+) -> None:
+    flow = _grid_flow(tmp_path, grid_method=method)
+
+    message, _, client = _grid_refused(tmp_path, schema, vocabulary, flow)
+
+    assert f"flow {GRID}: `grid_method` {method!r}" in message
+    assert client.submissions == []
+
+
+@pytest.mark.spec("image-generation:grid:a-flow-with-no-grid-roles-builds-as-it-did")
+def test_a_flow_with_no_grid_nodes_builds_as_it_did(tmp_path: Path) -> None:
+    flow = _grid_flow(tmp_path, grid=False)
+    before = flow.graph()
+
+    graph = build_graph(flow, _photo_of(tmp_path), None, PROMPT, 7)
+
+    assert "grid_down" not in flow.nodes and "grid_cell" not in flow.dials
+    assert graph[GRID_DOWN] == before[GRID_DOWN]
+    assert graph[GRID_UP] == before[GRID_UP]
+
+
+@pytest.mark.spec("image-generation:pixel:it-builds-its-grid-from-the-photographs-size")
+def test_the_nova_flow_builds_its_grid_from_the_photographs_size(
+    tmp_path: Path,
+) -> None:
+    flow = load_flow("summon-pixel-ill")
+    photo = _photo_of(tmp_path)
+    width, height = photo_resolution(photo)
+
+    graph = build_graph(flow, photo, None, PROMPT, 7)
+
+    down = graph[flow.node("grid_down")]["inputs"]
+    assert (down["width"], down["height"]) == (width // 8, height // 8)
+    assert down["upscale_method"] == "area"
+    up = graph[flow.node("grid_up")]["inputs"]
+    assert (up["width"], up["height"]) == (width, height)
+    assert up["upscale_method"] == "nearest-exact"
+    assert graph["1"]["inputs"]["ckpt_name"] == "novaPixelsXL_v30.safetensors"
 
 
 # --- what a prompt and a render record ----------------------------------------
