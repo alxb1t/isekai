@@ -90,6 +90,7 @@ def approve_across(
         vocabulary(),
         source=source,
         excluded=field_map().excluded,
+        rules=target.draft,
     )
 
 
