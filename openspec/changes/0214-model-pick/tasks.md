@@ -67,4 +67,4 @@ The phases: the server's answers and the draft's save, Review's select, the larg
 - [ ] 4.2 In `docs/data-flow.md` say, beside the paragraph on an approval's `renders`, that Review's select sets the draft's `model` and that the large view reads the render's `model` back; in `README.md` say Review sets the model as the draft's file does.
   Verify: `git grep -c -F "Review's select" -- docs/data-flow.md` prints `docs/data-flow.md:1`.
 - [ ] 4.3 No frozen file, no flow and no manifest moved.
-  Verify: `git diff --exit-code main -- Dockerfile config/image.json config/models.json isekai/boundary/pod_start.py isekai/boundary/provision.py flows` exits `0`.
+  Verify: `git diff --exit-code 2fe5cd1869c994550e9fa91a1961e929be319f32 -- Dockerfile config/image.json config/models.json isekai/boundary/pod_start.py isekai/boundary/provision.py flows` exits `0`.

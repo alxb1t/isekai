@@ -282,8 +282,9 @@ None.
   alone is a re-roll there while approval counts it a change. The model's own line says which model it was.
 - **A model the flow no longer offers is text.** A draft whose file holds such an id cannot be repaired on the page:
   approval refuses naming the ids the flow offers, and the file is the fix.
-- **The frozen-file check compares with `main`.** The check of the last phase holds when `style-models` is on `main`,
-  which `I17` makes the case before this version builds.
+- **The frozen-file check compares with the stack base.** This version is stacked on `style-models` at `2fe5cd1`, which
+  is not yet on `main` and moves the flows, the manifests and `config/models.json` itself; the check of the last phase
+  compares with `2fe5cd1`, so it holds for what this version moves alone.
 
 ## Verdict
 
