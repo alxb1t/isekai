@@ -1,0 +1,58 @@
+{
+  "change": "0213-style-models",
+  "version": "v0.96",
+  "base": "ceefcbe9",
+  "analyzed": "48ac01ce",
+  "measured_on": "local",
+  "collected_at": "2026-12-22T19:18:00+02:00",
+  "mf_version": "v0.152.1",
+  "executor": "unidentified",
+  "model": "unidentified",
+  "values": {
+    "tests-unit": {
+      "value": 3039
+    },
+    "tests-browser": {
+      "value": 23
+    },
+    "gate-seconds": {
+      "value": 118
+    },
+    "open-backlog-cards": {
+      "value": 13
+    },
+    "commits-without-trailer": {
+      "value": 0
+    },
+    "minions-files-tracked": {
+      "value": 0
+    },
+    "amends": {
+      "value": 2
+    },
+    "broken-references": {
+      "value": 0
+    },
+    "diff-lines": {
+      "value": 4530
+    },
+    "diff-files": {
+      "value": 59
+    },
+    "phases": {
+      "value": 7
+    },
+    "shared-reading-set": {
+      "value": 20136
+    },
+    "pinned-flows": {
+      "value": 7
+    },
+    "living-scenarios": {
+      "value": 1314
+    },
+    "decisions": {
+      "value": 80
+    }
+  }
+}

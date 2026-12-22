@@ -10,6 +10,10 @@ its new digest.
 
 ## [Unreleased]
 
+## [0.96.0] - 2026-12-22
+
+Gate: local 1m58s · CI not read under mf-ship · 0.95.0: local 1m37s · CI not read under mf-ship
+
 - BREAKING: the flow manifest is format 6, with the required keys `model_choices`, the models a flow offers, its
   default first, and `draft`, the rules a draft starts by. A choice or a rule that cannot resolve is refused at load
   (0213 D3, D20, D21, D22).
