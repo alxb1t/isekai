@@ -52,6 +52,7 @@ its new digest.
 - New flow `summon-pixel-ill` at `a4d05c9e81f8be55640b155bcb3e9bbc405d9ffaaa27413b468cbadd052fac00`: the vivid flow
   on the Nova Pixels checkpoint, snapped to a grid, offered in the hub (0215 D15, D16, D22, D23, D25).
 - A checkpoint beyond the base that no flow's choice names fails the suite (0215 D28).
+- The guide, the README's tree and the data-flow page name `summon-pixel-ill` and the grid roles with their dials.
 
 ## [0.95.0] - 2026-12-17
 

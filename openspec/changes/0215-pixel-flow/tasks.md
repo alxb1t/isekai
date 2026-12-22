@@ -7,7 +7,7 @@ The phases: the grid roles and their patch, the checkpoint in the models manifes
 - [x] 1 — the roles `grid_down` and `grid_up`, their dials, patched from the photograph's size · hard
 - [x] 2 — Nova Pixels in the models manifest and its deriver, the image record re-derived, `boot_s` 600 · moderate
 - [x] 3 — the flow `summon-pixel-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub · moderate
-- [ ] 4 — the documents: the guide, the operator's pages · moderate
+- [x] 4 — the documents: the guide, the operator's pages · moderate
 
 ## 1 — the roles `grid_down` and `grid_up`, their dials, patched from the photograph's size
 
@@ -66,11 +66,11 @@ The phases: the grid roles and their patch, the checkpoint in the models manifes
 
 ## 4 — the documents: the guide, the operator's pages
 
-- [ ] 4.1 In `AGENTS.md` add `summon-pixel-ill` to the paragraph that lists the flows, as a pixel look snapped to a grid on its own checkpoint.
+- [x] 4.1 In `AGENTS.md` add `summon-pixel-ill` to the paragraph that lists the flows, as a pixel look snapped to a grid on its own checkpoint.
   Verify: `git grep -c summon-pixel-ill -- AGENTS.md` prints `AGENTS.md:1`.
-- [ ] 4.2 In `README.md` add `flows/summon-pixel-ill/` to the tree, after the vivid flow's line and the gothic flow's.
+- [x] 4.2 In `README.md` add `flows/summon-pixel-ill/` to the tree, after the vivid flow's line and the gothic flow's.
   Verify: `git grep -c -F "flows/summon-pixel-ill/" -- README.md` prints `README.md:1`.
-- [ ] 4.3 In `docs/data-flow.md` add to the table of how identity is carried, beside the `Detail` row, a row for the grid snap: `grid_down` and `grid_up`, and the dials `grid_cell` and `grid_method`.
+- [x] 4.3 In `docs/data-flow.md` add to the table of how identity is carried, beside the `Detail` row, a row for the grid snap: `grid_down` and `grid_up`, and the dials `grid_cell` and `grid_method`.
   Verify: `git grep -c grid_cell -- docs/data-flow.md` prints `docs/data-flow.md:1`.
-- [ ] 4.4 The frozen files stay as they were.
+- [x] 4.4 The frozen files stay as they were.
   Verify: `git log --no-merges --format=%h --grep='(0215-pixel-flow)' -- Dockerfile image isekai/boundary/pod_start.py isekai/boundary/provision.py gpunit.toml` prints nothing.
