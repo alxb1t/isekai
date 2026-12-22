@@ -24,11 +24,15 @@ from isekai.foundation.flow import (
     MANIFEST_VERSION,
     REQUIRED,
     REQUIRED_NODES,
+    RULE_KINDS,
     SAMPLER_DIALS,
     SCHEMA_NAME,
     SIBLINGS,
     TRANSFERRED_INPUTS,
+    Choice,
+    DraftRules,
     Flow,
+    LoraChoice,
     assemble,
     dials_read,
     load_flow,
@@ -53,22 +57,22 @@ from isekai.foundation.run import PHOTO
 # explains how to evade itself is one that gets evaded.
 PINNED: dict[str, str] = {
     "conjure-anime-wai": (
-        "8123c38d701748d41e7dc6d9aea2af647c4fbcc24435c2a3c351860f36dc0180"
+        "c84947f7cd9d566fc2c15aa67842697964c107b296bc5249dc494648a80db0f6"
     ),
     "control-anime-wai": (
-        "a5e41ce47810b0c9d087bae51255ac3c31500e1fd90e97248d9a356241720bcf"
+        "f4c0fb4ce012abee42e9b9d04e390ce5788cbb37ca15c239fa599ad8aaa35357"
     ),
     "summon-anime-wai": (
-        "0b841d22d5d3e659541c1459d42fdf5281a7c6338a193a04189da199b8f83e47"
+        "75edd28673410e3eb74ed51a38ccfc8e8eb24bf2e07c20b8404f6438795dfa96"
     ),
     "summon-flat-anime-wai": (
-        "fa87fed5ff33e169ca94f82740716535679ff0990f0a676bdca9fee33380eec1"
+        "c022915903ac30098e6d84bf6e132a704a0e63b7079012d45dbdcb0f90bb60fd"
     ),
     "summon-semireal-anime-wai": (
-        "fbed851f8d9b049672cf73004457c5d4b7c4c1948a7935fc7fd9dbf9dc872b70"
+        "933091d7963953a7279d2dc38a931dd32925f45471018fa8b96e63c96fbd90dd"
     ),
     "summon-vivid-anime-wai": (
-        "f72aa506e5668be9982515654b659e3760ac9e05c71a0d28e533e281468d006e"
+        "80dd8a6cdf6d34832c6db4fa431bd441f1a1742409fbd39e5783d094b6f49cc3"
     ),
 }
 
@@ -840,10 +844,11 @@ def test_every_key_this_build_reads_is_required() -> None:
     indistinguishable from a deliberate omission, because there are no
     deliberate omissions.
     """
-    assert MANIFEST_VERSION == 5
+    assert MANIFEST_VERSION == 6
     assert KNOWN == REQUIRED
     assert "model" not in REQUIRED
     assert "tagger" in REQUIRED
+    assert {"model_choices", "draft"} <= set(REQUIRED)
 
 
 # --- the tagger key -----------------------------------------------------------
@@ -897,6 +902,306 @@ def test_a_tagger_that_is_not_a_boolean_is_refused_naming_the_key(
 
     assert "`tagger`" in str(refused.value)
     assert repr(value) in str(refused.value)
+
+
+# --- the models a flow offers -------------------------------------------------
+
+PLAIN = {"id": "wai-v17", "label": "WAI-illustrious v17"}
+CHECKPOINT = "waiIllustriousSDXL_v170.safetensors"
+LORA = {"name": "style.safetensors", "strength": 0.6}
+
+
+def _offering(
+    tmp_path: Path,
+    choices: list[Any],
+    roles: dict[str, str] | None = None,
+    draft: dict[str, Any] | None = None,
+) -> Path:
+    """Return a scratch `summon-anime-wai` offering `choices`, `roles` added.
+
+    Each role points at node `1`, the checkpoint loader, which is all a load reads.
+    """
+    root = _scratch(tmp_path, model_choices=choices)
+    manifest = root / "summon-anime-wai" / MANIFEST_NAME
+    document = json.loads(manifest.read_text())
+    document["nodes"].update(roles or {})
+    if draft is not None:
+        document["draft"] = draft
+    manifest.write_text(json.dumps(document, indent=2) + "\n")
+    return root
+
+
+@pytest.mark.spec("image-generation:models:a-flow-with-no-choice-is-refused")
+@pytest.mark.spec("image-generation:models:an-unsafe-or-repeated-id-is-refused")
+@pytest.mark.spec("image-generation:models:a-choice-needing-a-missing-role-is-refused")
+@pytest.mark.spec("image-generation:models:a-choice-dial-the-flow-lacks-is-refused")
+@pytest.mark.spec("image-generation:models:a-lora-flow-needs-a-lora-in-each-choice")
+@pytest.mark.parametrize(
+    ("choices", "roles", "named"),
+    [
+        pytest.param([], {}, ["`model_choices`"], id="empty"),
+        pytest.param(
+            ["wai-v17"], {}, ["'wai-v17'", "not an object"], id="not-an-object"
+        ),
+        pytest.param(
+            [{"id": "wai v17!", "label": "x"}], {}, ["'wai v17!'"], id="unsafe-id"
+        ),
+        pytest.param(
+            [PLAIN, {**PLAIN, "label": "again"}],
+            {},
+            ["repeats", "wai-v17"],
+            id="repeated-id",
+        ),
+        pytest.param(
+            [{**PLAIN, "weight": 1}], {}, ["'wai-v17'", "weight"], id="unknown-key"
+        ),
+        pytest.param([{"id": "wai-v17"}], {}, ["'wai-v17'", "`label`"], id="no-label"),
+        pytest.param(
+            [{**PLAIN, "checkpoint": CHECKPOINT}],
+            {},
+            ["'wai-v17'", "'checkpoint' role"],
+            id="checkpoint-without-its-role",
+        ),
+        pytest.param(
+            [{**PLAIN, "lora": LORA}],
+            {},
+            ["'wai-v17'", "'lora' role"],
+            id="lora-without-its-role",
+        ),
+        pytest.param(
+            [PLAIN],
+            {"lora": "1"},
+            ["'wai-v17'", "names no LoRA"],
+            id="lora-role-without-a-lora",
+        ),
+        pytest.param(
+            [{**PLAIN, "lora": {"name": "style.safetensors"}}],
+            {"lora": "1"},
+            ["'wai-v17'", "`lora`"],
+            id="lora-without-a-strength",
+        ),
+        pytest.param(
+            [{**PLAIN, "dials": {"grid_cell": 8}}],
+            {},
+            ["'wai-v17'", "grid_cell"],
+            id="dial-the-flow-lacks",
+        ),
+        pytest.param(
+            [{**PLAIN, "prompt": {"separator": "; "}}],
+            {},
+            ["'wai-v17'", "separator"],
+            id="prompt-key-it-does-not-replace",
+        ),
+    ],
+)
+def test_a_choice_that_cannot_resolve_is_refused_at_load(
+    tmp_path: Path, choices: list[Any], roles: dict[str, str], named: list[str]
+) -> None:
+    root = _offering(tmp_path, choices, roles)
+
+    with pytest.raises(Refusal) as refused:
+        load_flow("summon-anime-wai", root)
+
+    message = str(refused.value)
+    assert "summon-anime-wai" in message
+    for part in named:
+        assert part in message
+
+
+@pytest.mark.spec("image-generation:models:a-choice-needing-a-missing-role-is-refused")
+@pytest.mark.spec("image-generation:models:a-lora-flow-needs-a-lora-in-each-choice")
+def test_a_choice_naming_only_what_its_flow_declares_loads(tmp_path: Path) -> None:
+    """The twin: every refusal above holds its fire for a choice that resolves."""
+    full = {
+        **PLAIN,
+        "checkpoint": CHECKPOINT,
+        "lora": LORA,
+        "prompt": {"prefix": "a", "trailer": "b", "negative": "c"},
+        "dials": {"cfg": 6},
+    }
+    other = {"id": "other", "label": "Other", "lora": {**LORA, "strength": 1}}
+    root = _offering(tmp_path, [full, other], {"checkpoint": "1", "lora": "1"})
+
+    flow = load_flow("summon-anime-wai", root)
+
+    first = flow.choice(None)
+    assert flow.choice_ids == ("wai-v17", "other")
+    assert (first.checkpoint, first.lora) == (
+        CHECKPOINT,
+        LoraChoice("style.safetensors", 0.6),
+    )
+    assert dict(first.prompt) == full["prompt"]
+    assert dict(first.dials) == {"cfg": 6}
+    assert flow.choice("other").lora == LoraChoice("style.safetensors", 1.0)
+    assert flow.choice("other").checkpoint is None
+
+
+@pytest.mark.spec("image-generation:models:a-draft-rule-naming-no-field-is-refused")
+@pytest.mark.parametrize(
+    ("draft", "named"),
+    [
+        *(
+            pytest.param(
+                {**{other: {} for other in RULE_KINDS}, kind: {"wardrobe": ["x"]}},
+                "wardrobe",
+                id=f"{kind}-names-no-field",
+            )
+            for kind in RULE_KINDS
+        ),
+        pytest.param(
+            {**{kind: {} for kind in RULE_KINDS}, "swap": {}}, "swap", id="no-such-rule"
+        ),
+        pytest.param(
+            {**{kind: {} for kind in RULE_KINDS}, "add": {"marks": "makeup"}},
+            "`add`",
+            id="tags-not-a-list",
+        ),
+    ],
+)
+def test_a_draft_rule_naming_no_field_is_refused(
+    tmp_path: Path, draft: dict[str, Any], named: str
+) -> None:
+    root = _offering(tmp_path, [PLAIN], draft=draft)
+
+    with pytest.raises(Refusal) as refused:
+        load_flow("summon-anime-wai", root)
+
+    assert "summon-anime-wai" in str(refused.value)
+    assert named in str(refused.value)
+
+
+@pytest.mark.spec("image-generation:models:a-draft-rule-naming-no-field-is-refused")
+def test_a_draft_rule_naming_schema_fields_loads_as_declared(tmp_path: Path) -> None:
+    """The twin: rules naming the schema's fields load, each read verbatim."""
+    draft = {
+        "replace": {"clothes": ["black dress", "lace trim"]},
+        "add": {"marks": ["makeup"]},
+        "drop": {"background": ["white background"]},
+    }
+    root = _offering(tmp_path, [PLAIN], draft=draft)
+
+    rules = load_flow("summon-anime-wai", root).draft
+
+    assert rules == DraftRules(
+        {"clothes": ("black dress", "lace trim")},
+        {"marks": ("makeup",)},
+        {"background": ("white background",)},
+    )
+
+
+@pytest.mark.spec("image-generation:manifest:flow-declares-its-inputs")
+@pytest.mark.parametrize("name", tracked_flows())
+def test_a_flow_offers_its_choices_and_the_first_is_the_default(name: str) -> None:
+    flow = load_flow(name)
+    document = json.loads((flow.path / MANIFEST_NAME).read_text())
+
+    assert flow.choice_ids == tuple(entry["id"] for entry in document["model_choices"])
+    assert flow.choice(None) == flow.model_choices[0]
+    assert [flow.choice(choice_id) for choice_id in flow.choice_ids] == list(
+        flow.model_choices
+    )
+    assert set(document["draft"]) == set(RULE_KINDS)
+
+
+@pytest.mark.spec("image-generation:manifest:flow-declares-its-inputs")
+def test_the_identity_flow_offers_the_one_plain_wai_choice(flow: Flow) -> None:
+    assert flow.model_choices == (
+        Choice("wai-v17", "WAI-illustrious v17", None, None, {}, {}),
+    )
+    assert flow.draft == DraftRules({}, {}, {})
+
+
+@pytest.mark.spec("image-generation:render-model:an-unoffered-model-is-refused")
+@pytest.mark.parametrize("name", tracked_flows())
+def test_an_unoffered_choice_is_refused_naming_the_ids(name: str) -> None:
+    flow = load_flow(name)
+
+    with pytest.raises(Refusal) as refused:
+        flow.choice("no-such-model")
+
+    message = str(refused.value)
+    assert "no-such-model" in message
+    assert name in message
+    for choice_id in flow.choice_ids:
+        assert choice_id in message
+
+
+# Where a choice's file sits in the graph: the role, and the input naming it.
+CHOICE_INPUTS = {"checkpoint": "ckpt_name", "lora": "lora_name"}
+
+
+def _choice_files(choice: Choice) -> dict[str, str]:
+    """Return the files a choice names, by the role that loads each."""
+    lora = choice.lora.name if choice.lora is not None else None
+    named = {"checkpoint": choice.checkpoint, "lora": lora}
+    return {role: name for role, name in named.items() if name is not None}
+
+
+def _graph_disagrees(flow: Flow) -> list[str]:
+    """Return the roles whose graph file is not the default choice's.
+
+    e.g. `["checkpoint"]` when the first choice names a checkpoint the graph lacks.
+    """
+    graph = flow.graph()
+    return sorted(
+        role
+        for role, name in _choice_files(flow.choice(None)).items()
+        if graph[flow.node(role)]["inputs"][CHOICE_INPUTS[role]] != name
+    )
+
+
+def _undeclared_choice_files(flow: Flow) -> list[str]:
+    """Return each file a choice names that the flow or the models manifest lacks.
+
+    Declared means the manifest has an entry, and the flow pins it at that digest.
+    """
+    from isekai.boundary.provision import load_manifest, manifest_dest
+
+    manifest = load_manifest()
+    digests = _manifest_digests()
+    pinned = {model.dest: model.sha256 for model in flow.models}
+    named = [
+        name for choice in flow.model_choices for name in _choice_files(choice).values()
+    ]
+    return sorted(
+        name
+        for name in set(named)
+        if (dest := manifest_dest(name, manifest)) is None
+        or pinned.get(dest) != digests[dest]
+    )
+
+
+@pytest.mark.spec("image-generation:models:the-graph-holds-the-default-choices-files")
+def test_the_graph_holds_the_default_choices_files(tmp_path: Path) -> None:
+    for name in tracked_flows():
+        assert _graph_disagrees(load_flow(name)) == [], name
+
+    roles = {"checkpoint": "1"}
+    held = _offering(tmp_path / "held", [{**PLAIN, "checkpoint": CHECKPOINT}], roles)
+    other = _offering(
+        tmp_path / "other", [{**PLAIN, "checkpoint": "x.safetensors"}], roles
+    )
+    assert _graph_disagrees(load_flow("summon-anime-wai", held)) == []
+    assert _graph_disagrees(load_flow("summon-anime-wai", other)) == ["checkpoint"]
+
+
+@pytest.mark.spec("image-generation:models:the-graph-holds-the-default-choices-files")
+@pytest.mark.spec(
+    "model-provisioning:loras:every-file-a-choice-names-is-in-the-manifest"
+)
+def test_every_file_a_choice_names_is_declared_by_the_flow_and_the_manifest(
+    tmp_path: Path,
+) -> None:
+    for name in tracked_flows():
+        assert _undeclared_choice_files(load_flow(name)) == [], name
+
+    absent = {"id": "absent", "label": "Absent", "checkpoint": "absent.safetensors"}
+    root = _offering(
+        tmp_path, [{**PLAIN, "checkpoint": CHECKPOINT}, absent], {"checkpoint": "1"}
+    )
+    assert _undeclared_choice_files(load_flow("summon-anime-wai", root)) == [
+        "absent.safetensors"
+    ]
 
 
 # --- a variant equals its subject ---------------------------------------------

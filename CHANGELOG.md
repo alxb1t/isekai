@@ -10,6 +10,18 @@ its new digest.
 
 ## [Unreleased]
 
+- BREAKING: the flow manifest is format 6, with the required keys `model_choices`, the models a flow offers, its
+  default first, and `draft`, the rules a draft starts by. A choice or a rule that cannot resolve is refused at load
+  (0213 D3, D20, D21, D22).
+- The shipped flows each offer one plain choice, `wai-v17`, and no draft rules; their manifests alone moved, and each
+  builds the graph it built (0213 D4).
+- Re-pinned: `conjure-anime-wai` at `c84947f7cd9d566fc2c15aa67842697964c107b296bc5249dc494648a80db0f6`,
+  `control-anime-wai` at `f4c0fb4ce012abee42e9b9d04e390ce5788cbb37ca15c239fa599ad8aaa35357` (0213 D4).
+- Re-pinned: `summon-anime-wai` at `75edd28673410e3eb74ed51a38ccfc8e8eb24bf2e07c20b8404f6438795dfa96`,
+  `summon-flat-anime-wai` at `c022915903ac30098e6d84bf6e132a704a0e63b7079012d45dbdcb0f90bb60fd` (0213 D4).
+- Re-pinned: `summon-semireal-anime-wai` at `933091d7963953a7279d2dc38a931dd32925f45471018fa8b96e63c96fbd90dd`,
+  `summon-vivid-anime-wai` at `80dd8a6cdf6d34832c6db4fa431bd441f1a1742409fbd39e5783d094b6f49cc3` (0213 D4).
+
 ## [0.95.0] - 2026-12-17
 
 Gate: local 1m37s · CI not read under mf-ship · 0.94.0: local 1m34s · CI not read under mf-ship

@@ -185,6 +185,8 @@ def _fewer_roles_flow(tmp_path: Path) -> Flow:
         },
         "nodes": {"positive": "3", "negative": "4", "latent": "9", "sampler": "10"},
         "models": [],
+        "model_choices": [{"id": "wai-v17", "label": "WAI-illustrious v17"}],
+        "draft": {"replace": {}, "add": {}, "drop": {}},
         "tagger": True,
     }
     (root / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n")

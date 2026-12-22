@@ -7,7 +7,7 @@
       "duration": 0.0,
       "edited": false,
       "flow": "conjure-anime-wai",
-      "flow_digest": "8123c38d701748d41e7dc6d9aea2af647c4fbcc24435c2a3c351860f36dc0180",
+      "flow_digest": "c84947f7cd9d566fc2c15aa67842697964c107b296bc5249dc494648a80db0f6",
       "flow_graph_sha256": "70d049fb44bb9969ffb3b1ebb5264d4fd2df0510ecc54a64db38dd954e6283c1",
       "graph_sha256": "4efedfabd19abc768b482c8faad89875117b70348566cd2b0eabaa18e260d388",
       "pinned": false,
@@ -34,7 +34,7 @@
     "json": {
       "edited": false,
       "flow": "conjure-anime-wai",
-      "flow_digest": "8123c38d701748d41e7dc6d9aea2af647c4fbcc24435c2a3c351860f36dc0180",
+      "flow_digest": "c84947f7cd9d566fc2c15aa67842697964c107b296bc5249dc494648a80db0f6",
       "negative": "bad quality, worst quality, sketch, lens flare, light particles, dust",
       "positive": "masterpiece, best quality, amazing quality, newest, anime screencap, detailed eyes, soft lighting",
       "producer": {
@@ -132,7 +132,7 @@
         "pose": [],
         "skin_ancestry": []
       },
-      "flow_digest": "8123c38d701748d41e7dc6d9aea2af647c4fbcc24435c2a3c351860f36dc0180",
+      "flow_digest": "c84947f7cd9d566fc2c15aa67842697964c107b296bc5249dc494648a80db0f6",
       "producer": {
         "artifacts": {
           "wd14/model.onnx": {
@@ -172,7 +172,7 @@
       "duration": 0.0,
       "edited": false,
       "flow": "control-anime-wai",
-      "flow_digest": "a5e41ce47810b0c9d087bae51255ac3c31500e1fd90e97248d9a356241720bcf",
+      "flow_digest": "f4c0fb4ce012abee42e9b9d04e390ce5788cbb37ca15c239fa599ad8aaa35357",
       "flow_graph_sha256": "3484f852557c497c2f4ef65c7d1694555e4fb2051d1df66183ef1ac256c86bdb",
       "graph_sha256": "2d2c0d188b9e6b0670c737fc109d06666ae67480f73b14821e79d5cba20d713c",
       "pinned": false,
@@ -199,7 +199,7 @@
     "json": {
       "edited": false,
       "flow": "control-anime-wai",
-      "flow_digest": "a5e41ce47810b0c9d087bae51255ac3c31500e1fd90e97248d9a356241720bcf",
+      "flow_digest": "f4c0fb4ce012abee42e9b9d04e390ce5788cbb37ca15c239fa599ad8aaa35357",
       "negative": "bad quality, worst quality, sketch, lens flare, light particles, dust",
       "positive": "masterpiece, best quality, amazing quality, newest, anime screencap, detailed eyes, soft lighting",
       "producer": {
@@ -287,7 +287,7 @@
         "pose": [],
         "skin_ancestry": []
       },
-      "flow_digest": "a5e41ce47810b0c9d087bae51255ac3c31500e1fd90e97248d9a356241720bcf",
+      "flow_digest": "f4c0fb4ce012abee42e9b9d04e390ce5788cbb37ca15c239fa599ad8aaa35357",
       "producer": {
         "artifacts": {
           "wd14/model.onnx": {
@@ -483,7 +483,7 @@
       "duration": 0.0,
       "edited": false,
       "flow": "summon-anime-wai",
-      "flow_digest": "0b841d22d5d3e659541c1459d42fdf5281a7c6338a193a04189da199b8f83e47",
+      "flow_digest": "75edd28673410e3eb74ed51a38ccfc8e8eb24bf2e07c20b8404f6438795dfa96",
       "flow_graph_sha256": "3484f852557c497c2f4ef65c7d1694555e4fb2051d1df66183ef1ac256c86bdb",
       "graph_sha256": "32aaacff280a561e24311b75e2415118839690f930a7c40028e000a099f69f5a",
       "pinned": false,
@@ -510,7 +510,7 @@
     "json": {
       "edited": false,
       "flow": "summon-anime-wai",
-      "flow_digest": "0b841d22d5d3e659541c1459d42fdf5281a7c6338a193a04189da199b8f83e47",
+      "flow_digest": "75edd28673410e3eb74ed51a38ccfc8e8eb24bf2e07c20b8404f6438795dfa96",
       "negative": "bad quality, worst quality, sketch, lens flare, light particles, dust",
       "positive": "masterpiece, best quality, amazing quality, newest, anime screencap, detailed eyes, soft lighting",
       "producer": {
@@ -598,7 +598,7 @@
         "pose": [],
         "skin_ancestry": []
       },
-      "flow_digest": "0b841d22d5d3e659541c1459d42fdf5281a7c6338a193a04189da199b8f83e47",
+      "flow_digest": "75edd28673410e3eb74ed51a38ccfc8e8eb24bf2e07c20b8404f6438795dfa96",
       "producer": {
         "artifacts": {
           "wd14/model.onnx": {
@@ -638,7 +638,7 @@
       "duration": 0.0,
       "edited": false,
       "flow": "summon-flat-anime-wai",
-      "flow_digest": "fa87fed5ff33e169ca94f82740716535679ff0990f0a676bdca9fee33380eec1",
+      "flow_digest": "c022915903ac30098e6d84bf6e132a704a0e63b7079012d45dbdcb0f90bb60fd",
       "flow_graph_sha256": "bbc7e52b7bb299f21843260dc955be90b48095e87897834ba0313a441b9c86a9",
       "graph_sha256": "8d99b29c6462e0419837a1d7cc1d44cb2a5d65e82c63c406ee9620f9f4cf51df",
       "pinned": false,
@@ -665,7 +665,7 @@
     "json": {
       "edited": false,
       "flow": "summon-flat-anime-wai",
-      "flow_digest": "fa87fed5ff33e169ca94f82740716535679ff0990f0a676bdca9fee33380eec1",
+      "flow_digest": "c022915903ac30098e6d84bf6e132a704a0e63b7079012d45dbdcb0f90bb60fd",
       "negative": "bad quality, worst quality, sketch, lens flare, light particles, dust, realistic, photorealistic, 3d, semi-realistic",
       "positive": "masterpiece, best quality, amazing quality, newest, anime screencap, detailed eyes, soft lighting, flat color, cel shading, anime coloring, colorful",
       "producer": {
@@ -753,7 +753,7 @@
         "pose": [],
         "skin_ancestry": []
       },
-      "flow_digest": "fa87fed5ff33e169ca94f82740716535679ff0990f0a676bdca9fee33380eec1",
+      "flow_digest": "c022915903ac30098e6d84bf6e132a704a0e63b7079012d45dbdcb0f90bb60fd",
       "producer": {
         "artifacts": {
           "wd14/model.onnx": {
@@ -793,7 +793,7 @@
       "duration": 0.0,
       "edited": false,
       "flow": "summon-semireal-anime-wai",
-      "flow_digest": "fbed851f8d9b049672cf73004457c5d4b7c4c1948a7935fc7fd9dbf9dc872b70",
+      "flow_digest": "933091d7963953a7279d2dc38a931dd32925f45471018fa8b96e63c96fbd90dd",
       "flow_graph_sha256": "bbc7e52b7bb299f21843260dc955be90b48095e87897834ba0313a441b9c86a9",
       "graph_sha256": "5ad38875dff7cd8b069ac1c9c83f837f922f803ec13d594392233c47ffc7b10f",
       "pinned": false,
@@ -820,7 +820,7 @@
     "json": {
       "edited": false,
       "flow": "summon-semireal-anime-wai",
-      "flow_digest": "fbed851f8d9b049672cf73004457c5d4b7c4c1948a7935fc7fd9dbf9dc872b70",
+      "flow_digest": "933091d7963953a7279d2dc38a931dd32925f45471018fa8b96e63c96fbd90dd",
       "negative": "bad quality, worst quality, sketch, lens flare, light particles, dust",
       "positive": "masterpiece, best quality, amazing quality, newest, anime screencap, detailed eyes, soft lighting",
       "producer": {
@@ -908,7 +908,7 @@
         "pose": [],
         "skin_ancestry": []
       },
-      "flow_digest": "fbed851f8d9b049672cf73004457c5d4b7c4c1948a7935fc7fd9dbf9dc872b70",
+      "flow_digest": "933091d7963953a7279d2dc38a931dd32925f45471018fa8b96e63c96fbd90dd",
       "producer": {
         "artifacts": {
           "wd14/model.onnx": {
@@ -948,7 +948,7 @@
       "duration": 0.0,
       "edited": false,
       "flow": "summon-vivid-anime-wai",
-      "flow_digest": "f72aa506e5668be9982515654b659e3760ac9e05c71a0d28e533e281468d006e",
+      "flow_digest": "80dd8a6cdf6d34832c6db4fa431bd441f1a1742409fbd39e5783d094b6f49cc3",
       "flow_graph_sha256": "bbc7e52b7bb299f21843260dc955be90b48095e87897834ba0313a441b9c86a9",
       "graph_sha256": "c9c685920dbad83aca0cfb834c736f5b90a351ba1096fdecec6b074a1b84d462",
       "pinned": false,
@@ -975,7 +975,7 @@
     "json": {
       "edited": false,
       "flow": "summon-vivid-anime-wai",
-      "flow_digest": "f72aa506e5668be9982515654b659e3760ac9e05c71a0d28e533e281468d006e",
+      "flow_digest": "80dd8a6cdf6d34832c6db4fa431bd441f1a1742409fbd39e5783d094b6f49cc3",
       "negative": "bad quality, worst quality, sketch, lens flare, light particles, dust, realistic, photorealistic, 3d, semi-realistic, monochrome, greyscale, muted color",
       "positive": "masterpiece, best quality, amazing quality, newest, anime screencap, detailed eyes, soft lighting",
       "producer": {
@@ -1063,7 +1063,7 @@
         "pose": [],
         "skin_ancestry": []
       },
-      "flow_digest": "f72aa506e5668be9982515654b659e3760ac9e05c71a0d28e533e281468d006e",
+      "flow_digest": "80dd8a6cdf6d34832c6db4fa431bd441f1a1742409fbd39e5783d094b6f49cc3",
       "producer": {
         "artifacts": {
           "wd14/model.onnx": {

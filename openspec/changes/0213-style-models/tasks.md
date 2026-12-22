@@ -4,7 +4,7 @@ The phases: the manifest's choices, the draft and approval, the render, the mode
 
 ## Progress
 
-- [ ] 1 — manifest 6: `model_choices` and `draft`, their refusals, the six flows re-pinned with one choice each · hard
+- [x] 1 — manifest 6: `model_choices` and `draft`, their refusals, the six flows re-pinned with one choice each · hard
 - [ ] 2 — the draft and the approval carry `model`; a draft starts by the flow's `draft` rules · hard
 - [ ] 3 — the render applies the choice, and its record names it · hard
 - [ ] 4 — the two gothic LoRAs in the models manifest and its deriver, `LoraLoader` classified, the image record re-derived · moderate
@@ -14,22 +14,22 @@ The phases: the manifest's choices, the draft and approval, the render, the mode
 
 ## 1 — manifest 6: `model_choices` and `draft`, their refusals, the six flows re-pinned with one choice each
 
-- [ ] 1.1 **HALT CHECK** The flow and record tests stand green before any edit.
+- [x] 1.1 **HALT CHECK** The flow and record tests stand green before any edit.
   Verify: `uv run pytest tests/test_flow.py tests/test_record.py` exits `0`.
-- [ ] 1.2 In `isekai/foundation/flow.py` raise `MANIFEST_VERSION` to 6, add `model_choices` and `draft` to `REQUIRED` after `models`, and add the types and `Flow` members of [D20](design.md#d20), read by `load_flow`.
+- [x] 1.2 In `isekai/foundation/flow.py` raise `MANIFEST_VERSION` to 6, add `model_choices` and `draft` to `REQUIRED` after `models`, and add the types and `Flow` members of [D20](design.md#d20), read by `load_flow`.
   Set each shipped flow's `flow.json` under `flows/` to version 6 with the one choice and the empty rules of [D3](design.md#d3) and [D4](design.md#d4).
   Verify: `uv run pytest tests/test_flow.py -k parses` exits `0`.
-- [ ] 1.3 In `load_flow` refuse at load each case of [D3](design.md#d3), [D21](design.md#d21) and [D22](design.md#d22), naming the flow and the choice; add `test_a_choice_that_cannot_resolve_is_refused_at_load`, a row per case, and `test_a_draft_rule_naming_no_field_is_refused` to `tests/test_flow.py`.
+- [x] 1.3 In `load_flow` refuse at load each case of [D3](design.md#d3), [D21](design.md#d21) and [D22](design.md#d22), naming the flow and the choice; add `test_a_choice_that_cannot_resolve_is_refused_at_load`, a row per case, and `test_a_draft_rule_naming_no_field_is_refused` to `tests/test_flow.py`.
   Verify: `uv run pytest tests/test_flow.py -k "refused_at_load or rule_naming_no_field"` exits `0`.
-- [ ] 1.4 Add to `tests/test_flow.py`, over the tracked flows, `test_a_flow_offers_its_choices_and_the_first_is_the_default`, `test_an_unoffered_choice_is_refused_naming_the_ids`, `test_the_graph_holds_the_default_choices_files` and `test_every_file_a_choice_names_is_declared_by_the_flow_and_the_manifest`.
+- [x] 1.4 Add to `tests/test_flow.py`, over the tracked flows, `test_a_flow_offers_its_choices_and_the_first_is_the_default`, `test_an_unoffered_choice_is_refused_naming_the_ids`, `test_the_graph_holds_the_default_choices_files` and `test_every_file_a_choice_names_is_declared_by_the_flow_and_the_manifest`.
   Verify: `uv run pytest tests/test_flow.py -k "offers_its_choices or unoffered_choice or default_choices_files or file_a_choice_names"` exits `0`.
-- [ ] 1.5 Make `test_every_key_this_build_reads_is_required` in `tests/test_flow.py` read version 6 and both keys, and the manifest `_fewer_roles_flow` writes in `tests/test_generate.py` declare `model_choices` and `draft`.
+- [x] 1.5 Make `test_every_key_this_build_reads_is_required` in `tests/test_flow.py` read version 6 and both keys, and the manifest `_fewer_roles_flow` writes in `tests/test_generate.py` declare `model_choices` and `draft`.
   Verify: `uv run pytest tests/test_generate.py` exits `0`.
-- [ ] 1.6 Re-pin each shipped flow: print its digest with `uv run python -c "from isekai.foundation.flow import manifest_digest as m; print(m('summon-anime-wai'))"`, the name changed per flow, set it in `PINNED` of `tests/test_flow.py`, and set `summon-anime-wai`'s in `tests/golden/prompt.json`, `tests/golden/render.json`, `tests/golden/sheet.json` and `tests/golden/sheet-empty.json`.
+- [x] 1.6 Re-pin each shipped flow: print its digest with `uv run python -c "from isekai.foundation.flow import manifest_digest as m; print(m('summon-anime-wai'))"`, the name changed per flow, set it in `PINNED` of `tests/test_flow.py`, and set `summon-anime-wai`'s in `tests/golden/prompt.json`, `tests/golden/render.json`, `tests/golden/sheet.json` and `tests/golden/sheet-empty.json`.
   Verify: `uv run pytest tests/test_flow.py tests/test_artifact_bytes.py -k "committed_digest or pinned_at_all or written_byte_for_byte"` exits `0`.
-- [ ] 1.7 Regenerate the recorded pass with `uv run python -m tests.record`, per [D26](design.md#d26).
+- [x] 1.7 Regenerate the recorded pass with `uv run python -m tests.record`, per [D26](design.md#d26).
   Verify: `uv run pytest tests/test_record.py` exits `0`.
-- [ ] 1.8 The recorded graphs are the ones the shipped flows built before.
+- [x] 1.8 The recorded graphs are the ones the shipped flows built before.
   Verify: `git diff --exit-code -- tests/record/graphs.json` exits `0`.
 
 ## 2 — the draft and the approval carry `model`; a draft starts by the flow's `draft` rules
