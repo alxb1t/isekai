@@ -196,9 +196,11 @@ export function saveDraft(
   place: Place,
   fields: Record<string, string[]>,
   renders: Renders,
+  model: string | null,
   saved: number | null,
 ): Promise<{ draft: string; saved: number; budget: Budget }> {
-  return send(`${at(place)}/draft`, 'PUT', { fields, renders, saved }, { keepalive: true })
+  const body = { fields, renders, ...(model === null ? {} : { model }), saved }
+  return send(`${at(place)}/draft`, 'PUT', body, { keepalive: true })
 }
 
 /* `saved` is the precondition the draft's `PUT` states, so the page approves

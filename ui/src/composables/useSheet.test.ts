@@ -112,6 +112,36 @@ spec('ui:save:a-stale-save-cannot-clear-saving', async () => {
   expect(sheet.saved.value).toBe(21)
 })
 
+spec('ui:model-pick:a-pick-is-saved-with-the-draft', async () => {
+  const sheet = useSheet({ collection: 'b', flow: 'f' })
+  const opened = sheet.open('a')
+  await answer('/api/c/b/review/a/f', { ...detail('a', 10), model: 'old-model' })
+  await opened
+  // A model the draft holds is shown and never sent back: the server refuses an id it does not offer.
+  expect(sheet.model.value).toBe('old-model')
+  sheet.commit('hair', 'brown hair', null)
+  void sheet.flush()
+  expect(JSON.parse(String(calls[0].init?.body))).not.toHaveProperty('model')
+  await answer('/api/c/b/review/a/f/draft', receipt(11))
+
+  sheet.setModel('sinozick')
+  expect(sheet.model.value).toBe('sinozick')
+  void sheet.flush()
+  const sent = JSON.parse(String(calls[0].init?.body))
+  expect(sent.model).toBe('sinozick')
+  expect(sent.renders).toEqual({ count: 1, seeds: [] })
+  expect(sent.saved).toBe(11)
+  await answer('/api/c/b/review/a/f/draft', receipt(12))
+
+  // Reading a sheet again forgets the pick: it was saved, and the input now says so.
+  const again = sheet.open('a')
+  await answer('/api/c/b/review/a/f', { ...detail('a', 12), model: 'sinozick' })
+  await again
+  sheet.commit('hair', 'short hair', null)
+  void sheet.flush()
+  expect(JSON.parse(String(calls[0].init?.body))).not.toHaveProperty('model')
+})
+
 spec('ui:save:a-pending-edit-is-sent-on-leaving', async () => {
   const sheet = useSheet({ collection: 'b', flow: 'f' })
   const opened = sheet.open('a')

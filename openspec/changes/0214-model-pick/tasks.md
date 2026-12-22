@@ -5,7 +5,7 @@ The phases: the server's answers and the draft's save, Review's select, the larg
 ## Progress
 
 - [x] 1 — the review input and the draft's save carry the model; the render's detail carries it; the wire derived · moderate
-- [ ] 2 — Review's `Model` select, and the label where there is one choice or an approved version · moderate
+- [x] 2 — Review's `Model` select, and the label where there is one choice or an approved version · moderate
 - [ ] 3 — the large view names the model · moderate
 - [ ] 4 — the documents: the design spec, the operator's pages · moderate
 
@@ -40,17 +40,17 @@ The phases: the server's answers and the draft's save, Review's select, the larg
 
 ## 2 — Review's `Model` select, and the label where there is one choice or an approved version
 
-- [ ] 2.1 In `ui/src/api.ts` give `saveDraft` the argument `model` between `renders` and `saved`, sent as the key `model` only when it is not null.
+- [x] 2.1 In `ui/src/api.ts` give `saveDraft` the argument `model` between `renders` and `saved`, sent as the key `model` only when it is not null.
   In `ui/src/composables/useSheet.ts` hold `model` and `models` and add `function setModel` ([D26](design.md#d26)), with `model` in the queued `Draft` beside `asking`.
   Verify: `git grep -c "function setModel" -- ui/src/composables/useSheet.ts` prints `ui/src/composables/useSheet.ts:1`.
-- [ ] 2.2 Add a case to `ui/src/composables/useSheet.test.ts` binding `ui:model-pick:a-pick-is-saved-with-the-draft`: a pick is in the body, and a draft never picked sends no key.
+- [x] 2.2 Add a case to `ui/src/composables/useSheet.test.ts` binding `ui:model-pick:a-pick-is-saved-with-the-draft`: a pick is in the body, and a draft never picked sends no key.
   Verify: `grep -c 'ui:model-pick:a-pick-is-saved-with-the-draft' ui/src/composables/useSheet.test.ts` prints `1`, and `uv run python -m tools.test_ui ui/src/composables/useSheet.test.ts` exits `0`.
-- [ ] 2.3 In `ui/src/components/RendersBlock.vue` take the props `models` and `model` and emit `pick`; draw the select or the text of [D27](design.md#d27) at the block's head, the select marked `data-model`.
+- [x] 2.3 In `ui/src/components/RendersBlock.vue` take the props `models` and `model` and emit `pick`; draw the select or the text of [D27](design.md#d27) at the block's head, the select marked `data-model`.
   Write `ui/src/components/RendersBlock.test.ts` binding `ui:model-pick:the-select-lists-the-models-by-label` and `ui:model-pick:one-model-an-approval-or-an-unoffered-model-is-text`, each drawing the block to a string.
   Verify: `uv run python -m tools.test_ui ui/src/components/RendersBlock.test.ts` exits `0`.
-- [ ] 2.4 In `ui/src/views/Review.vue` pass `RendersBlock` the sheet's `models` and `model` and take its `pick` with `sheet.setModel`.
+- [x] 2.4 In `ui/src/views/Review.vue` pass `RendersBlock` the sheet's `models` and `model` and take its `pick` with `sheet.setModel`.
   Verify: `git grep -c setModel -- ui/src/views/Review.vue` prints `ui/src/views/Review.vue:1`.
-- [ ] 2.5 In `ui/src/css/review-side.css` add the one rule `.renders-block__model` for the model's row, a label beside the select in the block's own spacing.
+- [x] 2.5 In `ui/src/css/review-side.css` add the one rule `.renders-block__model` for the model's row, a label beside the select in the block's own spacing.
   Verify: `git grep -c renders-block__model -- ui/src/css/review-side.css` prints `ui/src/css/review-side.css:1`.
 
 ## 3 — the large view names the model

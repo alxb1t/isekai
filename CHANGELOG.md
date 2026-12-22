@@ -40,6 +40,8 @@ its new digest.
   (0213 D12).
 - The review input and a draft update carry the flow's models and the draft's `model`; the budget counts its words.
   A render's detail names its record's model and label, and another model is a change to a revision (0214 D21-D25).
+- Review's ④ opens on a `model` select of the flow's models, saved with the draft once picked; a flow with one model,
+  an approved sheet and an id the flow lacks show text (0214 D26, D27).
 
 ## [0.95.0] - 2026-12-17
 
