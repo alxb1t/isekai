@@ -527,7 +527,10 @@ watch(current, (id) => {
             :key="current"
             :renders="sheet.renders.value"
             :readonly="sheet.readonly.value"
+            :models="sheet.models.value"
+            :model="sheet.model.value"
             @change="sheet.setRenders"
+            @pick="sheet.setModel"
           />
         </template>
         <template #footer>

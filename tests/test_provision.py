@@ -7,6 +7,7 @@ from collections.abc import Callable
 from http.client import HTTPMessage
 from pathlib import Path
 from types import TracebackType
+from typing import Any
 
 import pytest
 
@@ -21,7 +22,10 @@ from isekai.boundary.provision import (
     decide,
     digest_of,
     fetch,
+    graph_model_files,
     land,
+    unclassified_node_classes,
+    undeclared_files,
     verify,
 )
 from tests.fakes import FakeFetcher
@@ -678,3 +682,23 @@ def test_a_destination_carrying_whitespace_is_refused(tmp_path: Path) -> None:
     decision = decide({**_entry(), "dest": SMUGGLED}, tmp_path, FakeFetcher())
     assert decision.action == "abort"
     assert "does not resolve" in decision.reason
+
+
+@pytest.mark.spec("model-provisioning:loras:the-loader-is-classified")
+def test_the_loader_is_classified(manifest: Manifest) -> None:
+    lora = "MoriiMee_Gothic_Realistic.safetensors"
+    graph = _lora_graph("LoraLoader", lora)
+    assert unclassified_node_classes(graph) == []
+    assert graph_model_files(graph) == [lora]
+    assert undeclared_files(graph_model_files(graph), manifest) == []
+
+    other = _lora_graph("LoraLoader", "Another_Style.safetensors")
+    assert undeclared_files(graph_model_files(other), manifest) == [
+        "Another_Style.safetensors"
+    ]
+    unknown = _lora_graph("LoraLoaderModelOnly", lora)
+    assert unclassified_node_classes(unknown) == ["LoraLoaderModelOnly"]
+
+
+def _lora_graph(class_type: str, lora: str) -> dict[str, Any]:
+    return {"1": {"class_type": class_type, "inputs": {"lora_name": lora}}}

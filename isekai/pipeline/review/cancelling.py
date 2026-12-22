@@ -124,6 +124,7 @@ def cancel(run: Run, flow: str) -> Cancelled:
             renders=body.get("renders"),
             version=version,
             image=draft_image(body),
+            model=body.get("model"),
         )
     approval.unlink()
     return Cancelled(path, changed=True)

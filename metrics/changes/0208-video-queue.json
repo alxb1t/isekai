@@ -20,7 +20,7 @@
     },
     "open-backlog-cards": {
       "status": "unavailable",
-      "why": "debt unreadable: [Errno 2] No such file or directory: '~/Developer/isekai/isekai/.minions/debt.md'"
+      "why": "debt unreadable: [Errno 2] No such file or directory"
     },
     "commits-without-trailer": {
       "value": 0

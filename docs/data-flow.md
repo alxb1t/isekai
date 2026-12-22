@@ -346,6 +346,17 @@ Everything before `generate` is free and local. Prompt assembly happens for the
 whole batch *before* an endpoint is acquired, so a malformed sheet costs nothing
 rather than a boot. `render` reaches the rented GPU, for the images, and under `--videos` for the videos.
 
+A flow's `model_choices` list the models it offers, the first the default, and its `draft` holds the rules a
+draft starts by. A draft first written from a sheet, or from another flow's approval, is changed by those rules in
+`isekai/foundation/flow.py`'s `apply_rules`; one copied from the flow's own approval is not. The draft's file sets
+`model`, a choice's id, and `approve` copies it into the approval. The render reads the approval's `model`, applies
+the choice to the prompt and the graph, and writes `model` in its record, the first choice's id when the approval
+names none ([D79](decisions.md#d79--a-flow-offers-models-and-the-approval-picks-one)).
+
+Review's select sets the draft's `model` as the draft's file does, saved with the sheet and checked against the
+flow's choices; approving a revision under another model is a change, not a repeat. The large view reads the
+render's own `model` back from its record, and names it by the flow's label where the flow still offers the id.
+
 An approval carries `renders`, a count and seeds set in Review's ④, and
 `render <runs>…` with no request renders what each approval lacks of its count,
 its listed seeds first, leaving out each unapproved flow by name — many collections

@@ -10,6 +10,42 @@ its new digest.
 
 ## [Unreleased]
 
+- BREAKING: the flow manifest is format 6, with the required keys `model_choices`, the models a flow offers, its
+  default first, and `draft`, the rules a draft starts by. A choice or a rule that cannot resolve is refused at load
+  (0213 D3, D20, D21, D22).
+- The shipped flows each offer one plain choice, `wai-v17`, and no draft rules; their manifests alone moved, and each
+  builds the graph it built (0213 D4).
+- Re-pinned: `conjure-anime-wai` at `c84947f7cd9d566fc2c15aa67842697964c107b296bc5249dc494648a80db0f6`,
+  `control-anime-wai` at `f4c0fb4ce012abee42e9b9d04e390ce5788cbb37ca15c239fa599ad8aaa35357` (0213 D4).
+- Re-pinned: `summon-anime-wai` at `75edd28673410e3eb74ed51a38ccfc8e8eb24bf2e07c20b8404f6438795dfa96`,
+  `summon-flat-anime-wai` at `c022915903ac30098e6d84bf6e132a704a0e63b7079012d45dbdcb0f90bb60fd` (0213 D4).
+- Re-pinned: `summon-semireal-anime-wai` at `933091d7963953a7279d2dc38a931dd32925f45471018fa8b96e63c96fbd90dd`,
+  `summon-vivid-anime-wai` at `80dd8a6cdf6d34832c6db4fa431bd441f1a1742409fbd39e5783d094b6f49cc3` (0213 D4).
+- A draft and its approval carry an optional `model`, one of the flow's choices; a re-opened draft and a revision
+  keep it, a draft or copy from another flow drops it, and an id the flow does not offer is refused (0213 D5, D23).
+- A draft first written from a sheet, or from another flow's approval, starts by the flow's `draft` rules: replace,
+  then add, then drop (0213 D6, D22).
+- A render applies the choice its approval names, or the first: its checkpoint, LoRA, words and dials over the
+  flow's. An id the flow does not offer is refused before anything is submitted, and the render's record names the
+  choice as `model` (0213 D7, D23, D24).
+- The models manifest and its deriver gain the two gothic LoRAs, each with two pinned sources, and the fetcher
+  classifies `LoraLoader`; the image record is re-derived, and the image's rebuild is still to come (0213 D8, D9).
+- New flow `summon-gothic-ill` at `834ff82a1581411ade17a03f096e8066b1f975b1c238820e2f722f7704de293e`: the semireal
+  flow's graph behind a LoRA, `moriimee` or `sinozick`, with a gothic wardrobe in its draft; offered in the hub
+  (0213 D10, D11, D13).
+- The card 0000·U1 is paid: `AGENTS.md` and the two metric scripts name `.factory/`, the backlog metric counts every
+  card file under `.factory/debt/`, the metrics records name no folder, and `.gitignore` drops `.minions/` (0213 D25).
+- The decisions say so: D79 is new, and D8, D12, D14, D15 and D29 are amended; the pins page counts a model added to a
+  flow as a re-pin, and the guide, the data-flow page and the README name the gothic flow and where the model is read
+  (0213 D12).
+- The review input and a draft update carry the flow's models and the draft's `model`; the budget counts its words.
+  A render's detail names its record's model and label, and another model is a change to a revision (0214 D21-D25).
+- Review's ④ opens on a `model` select of the flow's models, saved with the draft once picked; a flow with one model,
+  an approved sheet and an id the flow lacks show text (0214 D26, D27).
+- The large view's side panel names the render's model under its heading, by label, else id, else no line (0214 D28).
+- The design spec's Review and large view, the data-flow page and the README say where the model is picked and read
+  (0214 D14).
+
 ## [0.95.0] - 2026-12-17
 
 Gate: local 1m37s · CI not read under mf-ship · 0.94.0: local 1m34s · CI not read under mf-ship
