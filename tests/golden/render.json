@@ -10,6 +10,7 @@
   },
   "flow": "summon-anime-wai",
   "flow_digest": "75edd28673410e3eb74ed51a38ccfc8e8eb24bf2e07c20b8404f6438795dfa96",
+  "model": "wai-v17",
   "seed": 42,
   "sheet": 1,
   "graph_sha256": "26e998ba41aea44f6a62c193c2c00976be702e11b4f84221f6ca8068644f347c",

@@ -6,7 +6,7 @@ The phases: the manifest's choices, the draft and approval, the render, the mode
 
 - [x] 1 — manifest 6: `model_choices` and `draft`, their refusals, the six flows re-pinned with one choice each · hard
 - [x] 2 — the draft and the approval carry `model`; a draft starts by the flow's `draft` rules · hard
-- [ ] 3 — the render applies the choice, and its record names it · hard
+- [x] 3 — the render applies the choice, and its record names it · hard
 - [ ] 4 — the two gothic LoRAs in the models manifest and its deriver, `LoraLoader` classified, the image record re-derived · moderate
 - [ ] 5 — the flow `summon-gothic-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub · moderate
 - [ ] 6 — the card 0000·U1 · moderate
@@ -49,15 +49,15 @@ The phases: the manifest's choices, the draft and approval, the render, the mode
 
 ## 3 — the render applies the choice, and its record names it
 
-- [ ] 3.1 In `isekai/pipeline/generate.py` make `prompt_artifact` read the approval's `model` and assemble over `Flow.choice(model)`; add `test_a_choice_sets_the_prompts_words` to `tests/test_generate.py`.
+- [x] 3.1 In `isekai/pipeline/generate.py` make `prompt_artifact` read the approval's `model` and assemble over `Flow.choice(model)`; add `test_a_choice_sets_the_prompts_words` to `tests/test_generate.py`.
   Verify: `uv run pytest tests/test_generate.py -k choice_sets_the_prompts_words` exits `0`.
-- [ ] 3.2 Give `build_graph` a `model` argument per [D7](design.md#d7): the choice's checkpoint as `ckpt_name`, its LoRA as `lora_name`, `strength_model` and `strength_clip`, its dials over the flow's, `_hires_target` reading the same; add `test_a_choice_lora_is_patched_into_the_graph`, `test_a_choice_checkpoint_is_patched_into_the_graph` and `test_a_choice_dials_override_the_flows` to `tests/test_generate.py`.
+- [x] 3.2 Give `build_graph` a `model` argument per [D7](design.md#d7): the choice's checkpoint as `ckpt_name`, its LoRA as `lora_name`, `strength_model` and `strength_clip`, its dials over the flow's, `_hires_target` reading the same; add `test_a_choice_lora_is_patched_into_the_graph`, `test_a_choice_checkpoint_is_patched_into_the_graph` and `test_a_choice_dials_override_the_flows` to `tests/test_generate.py`.
   Verify: `uv run pytest tests/test_generate.py -k "choice_lora or choice_checkpoint or choice_dials"` exits `0`.
-- [ ] 3.3 In `render()` resolve the approval's `model` before `runtime()` is called, pass it to `build_graph` and write `model` in the sidecar, and give `Render` in `isekai/foundation/artifacts.py` the key `model: NotRequired[str]` ([D24](design.md#d24)); add `test_an_approval_naming_no_choice_renders_the_first`, `test_an_approval_naming_a_missing_choice_is_refused_before_any_submit` and `test_a_render_records_the_choice_it_applied`.
+- [x] 3.3 In `render()` resolve the approval's `model` before `runtime()` is called, pass it to `build_graph` and write `model` in the sidecar, and give `Render` in `isekai/foundation/artifacts.py` the key `model: NotRequired[str]` ([D24](design.md#d24)); add `test_an_approval_naming_no_choice_renders_the_first`, `test_an_approval_naming_a_missing_choice_is_refused_before_any_submit` and `test_a_render_records_the_choice_it_applied`.
   Verify: `uv run pytest tests/test_generate.py -k choice` exits `0`.
-- [ ] 3.4 Give `tests/golden/render.json` the key `model` with `wai-v17`, and regenerate the recorded pass with `uv run python -m tests.record`.
+- [x] 3.4 Give `tests/golden/render.json` the key `model` with `wai-v17`, and regenerate the recorded pass with `uv run python -m tests.record`.
   Verify: `uv run pytest tests/test_artifact_bytes.py tests/test_record.py` exits `0`.
-- [ ] 3.5 The recorded graphs are still the ones the shipped flows built before.
+- [x] 3.5 The recorded graphs are still the ones the shipped flows built before.
   Verify: `git diff --exit-code -- tests/record/graphs.json` exits `0`.
 
 ## 4 — the two gothic LoRAs in the models manifest and its deriver, `LoraLoader` classified, the image record re-derived

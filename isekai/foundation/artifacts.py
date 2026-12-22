@@ -329,7 +329,8 @@ class Render(TypedDict):
     `sheet` is the sheet the approval was made from; an older sidecar carries
     `sheet_version`, the approval's number, instead. `image` is absent when no
     render session named one. `seeds_from` names the flow whose seeds were taken.
-    `duration` is the seconds from submission to the image's arrival.
+    `duration` is the seconds from submission to the image's arrival. `model` is
+    the id of the choice applied; a render older than choices names none.
     """
 
     schema: SchemaBlock
@@ -341,6 +342,7 @@ class Render(TypedDict):
     flow_graph_sha256: str
     edited: bool
     flow_digest: NotRequired[str]
+    model: NotRequired[str]
     sheet: NotRequired[int]
     image: NotRequired[str]
     pinned: NotRequired[bool]

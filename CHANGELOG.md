@@ -25,6 +25,9 @@ its new digest.
   keep it, a draft or copy from another flow drops it, and an id the flow does not offer is refused (0213 D5, D23).
 - A draft first written from a sheet, or from another flow's approval, starts by the flow's `draft` rules: replace,
   then add, then drop (0213 D6, D22).
+- A render applies the choice its approval names, or the first: its checkpoint, LoRA, words and dials over the
+  flow's. An id the flow does not offer is refused before anything is submitted, and the render's record names the
+  choice as `model` (0213 D7, D23, D24).
 
 ## [0.95.0] - 2026-12-17
 
