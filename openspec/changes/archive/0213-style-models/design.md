@@ -260,6 +260,10 @@ None.
 - **`.minions/` leaves `.gitignore`.** A checkout whose run folder is `.minions/` would show it untracked. The tracked
   `.factory/.gitignore` holds `.factory/local/`, which is where the run writes here.
 - **Metrics records are edited.** Each keeps its value and its `unavailable` mark and loses a folder name from its reason.
+- **The delta holds a `ui` requirement the cut did not write.** Converge's round 1 found the living `ui` spec's
+  *Draft from this* diagram listing five flows where the app offers six (conformance R2), so the fix added
+  `specs/ui/spec.md` with the requirement modified to list `summon-gothic-ill`. Its commit names R2 under
+  `Plan-text:`, a blank line above its trailer block.
 
 ## Verdict
 

@@ -1961,6 +1961,7 @@ large view · summon-anime-wai v2 · seed 9423…   ⇧D
     summon-semireal-anime-wai
     summon-flat-anime-wai
     summon-vivid-anime-wai
+    summon-gothic-ill
     conjure-anime-wai
   ↵ ─▶ Review on the draft: the photograph │ the image it came from
 ```
