@@ -1,0 +1,112 @@
+# the style flows · a minor · hard · 2026-12-22
+
+**A flow offers a choice of model, made on Review and named on the render; two style flows use it, gothic and pixel, each a hub column.**
+
+At ceefcbe9, 2026-12-22.
+
+## Facts
+
+- The manifest's format is version 5, read as the only one (`isekai/foundation/flow.py:52` at `ceefcbe9`)
+- Every manifest key is required and an unknown key is refused: flow, manifest_version, inputs, vocabulary, prompt, dials, nodes, models, tagger (`isekai/foundation/flow.py:70-87`, `isekai/foundation/flow.py:374-381` at `ceefcbe9`)
+- Four node roles are required, positive, negative, latent and sampler; each other role a flow declares costs its dials, so a flow may leave the hires pass out (`isekai/foundation/flow.py:95`, `isekai/foundation/flow.py:125-132` at `ceefcbe9`)
+- The prompt is the flow's prefix, the sheet's fields in the schema's order, and the flow's trailer; the negative is the flow's (`isekai/foundation/flow.py:506-530` at `ceefcbe9`)
+- The graph a render submits is the flow's own, patched with the photograph's size, the prompt, the seed and the manifest's dials, each patch only where the flow declares the role; nothing chosen at approval reaches it (`isekai/pipeline/generate.py:378-445` at `ceefcbe9`)
+- A draft and an approval hold schema, producer, flow, sheet, vocabulary and fields, and optionally the renders' count and seeds (`isekai/foundation/artifacts.py:268-307` at `ceefcbe9`)
+- The approval copies `renders` only when the draft has it, so an older approval stays byte-identical (`isekai/pipeline/review/approval.py:171-174` at `ceefcbe9`)
+- A draft is first written from a sheet or copied from an approval, its fields carried as they are (`isekai/pipeline/review/records.py:89-124` at `ceefcbe9`)
+- A draft's save takes the fields and the renders, and refuses a changed set of fields (`isekai/pipeline/review/records.py:127-175` at `ceefcbe9`)
+- A render's record names its flow, the flow's digest, the seed and the digests of both graphs; it names no checkpoint and no LoRA (`isekai/foundation/artifacts.py:324-345`, `isekai/pipeline/generate.py:553-575` at `ceefcbe9`)
+- Each tracked flow is pinned by the digest of its directory, every digest is named in the changelog, and the pinned set equals the tracked flows (`tests/test_flow.py:54-73`, `tests/test_flow.py:590-630` at `ceefcbe9`)
+- The gate holds every node class of a flow's graph to the classification in the fetcher's module, and every model file a graph names to the models manifest and to the flow's `models` (`tests/test_flow.py:297-325`, `isekai/boundary/provision.py:605-637` at `ceefcbe9`)
+- That classification has no entry for `LoraLoader`; it has one for `ImageScale` and for `CheckpointLoaderSimple` (`isekai/boundary/provision.py:605-637` at `ceefcbe9`)
+- A model's source is a Hugging Face URL at a 40-hex revision, and an entry whose first source is not a listed publisher must declare an alternate (`isekai/boundary/provision.py:58-60`, `isekai/boundary/provision.py:142-158` at `ceefcbe9`)
+- The models manifest and the fetcher are copied into the pod image, and the pod fetches that manifest at boot; an edit to either needs the image record re-derived, then a rebuild, a re-pin and a proof on a pod (`./Dockerfile:86-88`, `isekai/boundary/pod_start.py:131-142`, `docs/pins.md:66-72` at `ceefcbe9`)
+- A variant of a flow is a new flow today, and every flow draws on the one WAI checkpoint (`docs/pins.md:98-100`, `docs/decisions.md:187-190` at `ceefcbe9`)
+- The hub's columns are the flows `config/ui.json` lists, in its order, each refused unless it loads; a column's heading is the flow's id (`config/ui.json:2-8`, `isekai/interface/ui/library.py:244-255`, `ui/src/views/Hub.vue:403-415` at `ceefcbe9`)
+- Review's only choices beside the fields are the renders' count and seeds, in its renders block; the draft's save sends fields, renders and saved (`ui/src/views/Review.vue:525`, `ui/src/api.ts:198-201`, `isekai/interface/ui/routes/reviewing.py:518-543` at `ceefcbe9`)
+- The browser never runs approval as a child: a draft's edits and an approval go through review's own functions in the server, and the count and seeds have no CLI flag (`docs/decisions.md:86-99` at `ceefcbe9`)
+- The large view's side panel is headed by the flow, the version and the seed, and shows no model; it is fed by the render's detail answer (`ui/src/views/RenderLarge.vue:326-343`, `isekai/interface/ui/routes/images.py:102-153`, `isekai/interface/ui/shapes.py:201-218` at `ceefcbe9`)
+- The answers' shapes are declared in Python and the browser's types are derived from them; a test holds the derived file equal (`tools/derive_wire.py:1-21` at `ceefcbe9`)
+- A session's estimate takes one boot figure and a per-image figure from `config/render.json`, and a flow needs no line there (`config/render.json:2-3` at `ceefcbe9`)
+- The window's volume is 50 GB, and the models manifest holds 16.9 GB today (`./gpunit.toml:29` at `ceefcbe9`)
+- The ship line's workers reach package hosts only, so a build cannot run a deriver that reads a mirror, dispatch the image's build or rent a pod (`./AGENTS.md:51` at `ceefcbe9`)
+- The guide lists the flows by name, and still names the run folder the card 0000·U1 is about (`./AGENTS.md:5-8`, `./AGENTS.md:72` at `ceefcbe9`)
+- A minor delivers one feature and may move the manifest's version (`./CONTRIBUTING.md:57-66` at `ceefcbe9`)
+
+## Decisions
+
+| # | decision | the reason that settled it |
+|---|---|---|
+| Q1 | Three versions, in a chain: `style-models` (the choice of model, and the gothic flow that needs it), `model-pick` (the app's side), `pixel-flow`. The cartoon flow and the pixel flow's second model wait in a brief of their own | Mine, recommended: the person's word was "decide how many versions"; one diff holding all of it is past review size. A chain and not side by side, because each regenerates the recorded fixtures under `tests/record/`, and a conflict there would stop an unattended run |
+| Q2 | The style flows go before a paydown, though the pool holds 13 cards, past the line of ten; `style-models` pays 0000·U1, which it triggers by opening the guide | The person's: they ordered these versions now |
+| Q3 | The manifest moves to version 6 with two new required keys. `model_choices` is a list, never empty, its first the default; a choice is `id` (identifier-safe, unique in the flow), `label`, and optionally `checkpoint` (a file name), `lora` (`name`, `strength`), `prompt` (any of prefix, trailer, negative, each replacing the flow's) and `dials` (overrides of dials the flow declares). `draft` holds `replace`, `add` and `drop`, each a map from a schema field to tags, empty for a flow with none. A choice naming a checkpoint needs the node role `checkpoint`; one naming a LoRA needs the role `lora`; each refusal is at load | Mine, recommended: the person wants one column a style and the model chosen per approval, with more models added to compare. A key every flow carries keeps the rule that no key is optional, and lets every render name its model |
+| Q4 | The six shipped flows each declare one choice, `wai-v17` labelled `WAI-illustrious v17`, and an empty `draft`; each is re-pinned and named in the changelog, and each one's built graph stays byte-identical, held by the recorded graphs | Mine, recommended: one format for every flow; the re-pin is the manifest's alone |
+| Q5 | The draft and the approval carry the choice as an optional key `model`, a choice's id; absent means the flow's first choice, so an older approval stays byte-identical. The draft's save takes it and refuses an id the flow does not offer; a draft copied from an approval carries it. No CLI flag: the draft's file or the app sets it, as with the count and seeds | Mine, recommended: it follows `renders`, the one per-approval choice there is, and D4 and D42 as they stand |
+| Q6 | A draft first written from a sheet, or copied from another flow's approval, starts by the flow's `draft` rules: `replace` sets a field's tags, `add` appends tags not yet there, `drop` removes tags. A draft copied from the flow's own approval is not changed again. A rule's tags are held to the vocabulary by the approval's own check, as any field's tags are | Mine, recommended: the person said the wardrobe may be goth too. Rules applied to the draft are seen and can be changed on Review, and the approval records what was rendered; the prompt's assembly stays as it is |
+| Q7 | The render applies the approval's choice: the checkpoint's name on the `checkpoint` role, the LoRA's name and its strength for model and clip on the `lora` role, the choice's words over the flow's, the choice's dials over the flow's. The render's record gains an optional key `model`, the choice's id; its version does not move | Mine, recommended: the record's digests already bind the graph; the id is what a person reads. D32 covers a record-only key |
+| Q8 | The style models go in `config/models.json`, as the pod fetches it at boot, each with two pinned Hugging Face sources. The build writes each entry from this row, since it cannot run the deriver: its `Spec` goes in the deriver too, and the weekly drift run is the check that both agree. `loras/MoriiMee_Gothic_Realistic.safetensors`, sha256 `cd08b65d418757166dda7d840efd55cfe124929ca7f63b9760e9c8c82eefbe3d`, 228460220 bytes, from `LyliaEngine/MoriiMee_Gothic_Realistic` at `4bd02435332c3f959008a1e47505618ef6a8b74d` file `MoriiMee_Gothic_Realistic.safetensors`, then `mustafac5/moriimee-gothic-niji-or-lora-style` at `cada9cc4cb8ad9878174a04f289b595f04e7782f` file `moriimee-gothic-niji-or-lora-style.safetensors`. `loras/Sinozick_Style.safetensors`, sha256 `cb24921af84f2cd5724fd8abd9b813a742c1807a4cb0e1a52c750570bdbacaad`, 114442964 bytes, from `LyliaEngine/Sinozick_Style` at `1fb5f66b6223200b2edd1761861e4c75914e06e9` file `Sinozick_Style.safetensors`, then `Sytcs/sinozick` at `61eb90253b92323956de4c826762fb6589143837` file `Sinozick_style-.safetensors`. `checkpoints/novaPixelsXL_v30.safetensors`, sha256 `7ad23f0e280df8acd756c4252858e4ff8eee5e64e0112cb7119c0666355fa144`, 6938481596 bytes, from `publikey/nova-pixels-xl` at `5fd8ac235cb97b49cf1a9267d53070d5d54d6dfd` file `novaPixelsXL_v30.safetensors`, then `aaron-chm/OtherModelArchive` at `525ee82f917b8197f68f081fef7a33daed24fd9c` file `Crody/novaPixelsXL_v30.safetensors`. The two LoRAs enter with `style-models`, the checkpoint with `pixel-flow` | Mine, recommended: it changes no line of the threat model and adds no code to a session. Each digest equals the one Civitai publishes for the file (versions 2498503, 1495543, 2481540), read on 2026-12-22 from each mirror's `x-linked-etag`. Landing the models at session time, as the video's are, would spare a rebuild per model, but it changes the threat model's render pod boundary, which is the person's to decide |
+| Q9 | `"LoraLoader": ()` joins the fetcher's classification, and `config/image.json`'s `files` is re-derived in the same phase. No other frozen file moves beside `config/models.json`. The image is not rebuilt inside a version | Mine, recommended: the gate asks its question of every node class in that one mapping, and `LoraLoader` names its file in its own inputs. The pinned image's ComfyUI already has the node. The rebuild, the re-pin and the pod proof are the person's after the release, as 0205's were |
+| Q10 | The gothic flow is `summon-gothic-ill`. Its graph is `summon-semireal-anime-wai`'s with a `LoraLoader` after the checkpoint: every input that read the checkpoint's model or clip reads the loader, the VAE stays the checkpoint's, the hires pass stays. Its schema is that flow's. Its dials are that flow's with `ip_weight` 0.9. Its prefix is that flow's. `draft`: `replace` clothes with `goth fashion, black dress, long sleeves, lace trim, black choker`; `add` to marks `makeup, lipstick`; `drop` from background `white background, sunset, backlighting, day, sunlight` | Mine, recommended: these are the settings of the prototype renders the person kept; every tag is in the vocabulary |
+| Q11 | The gothic flow's choices, the first the default. `moriimee`, labelled `MoriiMee Gothic Niji`: the LoRA `MoriiMee_Gothic_Realistic.safetensors` at 0.6, trailer `eyeliner, gothic, dark, dim lighting, dark background, detailed eyes`, negative `bad quality, worst quality, sketch, lens flare, light particles, dust, blunt bangs, red eyes, latex, shiny clothes, hood`. `sinozick`, labelled `Sinozick`: the LoRA `Sinozick_Style.safetensors` at 0.6, trailer `Sinozick_illu, gradient, spot color, gothic, dark, dim lighting, detailed eyes`, negative `bad quality, worst quality, sketch, lens flare, light particles, dust, blunt bangs, red eyes, bags under eyes, evil smile, half-closed eyes`. The flow's own trailer and negative are the first choice's | Mine, recommended: the person kept both and named MoriiMee first; the words are the prototype's, each LoRA's trigger leading its trailer |
+| Q12 | A style flow is named `<verb>-<style>-ill`: the base in its name is the Illustrious family, since a choice may name its own checkpoint. Decisions touched: D8 (the checkpoint and its digest belong to the choice; a flow may offer another Illustrious checkpoint), D14 and the pins page (a model added to a flow is a re-pin of that flow, named in the changelog; another look is still a new flow), D15 (the family as the base), D12 (a choice may replace the flow's fixed words), D29 (the gothic flow dresses the person, by its draft's rules). New: D79, a flow offers models and the approval picks one | Mine, recommended: each amendment is the smallest that lets the person's choice stand beside the rule it meets |
+| Q13 | `config/ui.json` offers `summon-gothic-ill` after `summon-vivid-anime-wai`, then `summon-pixel-ill` after it, each in its own version. A column's heading stays the flow's id | Mine, recommended: every column is headed by its id today; a label map is a change of its own |
+| Q14 | `model-pick`: Review's renders block gains a `Model` select listing the flow's choices by label, saved with the draft; a flow with one choice shows the label as text, and an approved version shows its model read-only. The review input's answer carries the flow's choices, id and label, and the draft's model; the draft's save takes `model`. The large view's side panel gains a line naming the model: the label, the id when the flow no longer offers it, no line when the record has none. The render's detail answer carries it. The browser's types are derived again, the recorded answers refreshed, the design spec's Review and large view say so | Mine, recommended: the person asked to choose the model on Review and to see it on the image's view. A render made before this has no record of a model, and a guess would be a claim |
+| Q15 | The pixel flow is `summon-pixel-ill`. Its graph is `summon-vivid-anime-wai`'s without the hires pass: after the first decode come two `ImageScale` nodes, the first down to the canvas divided by the cell with the method the dials name, the second back up to the canvas with `nearest-exact`, crop disabled on both, and the save reads the second. New roles `grid_down` and `grid_up` cost the dials `grid_cell` and `grid_method`, and are patched from the photograph's size as the scale role is. Its schema is that flow's, its dials that flow's without the hires dials, with `ip_weight` 0.9, `grid_cell` 8 and `grid_method` `area`. Its `draft` is empty. The roles and dials move no manifest version | Mine, recommended: the prototype's hires pass smeared the grid, and a snap after the decode made the pixels square. `ImageScale` is already classified, so no dependency and no new node class |
+| Q16 | The pixel flow's one choice is `nova`, labelled `Nova Pixels XL v3`, its checkpoint `novaPixelsXL_v30.safetensors`. The flow's prefix is `masterpiece, best quality, amazing quality, 4k, very aesthetic, ultra-detailed, (pixel art, dithering, pixelated, sprite art, 8-bit:1.2)`, its trailer is empty, its negative is `anime, illustration, cartoon, painting, sketch, (worst quality, bad quality:1.2), lowres, bad anatomy, bad hands, jpeg artifacts, signature, watermark, realistic, photorealistic, 3d, monochrome, greyscale`. Its `models` hold the checkpoint and not WAI or the upscaler | Mine, recommended: it kept the person best of the two pixel arms. New Pixel Core has one public mirror and the manifest's rule wants two, so it waits with the cartoon flow |
+| Q17 | `pixel-flow` raises `boot_s` in `config/render.json` from 480 to 600 | Mine, recommended: a window's first boot fetches 6.9 GB more, and the quote is a bound. The person's pod proof measures it |
+| Q18 | No version holds a GPU phase or a person's phase | Mine, recommended: the workers reach no pod. The person renders the flows after the image is re-pinned |
+| Q19 | Each version builds on claude-opus-5-5 high, its moderate phases and its close on claude-sonnet-5-5 high; converge runs on claude-sonnet-5-5 high with conformance on claude-sonnet-5-5 high, adversarial on claude-opus-5-5 high and the fixer on claude-sonnet-5-5 medium; release and cut on claude-sonnet-5-5 high. `decide: recommended` stands on each | Mine, recommended: new logic in each version, and a wrong graph is silent wrong output on a paid pod; these are the models the last versions shipped on |
+| C1 | decided by the cutter: the manifest's one-checkpoint rule in `tests/test_manifest.py` moves from a count to a membership, the base declared once and each other checkpoint named by a tracked flow's choice | the Nova checkpoint breaks the count when it enters, in a phase before its flow; the guard against a second path stays, and docs D8 as `style-models` amends it lets a flow offer another checkpoint |
+
+## Dependencies
+
+None.
+
+## Phases
+
+**style-models**
+
+1  manifest 6: `model_choices` and `draft`, their refusals, the six flows re-pinned with one choice each · hard
+2  the draft and the approval carry `model`; a draft starts by the flow's `draft` rules · hard
+3  the render applies the choice, and its record names it · hard
+4  the two gothic LoRAs in the models manifest and its deriver, `LoraLoader` classified, the image record re-derived · moderate
+5  the flow `summon-gothic-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub · moderate
+6  the card 0000·U1 · moderate
+7  the documents: D79, the amended decisions, the guide, the pins page, the operator's pages · moderate
+
+**model-pick**
+
+1  the review input and the draft's save carry the model; the render's detail carries it; the wire derived · moderate
+2  Review's `Model` select, and the label where there is one choice or an approved version · moderate
+3  the large view names the model · moderate
+4  the documents: the design spec, the operator's pages · moderate
+
+**pixel-flow**
+
+1  the roles `grid_down` and `grid_up`, their dials, patched from the photograph's size · hard
+2  Nova Pixels in the models manifest and its deriver, the image record re-derived, `boot_s` 600 · moderate
+3  the flow `summon-pixel-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub · moderate
+4  the documents: the guide, the operator's pages · moderate
+
+## Not in this
+
+- The cartoon flow and New Pixel Core: each lacks a second source the manifest's rule accepts, or any; their brief waits on the person.
+- The image's rebuild from `main`, its re-pin and its proof on a pod: the person's, after the third release. Until the re-pin, a render of a style flow fails on the pod, which does not hold the files.
+- Landing style models at session time; a label map for the hub's columns; a CLI flag for the model.
+- A flow mixing choices with a LoRA and choices without one; a palette cut for the pixel flow.
+- A paydown beyond the one card.
+
+## For the cut
+
+1. **style-models** · minor · after: none · beside: none · debt: [0000·U1] · decide: recommended
+   - models: build claude-opus-5-5 high · converge claude-sonnet-5-5 high · release claude-sonnet-5-5 high · cut claude-sonnet-5-5 high · build-moderate claude-sonnet-5-5 high · build-close claude-sonnet-5-5 high · conformance claude-sonnet-5-5 high · adversarial claude-opus-5-5 high · fix claude-sonnet-5-5 medium
+   - **Acceptance:** `make gate` exits 0 and `openspec validate <id> --strict` passes at every phase; phase 1 `uv run pytest tests/test_flow.py -k choice` passes; phase 3 `uv run pytest tests/test_generate.py -k choice` passes; phase 4 `git grep -c '"LoraLoader": ()' -- isekai/boundary/provision.py` prints `isekai/boundary/provision.py:1`; phase 5 `test -f flows/summon-gothic-ill/graph.json` exits 0; phase 7 `git diff --exit-code main -- Dockerfile image isekai/boundary/pod_start.py gpunit.toml` exits 0.
+2. **model-pick** · minor · after: style-models · beside: none · debt: none · decide: recommended
+   - models: build claude-opus-5-5 high · converge claude-sonnet-5-5 high · release claude-sonnet-5-5 high · cut claude-sonnet-5-5 high · build-moderate claude-sonnet-5-5 high · build-close claude-sonnet-5-5 high · conformance claude-sonnet-5-5 high · adversarial claude-opus-5-5 high · fix claude-sonnet-5-5 medium
+   - **Acceptance:** `make gate` exits 0 and `openspec validate <id> --strict` passes at every phase; phase 1 `uv run pytest tests/test_derive_wire.py` passes; phase 3 `uv run python -m tools.test_ui ui/src/views/RenderLarge.test.ts` passes; phase 4 `git diff --exit-code main -- Dockerfile config/image.json config/models.json isekai/boundary/pod_start.py isekai/boundary/provision.py flows` exits 0.
+3. **pixel-flow** · minor · after: model-pick · beside: none · debt: none · decide: recommended
+   - models: build claude-opus-5-5 high · converge claude-sonnet-5-5 high · release claude-sonnet-5-5 high · cut claude-sonnet-5-5 high · build-moderate claude-sonnet-5-5 high · build-close claude-sonnet-5-5 high · conformance claude-sonnet-5-5 high · adversarial claude-opus-5-5 high · fix claude-sonnet-5-5 medium
+   - **Acceptance:** `make gate` exits 0 and `openspec validate <id> --strict` passes at every phase; phase 1 `uv run pytest tests/test_generate.py -k grid` passes; phase 3 `test -f flows/summon-pixel-ill/graph.json` exits 0; phase 4 `git diff --exit-code main -- Dockerfile image isekai/boundary/pod_start.py isekai/boundary/provision.py gpunit.toml` exits 0.
+
+Cut 2026-12-22 as 0213-style-models at e7168ad3.
+Cut 2026-12-22 as 0214-model-pick at e4be65f2.

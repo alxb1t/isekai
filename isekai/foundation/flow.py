@@ -49,7 +49,7 @@ FLOWS_DIR = Path(__file__).resolve().parent.parent.parent / "flows"
 # The only version of `flow.json`'s own format this build reads. It is the
 # manifest's format, not the schema document's -- the schema carries no version
 # at all, because inside a frozen directory a version protects nothing.
-MANIFEST_VERSION = 5
+MANIFEST_VERSION = 6
 
 # The files a flow is, none of them named by the manifest: a key that can only
 # ever hold one value is not a declaration. They sit directly in the directory
@@ -76,9 +76,20 @@ REQUIRED = (
     "dials",
     "nodes",
     "models",
+    "model_choices",
+    "draft",
     "tagger",
 )
 REQUIRED_PROMPT = ("prefix", "trailer", "negative", "separator")
+
+# A model choice's keys, and the prompt fragments one may replace. `id` and
+# `label` are required of every choice; the rest a choice names as it needs.
+CHOICE_KEYS = ("id", "label", "checkpoint", "lora", "prompt", "dials")
+CHOICE_PROMPT = ("prefix", "trailer", "negative")
+LORA_KEYS = ("name", "strength")
+
+# The draft rules, in the order they apply.
+RULE_KINDS = ("replace", "add", "drop")
 
 # Every top-level key this build knows, and a manifest carrying any other is
 # refused naming it -- `load_flow` is where that reason lives.
@@ -129,7 +140,14 @@ ROLE_DIALS: Mapping[str, tuple[str, ...]] = {
     "clip_skip": ("clip_skip",),
     "hires_resize": ("hires_scale",),
     "hires_sampler": ("hires_steps", "hires_denoise", *SECOND_PASS_DIALS),
+    "grid_down": ("grid_cell", "grid_method"),
+    "grid_up": (),
 }
+
+# The grid snap's roles, declared both or neither: the node scaling down and the
+# one scaling back up share the canvas, so one alone saves a small image or
+# resizes nothing, with the suite green.
+GRID_ROLES = ("grid_down", "grid_up")
 
 # The form every flow this build carries produces. It is answered by the flow
 # rather than written into the resume predicate, so "which of my outputs are
@@ -237,6 +255,42 @@ class Model:
 
 
 @dataclass(frozen=True)
+class LoraChoice:
+    """A LoRA a choice loads: its file name, and its strength for model and clip."""
+
+    name: str
+    strength: float
+
+
+@dataclass(frozen=True)
+class Choice:
+    """One model a flow offers: its id, its label, and what it sets over the flow.
+
+    An absent checkpoint or LoRA is the graph's own; `prompt` and `dials` hold only
+    the values the choice replaces.
+    """
+
+    id: str
+    label: str
+    checkpoint: str | None
+    lora: LoraChoice | None
+    prompt: Mapping[str, str]
+    dials: Mapping[str, Any]
+
+
+@dataclass(frozen=True)
+class DraftRules:
+    """The rules a draft of this flow starts by, each a field to its tags."""
+
+    replace: Mapping[str, tuple[str, ...]]
+    add: Mapping[str, tuple[str, ...]]
+    drop: Mapping[str, tuple[str, ...]]
+
+
+NO_RULES = DraftRules({}, {}, {})
+
+
+@dataclass(frozen=True)
 class Flow:
     """One flow, loaded: what it needs, what it renders, and the dials it runs at."""
 
@@ -248,7 +302,30 @@ class Flow:
     dials: Mapping[str, Any]
     nodes: Mapping[str, str]
     models: tuple[Model, ...]
+    model_choices: tuple[Choice, ...]
+    draft: DraftRules
     tagger: bool
+
+    @property
+    def choice_ids(self) -> tuple[str, ...]:
+        """Return the ids of the models this flow offers, the default first."""
+        return tuple(choice.id for choice in self.model_choices)
+
+    def choice(self, model: str | None) -> Choice:
+        """Return the choice `model` names, or the first where it names none.
+
+        An id this flow does not offer is refused naming the ids it does.
+        """
+        if model is None:
+            return self.model_choices[0]
+        for choice in self.model_choices:
+            if choice.id == model:
+                return choice
+        raise Refusal(
+            f"flow {self.id} offers no model {model!r}; it offers "
+            f"{', '.join(self.choice_ids)} -- set the draft's `model` to one of "
+            "them, or remove the key to render the first"
+        )
 
     @property
     def graph_path(self) -> Path:
@@ -324,6 +401,150 @@ def dials_read(nodes: Mapping[str, Any]) -> set[str]:
     return {
         dial for role, dials in ROLE_DIALS.items() if role in nodes for dial in dials
     }
+
+
+def _lora(where: str, entry: Mapping[str, Any]) -> LoraChoice:
+    """Return a choice's LoRA, refusing one that is not a name and a strength."""
+    value: Any = entry["lora"]
+    if (
+        not isinstance(value, dict)
+        or set(value) != set(LORA_KEYS)
+        or not isinstance(value["name"], str)
+        or isinstance(value["strength"], bool)
+        or not isinstance(value["strength"], int | float)
+    ):
+        raise Refusal(
+            f"{where}: `lora` declares {value!r}; a LoRA is "
+            f"{', '.join(LORA_KEYS)}, a file name and a number"
+        )
+    return LoraChoice(value["name"], float(value["strength"]))
+
+
+def _choice(flow: str, document: Mapping[str, Any], entry: Mapping[str, Any]) -> Choice:
+    """Return one model choice, refusing naming the flow and the choice.
+
+    A role the choice patches must be one the flow declares, and a flow with a
+    `lora` role needs a LoRA in each choice, or one would render another's file.
+    """
+    where = f"{flow}/{MANIFEST_NAME}: model choice {dict(entry)!r}"
+    choice_id = entry.get("id")
+    if not isinstance(choice_id, str) or not IDENTIFIER_SAFE.match(choice_id):
+        raise Refusal(
+            f"{where}: its id {choice_id!r} is not identifier-safe, which is "
+            f"{IDENTIFIER_SAFE.pattern}; rename it"
+        )
+    where = f"{flow}/{MANIFEST_NAME}: model choice {choice_id!r}"
+    unknown = sorted(key for key in entry if key not in CHOICE_KEYS)
+    if unknown:
+        raise Refusal(
+            f"{where} declares {', '.join(unknown)}, which this build does not "
+            f"read; a choice's keys are {', '.join(CHOICE_KEYS)}"
+        )
+    if not isinstance(entry.get("label"), str):
+        raise Refusal(f"{where} declares no `label`; add the text a person reads")
+    checkpoint = entry.get("checkpoint")
+    if checkpoint is not None and not isinstance(checkpoint, str):
+        raise Refusal(f"{where}: `checkpoint` declares {checkpoint!r}, not a file name")
+    lora = _lora(where, entry) if "lora" in entry else None
+    nodes = document["nodes"]
+    for role, named in (("checkpoint", checkpoint), ("lora", lora)):
+        if named is not None and role not in nodes:
+            raise Refusal(
+                f"{where} names a {role} and `nodes` declares no {role!r} role; "
+                f"add the role to the manifest, or take the {role} out of the choice"
+            )
+    if "lora" in nodes and lora is None:
+        raise Refusal(
+            f"{where} names no LoRA and the flow declares the 'lora' role; each "
+            "choice of such a flow names the LoRA it loads"
+        )
+    prompt = entry.get("prompt", {})
+    if not isinstance(prompt, dict) or any(
+        key not in CHOICE_PROMPT or not isinstance(value, str)
+        for key, value in prompt.items()
+    ):
+        raise Refusal(
+            f"{where}: `prompt` declares {prompt!r}; a choice may replace "
+            f"{', '.join(CHOICE_PROMPT)}, each with text"
+        )
+    dials = entry.get("dials", {})
+    if not isinstance(dials, dict):
+        raise Refusal(f"{where}: `dials` declares {dials!r}, not an object of dials")
+    undeclared = sorted(dial for dial in dials if dial not in document["dials"])
+    if undeclared:
+        raise Refusal(
+            f"{where}: `dials` sets {', '.join(undeclared)}, which the flow does "
+            "not declare; a choice sets only dials the flow's roles read"
+        )
+    return Choice(
+        id=choice_id,
+        label=entry["label"],
+        checkpoint=checkpoint,
+        lora=lora,
+        prompt=dict(prompt),
+        dials=dict(dials),
+    )
+
+
+def _choices(flow: str, document: Mapping[str, Any]) -> tuple[Choice, ...]:
+    """Return the models a flow offers, the default first, refusing a bad list."""
+    entries = document["model_choices"]
+    if not isinstance(entries, list) or not entries:
+        raise Refusal(
+            f"{flow}/{MANIFEST_NAME}: `model_choices` declares {entries!r}; a flow "
+            "offers at least one model, and the first is its default"
+        )
+    loose = [entry for entry in entries if not isinstance(entry, dict)]
+    if loose:
+        raise Refusal(
+            f"{flow}/{MANIFEST_NAME}: `model_choices` holds {loose[0]!r}, not an "
+            "object; a choice declares an id and a label"
+        )
+    choices = tuple(_choice(flow, document, entry) for entry in entries)
+    ids = [choice.id for choice in choices]
+    repeated = sorted({choice_id for choice_id in ids if ids.count(choice_id) > 1})
+    if repeated:
+        raise Refusal(
+            f"{flow}/{MANIFEST_NAME}: `model_choices` repeats the id "
+            f"{', '.join(repeated)}; an id names one choice in its flow"
+        )
+    return choices
+
+
+def _draft_rules(
+    flow: str, document: Mapping[str, Any], schema_path: Path
+) -> DraftRules:
+    """Return the rules a draft starts by, refusing a rule naming no schema field.
+
+    The schema is read only when a rule names a field.
+    """
+    where = f"{flow}/{MANIFEST_NAME}: `draft`"
+    rules = document["draft"]
+    if not isinstance(rules, dict) or set(rules) != set(RULE_KINDS):
+        raise Refusal(
+            f"{where} declares {rules!r}; it holds {', '.join(RULE_KINDS)}, each "
+            "an object of a field's tags, empty where the flow has none"
+        )
+    for kind in RULE_KINDS:
+        held = rules[kind]
+        if not isinstance(held, dict) or any(
+            not isinstance(tags, list) or not all(isinstance(t, str) for t in tags)
+            for tags in held.values()
+        ):
+            raise Refusal(f"{where}: `{kind}` declares {held!r}, not a field's tags")
+    named = any(rules[kind] for kind in RULE_KINDS)
+    fields = load_schema(schema_path).names if named else ()
+    read: dict[str, dict[str, tuple[str, ...]]] = {}
+    for kind in RULE_KINDS:
+        held = rules[kind]
+        unknown = sorted(name for name in held if name not in fields)
+        if unknown:
+            raise Refusal(
+                f"{where}: `{kind}` names {', '.join(unknown)}, which the schema "
+                f"does not declare; its fields are {', '.join(fields)}"
+            )
+        read[kind] = {name: tuple(tags) for name, tags in held.items()}
+    return DraftRules(read["replace"], read["add"], read["drop"])
 
 
 def load_flow(flow: str, flows_dir: Path = FLOWS_DIR) -> Flow:
@@ -426,6 +647,14 @@ def load_flow(flow: str, flows_dir: Path = FLOWS_DIR) -> Flow:
                 f"transfers a {role} no node reads -- add {role!r} to "
                 f"`{sides[0]}`, under a new flow identifier"
             )
+    lone = [role for role in GRID_ROLES if role in document["nodes"]]
+    if len(lone) == 1:
+        (missing,) = (role for role in GRID_ROLES if role not in lone)
+        raise Refusal(
+            f"{flow}/{MANIFEST_NAME}: `nodes` declares {lone[0]!r} and no "
+            f"{missing!r}; a flow declares both grid roles or neither -- add "
+            f"{missing!r}, under a new flow identifier"
+        )
     # Role-conditional: only the dials the roles this flow *declares* are read.
     # A flow with no identity adapter and no pose preprocessor declares neither
     # `ip_weight` nor `openpose_strength`, and is correct.
@@ -437,6 +666,7 @@ def load_flow(flow: str, flows_dir: Path = FLOWS_DIR) -> Flow:
             "the manifest, under a new flow identifier -- unchecked, this flow "
             "rents the pod and uploads the photograph before it fails"
         )
+    choices = _choices(flow, document)
     absent_files = [name for name in SIBLINGS if not (directory / name).is_file()]
     if absent_files:
         raise Refusal(
@@ -462,6 +692,7 @@ def load_flow(flow: str, flows_dir: Path = FLOWS_DIR) -> Flow:
             "the render path edits, by role, so correct the id -- under a new "
             "flow identifier"
         )
+    draft = _draft_rules(flow, document, directory / SCHEMA_NAME)
     return Flow(
         id=flow,
         path=directory,
@@ -474,6 +705,8 @@ def load_flow(flow: str, flows_dir: Path = FLOWS_DIR) -> Flow:
             Model(str(entry["dest"]), str(entry["sha256"]))
             for entry in document["models"]
         ),
+        model_choices=choices,
+        draft=draft,
         tagger=tagger,
     )
 
@@ -507,23 +740,46 @@ def assemble(
     fields: Mapping[str, Sequence[str]],
     order: Sequence[str],
     flow: Flow,
+    model: str | None = None,
 ) -> tuple[str, str]:
     """Return the positive and negative prompts, from the sheet and the flow only.
 
     Pure, local and free, so a malformed sheet costs nothing rather than a boot
     and several minutes. Nothing is taken from the graph's own committed strings:
     the flow states its prefix, its trailer and its negative, and the sheet states
-    everything between them, in the order the schema declares.
+    everything between them, in the order the schema declares. The choice `model`
+    names lays its words over the flow's, and an id the flow lacks is refused.
     """
-    separator = flow.prompt["separator"]
+    prompt = {**flow.prompt, **flow.choice(model).prompt}
+    separator = prompt["separator"]
     tags = [tag for name in order for tag in fields.get(name, ())]
     positive = separator.join(
         part
         for part in (
-            flow.prompt["prefix"],
+            prompt["prefix"],
             separator.join(tags),
-            flow.prompt["trailer"],
+            prompt["trailer"],
         )
         if part
     )
-    return positive, flow.prompt["negative"]
+    return positive, prompt["negative"]
+
+
+def apply_rules(
+    fields: Mapping[str, Sequence[str]], rules: DraftRules
+) -> dict[str, list[str]]:
+    """Return the fields with the rules applied: `replace`, then `add`, then `drop`.
+
+    e.g. `{"marks": ["mole"]}` with `add` `{"marks": ("makeup",)}` -> `{"marks":
+    ["mole", "makeup"]}`. A field no rule names is copied as it is.
+    """
+    result = {name: list(tags) for name, tags in fields.items()}
+    for name, tags in rules.replace.items():
+        result[name] = list(tags)
+    for name, tags in rules.add.items():
+        held = result.setdefault(name, [])
+        held.extend([tag for tag in dict.fromkeys(tags) if tag not in held])
+    for name, tags in rules.drop.items():
+        if name in result:
+            result[name] = [tag for tag in result[name] if tag not in tags]
+    return result

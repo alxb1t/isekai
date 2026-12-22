@@ -1215,8 +1215,8 @@ def test_estimate_of_two_videos_none_recorded(tmp_path: Path) -> None:
 
     got = estimate_videos({runs: 2}, {runs: recent_videos(runs)}, load_timing(), 7200)
 
-    # 1.5 x (boot 480 + models 360 + 2 videos x 360 + teardown 120)
-    assert got == Estimate(1680.0, 2520, False)
+    # 1.5 x (boot 600 + models 360 + 2 videos x 360 + teardown 120)
+    assert got == Estimate(1800.0, 2700, False)
 
 
 @pytest.mark.spec("video:limit:the-limit-is-estimated")
@@ -1226,9 +1226,9 @@ def test_estimate_takes_the_median_above_the_configured_video(tmp_path: Path) ->
 
     got = estimate_videos({runs: 2}, {runs: [500.0, 900.0, 400.0]}, timing, 7200)
 
-    assert got == Estimate(1960.0, 2940, False)
+    assert got == Estimate(2080.0, 3120, False)
     # The twin: a median under the configured video counts as the configured one.
-    assert estimate_videos({runs: 2}, {runs: [100.0]}, timing, 7200).seconds == 1680
+    assert estimate_videos({runs: 2}, {runs: [100.0]}, timing, 7200).seconds == 1800
     assert estimate_videos({runs: 9}, {runs: []}, timing, 3600).capped
 
 
@@ -1257,9 +1257,9 @@ def test_a_long_video_is_quoted_by_its_segments(tmp_path: Path) -> None:
 
     quote = priced([(long, long.read()), (short, short.read())], 7200)
 
-    # 1.5 x (boot 480 + models 360 + 3 segments x 360 + teardown 120)
-    assert quote.estimate == Estimate(2040.0, 3060, False)
-    assert priced([(old, old.read())], 7200).estimate == Estimate(1320.0, 1980, False)
+    # 1.5 x (boot 600 + models 360 + 3 segments x 360 + teardown 120)
+    assert quote.estimate == Estimate(2160.0, 3240, False)
+    assert priced([(old, old.read())], 7200).estimate == Estimate(1440.0, 2160, False)
 
     # A made video's duration is taken a segment: 900 s of 2 segments is 450 s.
     _made(
@@ -1273,11 +1273,11 @@ def test_a_long_video_is_quoted_by_its_segments(tmp_path: Path) -> None:
     assert recent_videos(runs) == [300.0, 450.0]
     # The median is 375 s a segment, above the configured 360 s: 2 segments at it.
     queued = _video(group, k=6, recipe="oneway-wan", seconds=10, prompt="c")
-    assert priced([(queued, queued.read())], 7200).estimate.seconds == 1710.0
+    assert priced([(queued, queued.read())], 7200).estimate.seconds == 1830.0
     # The twin: a segment's median below the configured time counts as the configured.
     _made(_video(group, k=7, prompt="d"), "made", 100.0, 3000)
     _made(_video(group, k=8, prompt="e"), "made", 100.0, 3001)
-    assert priced([(queued, queued.read())], 7200).estimate.seconds == 1680.0
+    assert priced([(queued, queued.read())], 7200).estimate.seconds == 1800.0
 
 
 @pytest.mark.spec("video:limit:a-long-video-is-quoted-by-its-segments")
@@ -1291,8 +1291,8 @@ def test_a_video_is_quoted_by_its_seconds_in_segments(tmp_path: Path) -> None:
     assert weight_of(6) == 1.2
     assert weight_of(3) == 1.0
     quote = priced([(six, six.read()), (three, three.read())], 7200)
-    # 1.5 x (boot 480 + models 360 + 2.2 segments x 360 + teardown 120)
-    assert quote.estimate == Estimate(1752.0, 2628, False)
+    # 1.5 x (boot 600 + models 360 + 2.2 segments x 360 + teardown 120)
+    assert quote.estimate == Estimate(1872.0, 2808, False)
 
     # A 6 s chain made in 600 s took 500 s a segment, not the 300 s of its two passes.
     _made(six, "made", 600.0, 1000)
@@ -1667,10 +1667,10 @@ def test_rented_prints_its_limit_and_price_before_it_rents(tmp_path: Path) -> No
     assert session.run(open_session=opening) == 0
 
     (said,) = seen
-    assert "session limit 2520s\n" in said
-    assert "2 video(s), about 28 min and $0.52, at most $0.77\n" in said
+    assert "session limit 2700s\n" in said
+    assert "2 video(s), about 30 min and $0.55, at most $0.83\n" in said
     (record,) = session.records()
-    assert record["limit"] == 2520
+    assert record["limit"] == 2700
     assert "before every video is made" not in said
 
     # A limit under the estimate says the session ends before its work.

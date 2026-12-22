@@ -552,6 +552,7 @@ def test_the_ceiling_writes_its_refusal_and_ends_the_session_with_143(
         opener=opener,
         kill=fired.set,
         watchdog_s=0.05,
+        limit=render.FLOOR_S,
     )
 
     assert status == 143
@@ -607,6 +608,7 @@ def test_the_session_is_opened_on_the_repositorys_gpunit_toml_alone(
             generate=calls,
             opener=gpu.open_session,
             given="20261024T091200Z",
+            limit=render.FLOOR_S,
         )
         == 0
     )
@@ -617,6 +619,7 @@ def test_the_session_is_opened_on_the_repositorys_gpunit_toml_alone(
         opener=gpu.open_session,
         environ=environ,
         given="20261024T091201Z",
+        limit=render.FLOOR_S,
     )
 
     assert status == 0
@@ -1662,9 +1665,13 @@ def test_a_median_below_the_configured_figure_takes_the_figure() -> None:
 
 
 @pytest.mark.spec("cli:render-limit:a-short-session-takes-the-floor")
-def test_a_short_sessions_limit_is_the_hold_plus_five_minutes(tmp_path: Path) -> None:
+def test_a_short_sessions_limit_is_the_hold_plus_five_minutes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     runs = collection(tmp_path)
     opener = FakeOpen()
+    short = dataclasses.replace(render.load_timing(), boot_s=60)
+    monkeypatch.setattr(render, "load_timing", lambda: short)
 
     got = render.estimate({FLOW: 1}, {}, render.load_timing(), 3 * 60 * 60)
 

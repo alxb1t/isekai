@@ -8,12 +8,14 @@ from typing import Any
 from fastapi import FastAPI, Response
 
 from isekai.foundation.artifacts import (
+    RENDER_FILE,
+    read,
     renders_of,
 )
 from isekai.foundation.discard import delete_render, takes_videos
 from isekai.foundation.flow import Flow
 from isekai.foundation.refusal import Refusal
-from isekai.foundation.run import Run, group_of
+from isekai.foundation.run import Run, group_of, render_record
 from isekai.interface.ui import library
 from isekai.interface.ui.routes.common import (
     _approved,
@@ -42,6 +44,19 @@ def _side(
         "tokens": token_budget(fields, flow.schema, flow).total,
         "video": video,
     }
+
+
+def _model_of(group: Path, seed: int) -> str | None:
+    """Return the `model` a render's record names, None where it names none.
+
+    A record that cannot be read costs only this line, as a damaged bake costs
+    only its row.
+    """
+    try:
+        held = read(render_record(group, seed), RENDER_FILE).get("model")
+    except Refusal:
+        return None
+    return held if isinstance(held, str) else None
 
 
 def _played(image: Path, seed: int, n: str | None, at: str) -> int | None:
@@ -113,7 +128,9 @@ class ImageRoutes:
         )
         _, fields = _approved(approval)
         number = _version(version)
-        suffix = self.surface.offered(flow).output_suffix
+        offered = self.surface.offered(flow)
+        suffix = offered.output_suffix
+        model = _model_of(image.parent, seed)
         numbered = library.versions(run, flow)
         held = next((one for one in numbered if one.version == number), None)
         if held is None:
@@ -132,6 +149,12 @@ class ImageRoutes:
             "count": held.count,
             "seeds": _decimal(held.seeds),
             "damaged": held.damaged,
+            # What the render's own record says ran, and the flow's present word
+            # for it; null where the record names none or the flow lacks the id.
+            "model": model,
+            "model_label": next(
+                (c.label for c in offered.model_choices if c.id == model), None
+            ),
             # The seed's edits by number, the chain the large view draws.
             "bakes": [asdict(one) for one in library.bakes(image.parent, seed)],
             # The seed's videos by number, which the chain nests under their images.

@@ -45,8 +45,8 @@ def commits_without_trailer(root: Path, change: str, base: str, head: str) -> in
 
 
 def minions_files_tracked(root: Path) -> int:
-    """Return the tracked files under `.minions`."""
-    return len(git(root, "ls-files", ".minions").splitlines())
+    """Return the tracked files under `.factory/local`."""
+    return len(git(root, "ls-files", ".factory/local").splitlines())
 
 
 def amends(root: Path, change: str, base: str, head: str) -> int:

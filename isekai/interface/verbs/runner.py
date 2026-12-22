@@ -229,7 +229,12 @@ def _review_step(run: Run, item: _Item) -> _Step:
             item.reporter,
             run,
             "review",
-            review(run, name, new_version=item.new_version),
+            review(
+                run,
+                name,
+                new_version=item.new_version,
+                rules=item.flows[name].draft,
+            ),
         )
 
     return review_flow

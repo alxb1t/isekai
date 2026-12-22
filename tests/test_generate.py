@@ -25,6 +25,8 @@ import isekai.pipeline.generate as generate_module
 from isekai.boundary.comfy import ComfyClient, TransportFailure, read_runtime, unread
 from isekai.boundary.comfy.client import TIMEOUT
 from isekai.foundation.artifacts import (
+    APPROVED_FILE,
+    DRAFT_FILE,
     PROMPT_FILE,
     RENDER_FILE,
     Runtime,
@@ -35,7 +37,9 @@ from isekai.foundation.flow import (
     MANIFEST_NAME,
     MANIFEST_VERSION,
     SCHEMA_NAME,
+    Choice,
     Flow,
+    LoraChoice,
     Schema,
     graph_digest,
     load_flow,
@@ -73,7 +77,7 @@ from isekai.pipeline.generate import (
     seeds_for,
     shortfall,
 )
-from isekai.pipeline.review import approve, review
+from isekai.pipeline.review import approve, review, save_draft
 from isekai.pipeline.tagging import FakeTagger
 from isekai.shared.image import MAX_TARGET_LONG_SIDE, photo_resolution
 from isekai.shared.vocabulary import Vocabulary
@@ -185,6 +189,8 @@ def _fewer_roles_flow(tmp_path: Path) -> Flow:
         },
         "nodes": {"positive": "3", "negative": "4", "latent": "9", "sampler": "10"},
         "models": [],
+        "model_choices": [{"id": "wai-v17", "label": "WAI-illustrious v17"}],
+        "draft": {"replace": {}, "add": {}, "drop": {}},
         "tagger": True,
     }
     (root / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n")
@@ -198,6 +204,13 @@ def _run_for_fewer(
 ) -> tuple[Run, Flow]:
     """Return a run approved for the four-role flow, and the flow itself."""
     flow = _fewer_roles_flow(tmp_path)
+    return _approved_for(tmp_path, schema, vocabulary, flow), flow
+
+
+def _approved_for(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary, flow: Flow
+) -> Run:
+    """Return a run approved for the scratch `flow`, its prompt assembled."""
     photo = tmp_path / "fewer.jpg"
     photo.write_bytes(jpeg_bytes(1200, 900))
     made = open_run(photo, tmp_path / "runs")
@@ -206,12 +219,12 @@ def _run_for_fewer(
         made,
         schema,
         vocabulary,
-        flow=FEWER,
+        flow=flow.id,
     )
-    review(made, FEWER)
-    approve(made, FEWER, schema, vocabulary)
+    review(made, flow.id)
+    approve(made, flow.id, schema, vocabulary)
     prompt_artifact(made, flow, schema)
-    return made, flow
+    return made
 
 
 # --- assembly -----------------------------------------------------------------
@@ -1745,6 +1758,134 @@ def test_a_flow_that_declares_no_photograph_uploads_nothing(
     assert client.submissions
 
 
+# --- a grid snap --------------------------------------------------------------
+
+GRID = "grid-roles-v1"
+GRID_DOWN, GRID_UP = "36", "37"
+
+
+def _grid_flow(tmp_path: Path, *, grid: bool = True, **dials: object) -> Flow:
+    """Return `_fewer_roles_flow` with an `ImageScale` down and one back up.
+
+    It declares `grid_down` and `grid_up` at cell 8 and `area`, with `dials` set
+    over them; without `grid` it declares neither role nor their dials.
+    """
+    fewer = _fewer_roles_flow(tmp_path)
+    graph = fewer.graph()
+    for node, source in ((GRID_DOWN, "10"), (GRID_UP, GRID_DOWN)):
+        graph[node] = {
+            "class_type": "ImageScale",
+            "inputs": {
+                "upscale_method": "nearest-exact",
+                "width": 64,
+                "height": 64,
+                "crop": "disabled",
+                "image": [source, 0],
+            },
+        }
+    manifest = json.loads((fewer.path / MANIFEST_NAME).read_text())
+    manifest["flow"] = GRID
+    if grid:
+        manifest["nodes"].update(grid_down=GRID_DOWN, grid_up=GRID_UP)
+        manifest["dials"].update({"grid_cell": 8, "grid_method": "area", **dials})
+    root = tmp_path / "scratch-flows" / GRID
+    root.mkdir()
+    (root / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n")
+    (root / GRAPH_NAME).write_text(json.dumps(graph, indent=2) + "\n")
+    (root / SCHEMA_NAME).write_bytes((fewer.path / SCHEMA_NAME).read_bytes())
+    return load_flow(GRID, root.parent)
+
+
+def _grid_refused(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary, flow: Flow
+) -> tuple[str, tuple[int, int], FakeComfyClient]:
+    """Return the refusal rendering `flow` gives, its canvas, and the client."""
+    made = _approved_for(tmp_path, schema, vocabulary, flow)
+    client = FakeComfyClient()
+
+    with pytest.raises(Refusal) as refused:
+        render(made, flow, client, seeds=[11], rng=random.Random(0))
+
+    return str(refused.value), photo_resolution(made.photo), client
+
+
+@pytest.mark.spec("image-generation:grid:the-grid-is-patched-from-the-photographs-size")
+def test_the_grid_is_patched_from_the_photographs_size(tmp_path: Path) -> None:
+    flow = _grid_flow(tmp_path, grid_method="bicubic")
+    photo = _photo_of(tmp_path)
+    width, height = photo_resolution(photo)
+
+    graph = build_graph(flow, photo, None, PROMPT, 7)
+
+    down = graph[GRID_DOWN]["inputs"]
+    assert (down["width"], down["height"]) == (width // 8, height // 8)
+    assert down["upscale_method"] == "bicubic"
+    up = graph[GRID_UP]["inputs"]
+    assert (up["width"], up["height"]) == (width, height)
+    assert up["upscale_method"] == "nearest-exact"
+
+
+@pytest.mark.spec(
+    "image-generation:grid:a-cell-that-does-not-divide-the-canvas-is-refused"
+)
+@pytest.mark.parametrize("cell", [7, 128, 0, -8, True, "8"])
+def test_a_cell_that_does_not_divide_the_canvas_is_refused(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary, cell: object
+) -> None:
+    """7 divides the canvas's width alone, and 128 its height alone."""
+    flow = _grid_flow(tmp_path, grid_cell=cell)
+
+    message, (width, height), client = _grid_refused(tmp_path, schema, vocabulary, flow)
+
+    assert f"flow {GRID}: a grid cell of {cell!r}" in message
+    assert f"the canvas {width}x{height}" in message
+    assert client.submissions == []
+
+
+@pytest.mark.spec("image-generation:grid:a-method-the-scaler-lacks-is-refused")
+@pytest.mark.parametrize("method", ["nearest", "Area"])
+def test_a_grid_method_the_scaler_lacks_is_refused(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary, method: str
+) -> None:
+    flow = _grid_flow(tmp_path, grid_method=method)
+
+    message, _, client = _grid_refused(tmp_path, schema, vocabulary, flow)
+
+    assert f"flow {GRID}: `grid_method` {method!r}" in message
+    assert client.submissions == []
+
+
+@pytest.mark.spec("image-generation:grid:a-flow-with-no-grid-roles-builds-as-it-did")
+def test_a_flow_with_no_grid_nodes_builds_as_it_did(tmp_path: Path) -> None:
+    flow = _grid_flow(tmp_path, grid=False)
+    before = flow.graph()
+
+    graph = build_graph(flow, _photo_of(tmp_path), None, PROMPT, 7)
+
+    assert "grid_down" not in flow.nodes and "grid_cell" not in flow.dials
+    assert graph[GRID_DOWN] == before[GRID_DOWN]
+    assert graph[GRID_UP] == before[GRID_UP]
+
+
+@pytest.mark.spec("image-generation:pixel:it-builds-its-grid-from-the-photographs-size")
+def test_the_nova_flow_builds_its_grid_from_the_photographs_size(
+    tmp_path: Path,
+) -> None:
+    flow = load_flow("summon-pixel-ill")
+    photo = _photo_of(tmp_path)
+    width, height = photo_resolution(photo)
+
+    graph = build_graph(flow, photo, None, PROMPT, 7)
+
+    down = graph[flow.node("grid_down")]["inputs"]
+    assert (down["width"], down["height"]) == (width // 8, height // 8)
+    assert down["upscale_method"] == "area"
+    up = graph[flow.node("grid_up")]["inputs"]
+    assert (up["width"], up["height"]) == (width, height)
+    assert up["upscale_method"] == "nearest-exact"
+    assert graph["1"]["inputs"]["ckpt_name"] == "novaPixelsXL_v30.safetensors"
+
+
 # --- what a prompt and a render record ----------------------------------------
 
 
@@ -1777,6 +1918,189 @@ def test_a_prompt_and_a_render_record_the_flow_digest_and_the_sheet(
         assert record.get("flow_digest") == manifest_digest(FLOW)
         assert record.get("sheet") == 2
         assert record["producer"]["from"] == 1
+
+
+# --- the model an approval names ----------------------------------------------
+
+STYLED = "styled"
+LORA_NODE = "36"
+PROMPT = {"positive": "1girl", "negative": "bad"}
+
+
+def _offering(flow: Flow, **sets: object) -> Flow:
+    """Return `flow` offering its own choice, then `styled`, which sets `sets`."""
+    styled = dataclasses.replace(Choice(STYLED, "Styled", None, None, {}, {}), **sets)
+    return dataclasses.replace(flow, model_choices=(*flow.model_choices, styled))
+
+
+def _approved_naming(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary, offering: Flow
+) -> Run:
+    """Return a run whose approval of `FLOW` names `styled`, its prompt assembled."""
+    photo = tmp_path / "ada.jpg"
+    photo.write_bytes(jpeg_bytes(1200, 900))
+    made = open_run(photo, tmp_path / "runs")
+    sheet(made, schema, vocabulary)
+    draft = review(made, FLOW)
+    assert draft is not None
+    fields = read(draft, DRAFT_FILE)["fields"]
+    save_draft(made, FLOW, fields, model=STYLED, offered=offering.choice_ids)
+    approve(made, FLOW, schema, vocabulary, definition=offering)
+    prompt_artifact(made, offering, schema)
+    return made
+
+
+def _photo_of(tmp_path: Path) -> Path:
+    """Return a photograph a graph is sized from."""
+    photo = tmp_path / "ada.jpg"
+    photo.write_bytes(jpeg_bytes(1200, 900))
+    return photo
+
+
+def _behind_a_lora(flow: Flow, tmp_path: Path) -> Flow:
+    """Return `flow` with a `LoraLoader` as its `lora` role, each choice a LoRA."""
+    graph = flow.graph()
+    graph[LORA_NODE] = {
+        "class_type": "LoraLoader",
+        "inputs": {
+            "lora_name": "own.safetensors",
+            "strength_model": 1.0,
+            "strength_clip": 1.0,
+            "model": ["1", 0],
+            "clip": ["1", 1],
+        },
+    }
+    (tmp_path / GRAPH_NAME).write_text(json.dumps(graph))
+    own = LoraChoice("own.safetensors", 1.0)
+    first = dataclasses.replace(flow.model_choices[0], lora=own)
+    styled = Choice(
+        STYLED, "Styled", None, LoraChoice("style.safetensors", 0.6), {}, {}
+    )
+    return dataclasses.replace(
+        flow,
+        path=tmp_path,
+        nodes={**flow.nodes, "lora": LORA_NODE},
+        model_choices=(first, styled),
+    )
+
+
+@pytest.mark.spec("image-generation:render-model:a-choices-words-replace-the-flows")
+def test_a_choice_sets_the_prompts_words(
+    tmp_path: Path, flow: Flow, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    offering = _offering(
+        flow, prompt={"trailer": "gothic, dark", "negative": "monochrome"}
+    )
+
+    made = _approved_naming(tmp_path, schema, vocabulary, offering)
+
+    body = read(made.directory(FLOW, PROMPTS) / artifact_name(1), PROMPT_FILE)
+    assert body["positive"].startswith(flow.prompt["prefix"])
+    assert body["positive"].endswith(", gothic, dark")
+    assert flow.prompt["trailer"] not in body["positive"]
+    assert body["negative"] == "monochrome"
+
+
+@pytest.mark.spec(
+    "image-generation:render-model:a-choices-lora-is-patched-into-the-graph"
+)
+def test_a_choice_lora_is_patched_into_the_graph(tmp_path: Path, flow: Flow) -> None:
+    behind = _behind_a_lora(flow, tmp_path)
+    photo = _photo_of(tmp_path)
+
+    styled = build_graph(behind, photo, "up.png", PROMPT, 42, model=STYLED)
+    first = build_graph(behind, photo, "up.png", PROMPT, 42)
+
+    loader = styled[LORA_NODE]["inputs"]
+    assert loader["lora_name"] == "style.safetensors"
+    assert (loader["strength_model"], loader["strength_clip"]) == (0.6, 0.6)
+    assert first[LORA_NODE]["inputs"]["lora_name"] == "own.safetensors"
+    assert {node for node in styled if styled[node] != first[node]} == {LORA_NODE}
+
+
+@pytest.mark.spec(
+    "image-generation:render-model:a-choices-lora-is-patched-into-the-graph"
+)
+def test_a_choice_checkpoint_is_patched_into_the_graph(
+    tmp_path: Path, flow: Flow
+) -> None:
+    offering = _offering(flow, checkpoint="other.safetensors")
+    checkpointed = dataclasses.replace(
+        offering, nodes={**flow.nodes, "checkpoint": "1"}
+    )
+    photo = _photo_of(tmp_path)
+
+    styled = build_graph(checkpointed, photo, "up.png", PROMPT, 42, model=STYLED)
+    first = build_graph(checkpointed, photo, "up.png", PROMPT, 42)
+
+    assert styled["1"]["inputs"]["ckpt_name"] == "other.safetensors"
+    assert first["1"] == flow.graph()["1"]
+    assert {node for node in styled if styled[node] != first[node]} == {"1"}
+
+
+@pytest.mark.spec(
+    "image-generation:render-model:a-choices-lora-is-patched-into-the-graph"
+)
+def test_a_choice_dials_override_the_flows(tmp_path: Path, flow: Flow) -> None:
+    tuned = _offering(flow, dials={"cfg": 3, "hires_scale": 1.25})
+    photo = _photo_of(tmp_path)
+    assert flow.dials["cfg"] != 3 and flow.dials["hires_scale"] != 1.25
+
+    graph = build_graph(tuned, photo, "up.png", PROMPT, 42, model=STYLED)
+
+    assert graph[flow.node("sampler")]["inputs"]["cfg"] == 3
+    assert graph[flow.node("hires_sampler")]["inputs"]["cfg"] == 3
+    width, height = photo_resolution(photo)
+    hires = graph[flow.node("hires_resize")]["inputs"]
+    assert (hires["width"], hires["height"]) == (width * 5 // 4, height * 5 // 4)
+    identity = graph[flow.node("identity")]["inputs"]
+    assert identity["cn_strength"] == flow.dials["identity_cn_strength"]
+
+
+@pytest.mark.spec("image-generation:render-model:no-model-renders-the-first-choice")
+def test_an_approval_naming_no_choice_renders_the_first(run: Run, flow: Flow) -> None:
+    approval = run.path / FLOW / "review" / "001.approved.json"
+    assert "model" not in read(approval, APPROVED_FILE)
+    prepare(run, {FLOW: flow})
+    client = FakeComfyClient()
+
+    (one,) = render(run, flow, client, seeds=[42], poll=0)
+
+    patched = set(flow.nodes.values())
+    submitted, own = client.submissions[0], flow.graph()
+    assert set(submitted) == set(own)
+    assert {node for node in own if submitted[node] != own[node]} <= patched
+    assert read(one.provenance, RENDER_FILE).get("model") == "wai-v17"
+
+
+@pytest.mark.spec("image-generation:render-model:an-unoffered-model-is-refused")
+def test_an_approval_naming_a_missing_choice_is_refused_before_any_submit(
+    tmp_path: Path, flow: Flow, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    made = _approved_naming(tmp_path, schema, vocabulary, _offering(flow))
+    client = FakeComfyClient()
+
+    def unread() -> Runtime:
+        raise AssertionError("the report was read for a model the flow lacks")
+
+    with pytest.raises(Refusal) as refused:
+        render(made, flow, client, runtime=unread, seeds=[42], poll=0)
+
+    message = str(refused.value)
+    assert repr(STYLED) in message and "wai-v17" in message
+    assert client.submissions == [] and client.uploaded is None
+
+
+@pytest.mark.spec("image-generation:render-model:a-render-records-its-model")
+def test_a_render_records_the_choice_it_applied(
+    tmp_path: Path, flow: Flow, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    offering = _offering(flow)
+    made = _approved_naming(tmp_path, schema, vocabulary, offering)
+
+    (one,) = render(made, offering, FakeComfyClient(), seeds=[42], poll=0)
+
+    assert read(one.provenance, RENDER_FILE).get("model") == STYLED
 
 
 @pytest.mark.spec("comfy-transport:runtime:the-report-is-read-through-the-seam")

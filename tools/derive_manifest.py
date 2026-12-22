@@ -121,6 +121,21 @@ ESRGAN_GEMASAI = "3bc7e46fe5752d8703fc1ec410cada4fd1c7230e"
 ESRGAN_COM_ADM = "b3490c4cf451dc50eff73aebaf31825456318f7c"
 ESRGAN_RYOUKO = "58f7a1b546bfe84cd2119c8716d79d7317fef921"
 
+# The gothic flow's two LoRAs. Each has two Hugging Face mirrors; Civitai publishes
+# the digest each one equals, so the entries below hold both against it.
+MORIIMEE_FILE = "MoriiMee_Gothic_Realistic.safetensors"
+MORIIMEE_LYLIA = "4bd02435332c3f959008a1e47505618ef6a8b74d"
+MORIIMEE_MUSTAFAC5 = "cada9cc4cb8ad9878174a04f289b595f04e7782f"
+SINOZICK_FILE = "Sinozick_Style.safetensors"
+SINOZICK_LYLIA = "1fb5f66b6223200b2edd1761861e4c75914e06e9"
+SINOZICK_SYTCS = "61eb90253b92323956de4c826762fb6589143837"
+
+# The pixel flow's checkpoint. Two Hugging Face mirrors; Civitai publishes the digest
+# both equal.
+NOVA_FILE = "novaPixelsXL_v30.safetensors"
+NOVA_PUBLIKEY = "5fd8ac235cb97b49cf1a9267d53070d5d54d6dfd"
+NOVA_ARCHIVE = "525ee82f917b8197f68f081fef7a33daed24fd9c"
+
 ANTELOPE_FILES = (
     "1k3d68.onnx",
     "2d106det.onnx",
@@ -254,6 +269,33 @@ SPECS: tuple[Spec, ...] = (
             ),
         ),
         None,  # filled from the publisher's own bytes below; see `derive`
+    ),
+    Spec(
+        f"loras/{MORIIMEE_FILE}",
+        (
+            Source(
+                "LyliaEngine/MoriiMee_Gothic_Realistic", MORIIMEE_LYLIA, MORIIMEE_FILE
+            ),
+            Source(
+                "mustafac5/moriimee-gothic-niji-or-lora-style",
+                MORIIMEE_MUSTAFAC5,
+                "moriimee-gothic-niji-or-lora-style.safetensors",
+            ),
+        ),
+    ),
+    Spec(
+        f"loras/{SINOZICK_FILE}",
+        (
+            Source("LyliaEngine/Sinozick_Style", SINOZICK_LYLIA, SINOZICK_FILE),
+            Source("Sytcs/sinozick", SINOZICK_SYTCS, "Sinozick_style-.safetensors"),
+        ),
+    ),
+    Spec(
+        f"checkpoints/{NOVA_FILE}",
+        (
+            Source("publikey/nova-pixels-xl", NOVA_PUBLIKEY, NOVA_FILE),
+            Source("aaron-chm/OtherModelArchive", NOVA_ARCHIVE, f"Crody/{NOVA_FILE}"),
+        ),
     ),
 )
 

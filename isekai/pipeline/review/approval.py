@@ -14,6 +14,7 @@ from isekai.foundation.artifacts import (
     ApprovedProducer,
     Renders,
     ReviewApproved,
+    ReviewDraft,
     read,
     renders_of,
     require,
@@ -62,13 +63,14 @@ def _window_warnings(
     fields: Mapping[str, Sequence[str]],
     schema: Schema,
     definition: Flow | None,
+    model: str | None,
 ) -> list[str]:
-    """Return the warning for a draft whose prompt passes the encoder's window."""
+    """Return the warning for a draft whose prompt, as `model` words it, is too long."""
     warnings: list[str] = []
     estimate = (
         estimate_tokens(fields, schema)
         if definition is None
-        else token_budget(fields, schema, definition).total
+        else token_budget(fields, schema, definition, model).total
     )
     if estimate > ENCODER_WINDOW:
         warnings.append(
@@ -95,8 +97,9 @@ def approve(
     With `source`, no draft is read: `source`'s latest approval is copied under
     `flow` instead.
 
-    With `definition`, the over-window warning counts the assembled prompt; without
-    it, the tags alone.
+    With `definition`, the draft's `model` is refused unless the flow offers it,
+    and the over-window warning counts the prompt assembled in its words; without
+    it, the tags alone. The approval holds the draft's `model` where it has one.
 
     Validation is the last place an invented tag can be caught: one that merely
     looks canonical passes every later check on its way into the prompt. The
@@ -134,11 +137,11 @@ def approve(
     )
     validate(fields, schema, vocabulary, excluded=excluded)
 
-    warnings = _window_warnings(run, flow, fields, schema, definition)
-
     remedy = _recopy(run, flow, draft)
     for key, shape in (("sheet", int), ("producer", dict), ("vocabulary", dict)):
         require(draft, body, key, shape, remedy)
+    model = _chosen(draft, body, remedy, definition)
+    warnings = _window_warnings(run, flow, fields, schema, definition, model)
     renders = renders_of(
         draft,
         body,
@@ -146,9 +149,11 @@ def approve(
         f"`{stage_command(run, 'approve', flow)}` again",
     )
     sheet_version, producer = body["sheet"], body["producer"]
-    origin = came_from(body)
-    if origin is not None:
-        _refuse_unchanged(run, flow, draft, origin, fields, renders)
+    prior = came_from(body)
+    if prior is not None:
+        _refuse_unchanged(
+            run, flow, draft, prior, fields, renders, model=model, definition=definition
+        )
     sheet_path = run.directory(flow, SHEETS) / artifact_name(sheet_version)
     approved_body: ReviewApproved = {
         "schema": APPROVED_FILE.schema,
@@ -170,11 +175,25 @@ def approve(
     # byte for byte what it always was.
     if "renders" in body:
         approved_body["renders"] = renders
+    if model is not None:
+        approved_body["model"] = model
 
     path = directory / artifact_name(version, APPROVED)
     _publish(run, flow, path, approved_body)
     draft.unlink()
     return path, warnings
+
+
+def _chosen(
+    draft: Path, body: ReviewDraft, remedy: str, definition: Flow | None
+) -> str | None:
+    """Return the draft's `model`, refusing one that is no id `definition` offers."""
+    if "model" in body:
+        require(draft, body, "model", str, remedy)
+    model = body.get("model")
+    if definition is not None:
+        definition.choice(model)
+    return model
 
 
 # What a copy does not take from its source's producer: where the source came from.
@@ -197,7 +216,8 @@ def _copy_approval(
     is copied over under the next number. The fields are validated against
     `flow`'s schema, so a copy the target cannot hold is refused like any draft.
     `sheet` is `flow`'s newest sheet, which a revision of the copy is compared
-    against; a `flow` with none refuses.
+    against; a `flow` with none refuses. The copy holds no `model`: another
+    flow's means nothing to `flow`, which renders its first.
     """
     origin = run.directory(source, REVIEW)
     versions_held = approved_versions(origin)
@@ -276,9 +296,21 @@ def _copy_approval(
         "fields": fields,
         "renders": renders,
     }
+    copied.pop("model", None)
     written = directory / artifact_name(next_version(directory), APPROVED)
     _publish(run, flow, written, copied)
     return written
+
+
+def _named(model: object, definition: Flow | None) -> object:
+    """Return what `model` reads as: the first choice of `definition` where unnamed.
+
+    The id is compared as written, never resolved, so one the flow dropped stays
+    itself. e.g. None on a flow whose first choice is "wai-v17" -> "wai-v17"
+    """
+    if model is None and definition is not None:
+        return definition.choice(None).id
+    return model
 
 
 def _refuse_unchanged(
@@ -288,12 +320,17 @@ def _refuse_unchanged(
     version: int,
     fields: Mapping[str, Sequence[str]],
     renders: Renders,
+    *,
+    model: str | None,
+    definition: Flow | None,
 ) -> None:
     """Refuse a draft that would render only images its approval already makes.
 
-    That is a draft with its approval's fields whose every image is a listed
-    seed its approval lists or rendered: rendering it pays for what exists. New
-    seeds alone are a change, and a count above its seeds draws new ones.
+    That is a draft with its approval's fields and model whose every image is a
+    listed seed its approval lists or rendered: rendering it pays for what
+    exists. New seeds alone are a change, a count above its seeds draws new
+    ones, and so does another model. With `definition`, an unnamed model is its
+    first choice, and an id it no longer offers differs from any other.
     e.g. 002 from 001, fields equal, `{count 1, seeds [7]}`, 001 rendered 7 -> refused
     """
     origin = approval_of(run, flow, version)
@@ -311,13 +348,18 @@ def _refuse_unchanged(
     }
     held = body.get("fields")
     same = isinstance(held, Mapping) and same_fields(held, fields)
-    if not same or renders["count"] > len(seeds) or not set(seeds) <= made:
+    if (
+        not same
+        or _named(model, definition) != _named(body.get("model"), definition)
+        or renders["count"] > len(seeds)
+        or not set(seeds) <= made
+    ):
         return
     raise Refusal(
-        f"{draft.name}: has the fields of {origin.name} and only its seeds "
-        f"{', '.join(map(str, seeds))}, so it would render the images of "
-        f"{run.id}/{group.relative_to(run.path)}/ again; edit a field, the "
-        f"count or the seeds in {draft}, then run "
+        f"{draft.name}: has the fields and the model of {origin.name} and only its "
+        f"seeds {', '.join(map(str, seeds))}, so it would render the images of "
+        f"{run.id}/{group.relative_to(run.path)}/ again; edit a field, pick "
+        f"another model, change the count or the seeds in {draft}, then run "
         f"`{stage_command(run, 'approve', flow)}` again, or run "
         f"`{stage_command(run, STAGE, flow, options=DISCARD)}`"
     )

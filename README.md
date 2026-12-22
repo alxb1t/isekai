@@ -495,6 +495,8 @@ isekai/
 ├── flows/summon-flat-anime-wai/ # summon's files with InstantID ending early and a flat prompt, held equal by a test
 ├── flows/summon-semireal-anime-wai/ # flat's files with summon's whole prompt, held equal by a test
 ├── flows/summon-vivid-anime-wai/ # flat's files with summon's trailer and a negative against muted colour
+├── flows/summon-gothic-ill/   # the semireal flow's graph behind a LoRA; Review sets the model, as the draft's file does
+├── flows/summon-pixel-ill/    # the vivid flow's face chain without the hires pass, snapped to a grid on Nova Pixels
 ├── edits/tattoo-wai/          # one edit: flat, `edit.json` and `graph.json`, pinned by its digest
 ├── videos/loop-wan/           # one video recipe: `video.json` and `graph.json`, pinned; `motions.json`, not pinned
 ├── videos/oneway-wan/         # the one-way recipe, in loop-wan's form: a clip that ends where its motion does

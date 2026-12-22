@@ -25,7 +25,11 @@ server, a rented GPU. The repository is public, under Apache-2.0.
   ([D10](#d10--the-face-and-the-pose-are-carried-by-the-graph)). A tattoo is local and arbitrary;
   neither holds it, and bundling it would make every version a research version. A tattoo is added by an edit
 after the flow ([D51](#d51--an-edit-is-one-flat-directory-pinned-by-its-digest)); the flows carry no ink.
-- **Made by:** the project's founding decision; `0119`.
+- **A look may dress the person:** the gothic flow's draft rules set its clothes on the draft, where Review
+  shows them and the operator changes them
+  ([D79](#d79--a-flow-offers-models-and-the-approval-picks-one)). The approved sheet's tags still carry what is
+  rendered.
+- **Made by:** the project's founding decision; `0119`, `0213`.
 
 ### D30 · A public repository, for learning
 
@@ -186,12 +190,14 @@ inference** — `config/vocabulary.json`.
 
 ### D8 · The base
 
-**Every flow draws on WAI-illustrious-SDXL.** A flow on another base is a new flow, named for that base
-([D15](#d15--a-flow-is-named-for-what-it-is)). The checkpoint and its digest belong to each flow.
+**Every flow draws on the Illustrious family, and WAI-illustrious-SDXL is the shipped flows' base.** A flow on
+another family is a new flow, named for that base ([D15](#d15--a-flow-is-named-for-what-it-is)). The checkpoint
+and its digest belong to each choice a flow offers, so a flow may offer another Illustrious checkpoint
+([D79](#d79--a-flow-offers-models-and-the-approval-picks-one)).
 
 - **Why:** the sheet's tags are how a render is steered, so the base's grasp of tags is the ceiling. Its
   LoRA ecosystem is what keeps the style library and a character LoRA within reach.
-- **Made by:** `0010`.
+- **Made by:** `0010`, `0213`.
 
 ### D37 · The evaluator's encoder shares no pin with the generator
 
@@ -246,12 +252,15 @@ aspect limit, never clamped.** The numbers are `shared/image.py`'s.
 
 ### D12 · The flow owns the prompt's fixed words
 
-**The quality words and the negative prompt belong to the flow; the subject's tags come from the
-approved sheet.**
+**The quality words and the negative prompt belong to the flow, and a model the flow offers may replace
+them; the subject's tags come from the approved sheet.**
 
 - **Why:** the prompt's fixed words are part of the flow's pinned configuration, changed only by a new
-  flow or a recorded re-pin. The subject is the person's, corrected at review.
-- **Made by:** `0016`, `0025`.
+  flow or a recorded re-pin. A choice's words are in the same manifest, so they are pinned with it, and the
+  first choice's equal the flow's own
+  ([D79](#d79--a-flow-offers-models-and-the-approval-picks-one)). The subject is the person's, corrected at
+  review.
+- **Made by:** `0016`, `0025`, `0213`.
 
 ### D13 · The seed reproduces the graph, not the pixels
 
@@ -277,21 +286,25 @@ draft, approved without the repeat.
 
 **A flow is one flat directory of named files — `flow.json`, `graph.json`, `schema.json` — and it
 shares nothing with another flow.** An edit is not a flow: it lives under `edits/`
-([D51](#d51--an-edit-is-one-flat-directory-pinned-by-its-digest)).
+([D51](#d51--an-edit-is-one-flat-directory-pinned-by-its-digest)). A model added to a flow is a re-pin of that
+flow, named in the changelog; another look is a new flow.
 
 - **Why:** the pin covers only the files directly in the directory, so a nested file would escape the
-  freeze. Sharing nothing means a change to one flow can never change another.
-- **Made by:** `0016`, `0022`, `0102`, `0119`.
+  freeze. Sharing nothing means a change to one flow can never change another. The models a flow offers are
+  in its manifest, so one added moves its digest
+  ([D79](#d79--a-flow-offers-models-and-the-approval-picks-one)).
+- **Made by:** `0016`, `0022`, `0102`, `0119`, `0213`.
 
 ### D15 · A flow is named for what it is
 
 **A flow's identifier is `<verb>-<style>-<base>`, with `-v2` added only for a second generation of the
-same combination.**
+same combination. The base is the model family: `wai` for the WAI checkpoint, `ill` for the Illustrious
+family, where a choice may name its own checkpoint or LoRA.**
 
 - **Why:** the base is in the name because other bases are candidates. A name describing the
   implementation behind a flow, rather than the flow, stops meaning anything when that implementation
   changes.
-- **Made by:** `0022`.
+- **Made by:** `0022`, `0213`.
 
 ### D31 · A flow declares whether it is tagged
 
@@ -428,6 +441,23 @@ color` in its negative; a test holds each equal to summon but for that style, an
   face chain. Each look was chosen by eye on the operator's photographs, as flat was, because the cohort count
   cannot judge a stylised face.
 - **Made by:** `0090`.
+
+### D79 · A flow offers models and the approval picks one
+
+**A flow's manifest lists the models it offers, the first the default, and the rules a draft starts by. The
+draft and the approval carry the pick as an optional `model`, and the render applies the choice and records it.**
+A choice names its checkpoint, its LoRA, its prompt words and its dials; a choice that cannot resolve is
+refused at load, and an id the flow does not offer is refused where it is written or read.
+
+- **Why:** a look that is a LoRA or another checkpoint was a new flow, and one hub column per style with the
+  model chosen per approval keeps the columns few. The pick follows `renders`, the one per-approval choice
+  there already is: the draft's file sets it, and an approval that names none renders the first choice, so an
+  older approval renders as before ([D32](#d32--a-run-files-version-moves-only-when-an-old-file-could-be-misread)).
+  A draft's rules are applied where it is first written, so Review shows them and the approval records what was
+  rendered.
+- **Accepts:** a draft the rules changed reads as edited. A style flow renders on a pod only when the image
+  holds its models.
+- **Made by:** `0213`.
 
 ## Runs
 

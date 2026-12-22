@@ -116,6 +116,7 @@ from isekai.pipeline.review import (  # noqa: E402
     cancellable,
     review,
     save_draft,
+    token_budget,
 )
 from isekai.pipeline.tagging import (  # noqa: E402
     FakeTagger,
@@ -144,6 +145,8 @@ from tests.test_video_session import FakeCodec  # noqa: E402
 from tests.test_video_session import Session as VideoSession  # noqa: E402
 
 FLOW = "summon-anime-wai"
+# The flow that offers two models.
+GOTHIC = "summon-gothic-ill"
 COLLECTION = "2026-10-19"
 # The suite's own copy of the flows `config/ui.json` offers.
 OFFERED = (FLOW, "conjure-anime-wai")
@@ -671,6 +674,141 @@ def test_a_draft_update_against_an_approved_input_is_refused_and_writes_nothing(
     assert snapshot(made.path) == before
 
 
+def _gothic(
+    wired: Wiring, made: Run, tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> tuple[TestClient, str]:
+    """Return a client and the review path of `made`'s run in `GOTHIC`.
+
+    Its sheet is written as `made` writes `FLOW`'s; its draft opens with the input.
+    """
+    sheet(made, schema, vocabulary, flow=GOTHIC, flow_digest=manifest_digest(GOTHIC))
+    client = _client(wired, made, tmp_path, drafted=False, offered=(FLOW, GOTHIC))
+    return client, f"/api/c/{COLLECTION}/review/{made.digest}/{GOTHIC}"
+
+
+def _held_model(made: Run) -> str | None:
+    """Return the `model` the gothic flow's draft holds on disk."""
+    path = made.directory(GOTHIC, REVIEW) / "001.draft.json"
+    return read(path, DRAFT_FILE).get("model")
+
+
+@pytest.mark.spec("ui:model-pick:an-input-carries-the-flows-models")
+def test_an_input_carries_the_flows_models(
+    wired: Wiring, made: Run, tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    client, at = _gothic(wired, made, tmp_path, schema, vocabulary)
+
+    opened = client.get(at).json()
+
+    assert opened["models"] == [
+        {"id": "moriimee", "label": "MoriiMee Gothic Niji"},
+        {"id": "sinozick", "label": "Sinozick"},
+    ]
+    assert opened["model"] is None
+    client.put(f"{at}/draft", json={"fields": opened["fields"], "model": "sinozick"})
+    assert client.get(at).json()["model"] == "sinozick"
+    # An approval names the model it holds, as a draft does.
+    fields = client.get(_at(made)).json()["fields"]
+    put = client.put(_at(made, "/draft"), json={"fields": fields, "model": "wai-v17"})
+    assert put.status_code == 200
+    assert client.post(_at(made, "/approve")).status_code == 200
+    approved = client.get(_at(made)).json()
+    assert (approved["readonly"], approved["model"]) == (True, "wai-v17")
+    assert approved["models"] == [{"id": "wai-v17", "label": "WAI-illustrious v17"}]
+
+
+@pytest.mark.spec("ui:model-pick:an-input-holding-an-unoffered-model-still-opens")
+def test_an_input_holding_an_unoffered_model_still_opens(
+    wired: Wiring, made: Run, tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    client, at = _gothic(wired, made, tmp_path, schema, vocabulary)
+    client.get(at)
+    _damage(made.directory(GOTHIC, REVIEW) / "001.draft.json", _set("model", "retired"))
+
+    answered = client.get(at)
+
+    flow = load_flow(GOTHIC)
+    body = answered.json()
+    assert answered.status_code == 200
+    assert body["model"] == "retired"
+    assert (
+        body["budget"]["total"] == token_budget(body["fields"], flow.schema, flow).total
+    )
+
+
+@pytest.mark.spec("ui:model-pick:an-update-saves-the-model")
+def test_an_update_saves_the_model(
+    wired: Wiring, made: Run, tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    client, at = _gothic(wired, made, tmp_path, schema, vocabulary)
+    fields = client.get(at).json()["fields"]
+    assert _held_model(made) is None
+
+    saved = client.put(f"{at}/draft", json={"fields": fields, "model": "sinozick"})
+    unnamed = client.put(f"{at}/draft", json={"fields": fields})
+
+    assert (saved.status_code, unnamed.status_code) == (200, 200)
+    assert _held_model(made) == "sinozick"
+    cleared = client.put(f"{at}/draft", json={"fields": fields, "model": None})
+    assert cleared.status_code == 200
+    assert _held_model(made) == "sinozick"
+
+
+@pytest.mark.spec("ui:model-pick:an-unoffered-model-is-refused")
+def test_an_update_naming_an_unoffered_model_is_refused(
+    wired: Wiring, made: Run, tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    client, at = _gothic(wired, made, tmp_path, schema, vocabulary)
+    fields = client.get(at).json()["fields"]
+    before = snapshot(made.path)
+
+    refused = client.put(f"{at}/draft", json={"fields": fields, "model": "nova"})
+
+    assert refused.status_code == 409
+    assert "'nova'" in refused.json()["refusal"]
+    assert "moriimee, sinozick" in refused.json()["refusal"]
+    assert snapshot(made.path) == before
+
+
+@pytest.mark.spec("ui:model-pick:the-budget-counts-the-chosen-models-words")
+def test_the_budget_counts_the_chosen_models_words(
+    wired: Wiring, made: Run, tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    client, at = _gothic(wired, made, tmp_path, schema, vocabulary)
+    fields = client.get(at).json()["fields"]
+    flow = load_flow(GOTHIC)
+    first = token_budget(fields, flow.schema, flow).total
+    chosen = token_budget(fields, flow.schema, flow, "sinozick").total
+    assert chosen > first
+
+    unnamed = client.put(f"{at}/draft", json={"fields": fields}).json()
+    named = client.put(f"{at}/draft", json={"fields": fields, "model": "sinozick"})
+    held = client.put(f"{at}/draft", json={"fields": fields}).json()
+
+    assert unnamed["budget"]["total"] == first
+    assert named.json()["budget"]["total"] == chosen
+    assert held["budget"]["total"] == chosen
+
+
+@pytest.mark.spec("ui:model-pick:an-update-over-an-unoffered-model-counts-the-first")
+def test_an_update_over_an_unoffered_model_counts_the_first(
+    wired: Wiring, made: Run, tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    client, at = _gothic(wired, made, tmp_path, schema, vocabulary)
+    fields = client.get(at).json()["fields"]
+    _damage(made.directory(GOTHIC, REVIEW) / "001.draft.json", _set("model", "retired"))
+    flow = load_flow(GOTHIC)
+
+    answered = client.put(f"{at}/draft", json={"fields": fields})
+
+    assert answered.status_code == 200
+    assert (
+        answered.json()["budget"]["total"]
+        == token_budget(fields, flow.schema, flow).total
+    )
+    assert _held_model(made) == "retired"
+
+
 _WRONG = (
     "assign-flow",
     "assign-sources",
@@ -681,6 +819,7 @@ _WRONG = (
     "draft-images",
     "renders-object",
     "renders-seeds",
+    "model-number",
     "outline-keys",
 )
 
@@ -744,6 +883,12 @@ def _wrong(
             _at(made, "/draft"),
             {"fields": fields, "renders": {"seeds": ["x"]}},
             "the update's renders seeds are not decimal numbers",
+        ),
+        "model-number": (
+            "PUT",
+            _at(made, "/draft"),
+            {"fields": fields, "model": 3},
+            "the update's `model` is not an id",
         ),
         "outline-keys": (
             "PUT",
@@ -1192,6 +1337,9 @@ def _overlap(
         flow: str,
         fields: Mapping[str, Sequence[str]],
         renders: Renders | None = None,
+        *,
+        model: str | None = None,
+        offered: Sequence[str] = (),
     ) -> Path:
         if not threads:
             second = threading.Thread(
@@ -1202,7 +1350,7 @@ def _overlap(
             assert reached.wait(WAIT), (
                 "the second update reached neither lock nor check"
             )
-        return save(run, flow, fields, renders)
+        return save(run, flow, fields, renders, model=model, offered=offered)
 
     client = _client(
         wired,
@@ -1402,6 +1550,9 @@ def test_an_app_given_no_lock_holds_one_of_its_own(
         flow: str,
         fields: Mapping[str, Sequence[str]],
         renders: Renders | None = None,
+        *,
+        model: str | None = None,
+        offered: Sequence[str] = (),
     ) -> Path:
         if not threads:
             second = threading.Thread(target=put, args=("black hair",))
@@ -1409,7 +1560,7 @@ def test_an_app_given_no_lock_holds_one_of_its_own(
             second.start()
             second.join(wait)
             waiting.append(second.is_alive())
-        return save_draft(run, flow, fields, renders)
+        return save_draft(run, flow, fields, renders, model=model, offered=offered)
 
     client = _client(wired, made, tmp_path, seams={"save_draft": write, **seams})
     body = client.get(_at(made)).json()
@@ -2211,6 +2362,70 @@ def test_the_app_refuses_beside_a_video_session(
     with video_hold(made.path.parents[1]):
         assert client.delete(f"{at}/v2/22").status_code == 200
     assert client.get(_at(made)).json()["cancel"] != held
+
+
+def _detailed(
+    wired: Wiring, made: Run, tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> tuple[TestClient, str, Path]:
+    """Return a client, the large view's path of seed 11 and that render's record."""
+    _source(made)
+    _rendered_twice(made, schema, vocabulary)
+    client = _client(wired, made, tmp_path, drafted=False)
+    at = f"/api/c/{COLLECTION}/renders/{made.digest}/{FLOW}/v1/11"
+    return client, at, made.directory(FLOW, "outputs", "001") / "11.render.json"
+
+
+@pytest.mark.spec("ui:model-pick:a-detail-names-the-model-and-its-label")
+def test_a_detail_names_the_model_and_its_label(
+    wired: Wiring, made: Run, tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    client, at, record = _detailed(wired, made, tmp_path, schema, vocabulary)
+    _damage(record, _set("model", "wai-v17"))
+
+    detail = client.get(at).json()
+
+    assert detail["model"] == "wai-v17"
+    assert detail["model_label"] == "WAI-illustrious v17"
+
+
+@pytest.mark.spec("ui:model-pick:a-model-the-flow-no-longer-offers-has-no-label")
+def test_a_detail_of_a_model_the_flow_lacks_has_no_label(
+    wired: Wiring, made: Run, tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    client, at, record = _detailed(wired, made, tmp_path, schema, vocabulary)
+    _damage(record, _set("model", "retired"))
+
+    detail = client.get(at).json()
+
+    assert detail["model"] == "retired"
+    assert detail["model_label"] is None
+
+
+@pytest.mark.spec("ui:model-pick:a-render-with-no-model-names-none")
+@pytest.mark.parametrize("damage", ["no model", "not json"])
+def test_a_render_with_no_model_names_none(
+    wired: Wiring,
+    made: Run,
+    tmp_path: Path,
+    schema: Schema,
+    vocabulary: Vocabulary,
+    damage: str,
+) -> None:
+    client, at, record = _detailed(wired, made, tmp_path, schema, vocabulary)
+    whole = client.get(at).json()
+    if damage == "no model":
+        _damage(record, _drop("model"))
+    else:
+        record.write_text("not json")
+
+    detail = client.get(at).json()
+
+    assert (detail["model"], detail["model_label"]) == (None, None)
+    assert {
+        **detail,
+        "model": whole["model"],
+        "model_label": whole["model_label"],
+    } == whole
 
 
 CLIP = b"0123456789"

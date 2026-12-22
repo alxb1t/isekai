@@ -1,6 +1,6 @@
 {
   "flow": "summon-vivid-anime-wai",
-  "manifest_version": 5,
+  "manifest_version": 6,
   "inputs": [
     "photo",
     "sheet"
@@ -93,5 +93,16 @@
       "sha256": "f872d837d3c90ed2e05227bed711af5671a6fd1c9f7d7e91c911a61f155e99da"
     }
   ],
+  "model_choices": [
+    {
+      "id": "wai-v17",
+      "label": "WAI-illustrious v17"
+    }
+  ],
+  "draft": {
+    "replace": {},
+    "add": {},
+    "drop": {}
+  },
   "tagger": true
 }

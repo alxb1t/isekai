@@ -211,6 +211,8 @@ class RenderDetail(TypedDict):
     count: int | None
     seeds: list[str]
     damaged: str | None
+    model: str | None
+    model_label: str | None
     bakes: list[Bake]
     videos: list[ListedVideo]
     compare: int | None
@@ -310,6 +312,13 @@ class Drafted(TypedDict):
     version: int
 
 
+class ModelChoice(TypedDict):
+    """One model a flow offers, as Review's select lists it."""
+
+    id: str
+    label: str
+
+
 class InputDetail(TypedDict):
     """One input of a flow as the review shows it."""
 
@@ -326,6 +335,8 @@ class InputDetail(TypedDict):
     tags: list[OfferedTag] | None
     fields: dict[str, list[str]]
     renders: Renders
+    models: list[ModelChoice]
+    model: str | None
     revision: Revision | None
     drafted: Drafted | None
     readonly: bool

@@ -179,6 +179,11 @@ def _approved_renders(approval: Path) -> Renders:
     return renders_of(approval, read(approval, APPROVED_FILE, remedy=remedy), remedy)
 
 
+def _approved_model(approval: Path) -> str | None:
+    """Return the model id an approval names, or None where it names none."""
+    return read(approval, APPROVED_FILE, remedy=_repair(approval)).get("model")
+
+
 def _repair(approval: Path) -> str:
     """Return the remedy a damaged approval names: only a hand repairs one."""
     return f"restore it in {approval} by hand"
@@ -226,7 +231,9 @@ def prompt_artifact(run: Run, flow: Flow, schema: Schema) -> Path:
     try:
         # No command rewrites an approval, so deleting it loses the human's work.
         body = read(source, APPROVED_FILE, remedy=f"restore it in {source} by hand")
-        positive, negative = assemble(body["fields"], schema.names, flow)
+        positive, negative = assemble(
+            body["fields"], schema.names, flow, body.get("model")
+        )
         edited = bool(body["producer"].get("edited"))
         sheet = body["sheet"]
         # Read here and thrown away, for the reason the whole stage is here: the
@@ -381,10 +388,14 @@ def build_graph(
     image_name: str | None,
     prompt: Mapping[str, Any],
     seed: int,
+    *,
+    model: str | None = None,
 ) -> Workflow:
     """Return the graph to submit: the flow's own, with its dials and this seed.
 
-    The dials come from the manifest and not from the graph file.
+    The choice `model` names, or the first, sets its checkpoint, its LoRA and its
+    dials over the flow's; a choice naming none of them leaves the graph the
+    flow's own. The dials come from the manifest and not from the graph file.
     `summon-anime-wai`'s graph carries cfg 7 and identity strength 0.5; the
     measured configuration is
     5 and 0.8, and a render that used the file's values would be a configuration
@@ -393,11 +404,12 @@ def build_graph(
     **Every patch below is conditional on the flow declaring the role.**
     `load_flow` has already refused a flow missing one of the four required ones,
     so those four always land; a flow without a photograph, an identity adapter, a
-    pose preprocessor or a hires pass renders rather than raising on a rented
-    machine.
+    pose preprocessor, a hires pass or a grid snap renders rather than raising on
+    a rented machine.
     """
+    choice = flow.choice(model)
     graph = flow.graph()
-    dials = flow.dials
+    dials = {**flow.dials, **choice.dials}
     width, height = photo_resolution(photo)
 
     def patch(role: str, **values: object) -> None:
@@ -412,6 +424,16 @@ def build_graph(
 
     if image_name is not None:
         patch("photo", image=image_name)
+    if choice.checkpoint is not None:
+        patch("checkpoint", ckpt_name=choice.checkpoint)
+    if choice.lora is not None:
+        strength = choice.lora.strength
+        patch(
+            "lora",
+            lora_name=choice.lora.name,
+            strength_model=strength,
+            strength_clip=strength,
+        )
     patch("positive", text=prompt["positive"])
     patch("negative", text=prompt["negative"])
     patch("latent", width=width, height=height)
@@ -419,9 +441,9 @@ def build_graph(
     patch("sampler", seed=seed, **{dial: dials[dial] for dial in SAMPLER_DIALS})
 
     # Each guard below reads a dial that only a flow with that role declares --
-    # an identity adapter, a pose preprocessor, a clip skip, a hires pass. So the
-    # role check happens *before* the lookup, not inside `patch`: an argument is
-    # evaluated whether or not the call does anything with it.
+    # an identity adapter, a pose preprocessor, a clip skip, a hires pass, a grid
+    # snap. So the role check happens *before* the lookup, not inside `patch`: an
+    # argument is evaluated whether or not the call does anything with it.
     if "identity" in flow.nodes:
         patch(
             "identity",
@@ -433,7 +455,7 @@ def build_graph(
     if "clip_skip" in flow.nodes:
         patch("clip_skip", stop_at_clip_layer=dials["clip_skip"])
     if "hires_resize" in flow.nodes:
-        patch("hires_resize", **_hires_target(flow, width, height))
+        patch("hires_resize", **_hires_target(flow, dials, width, height))
     if "hires_sampler" in flow.nodes:
         patch(
             "hires_sampler",
@@ -442,12 +464,21 @@ def build_graph(
             denoise=dials["hires_denoise"],
             **{dial: dials[dial] for dial in SECOND_PASS_DIALS},
         )
+    if "grid_down" in flow.nodes:
+        patch(
+            "grid_down",
+            **_grid_target(flow, dials, width, height),
+            upscale_method=dials["grid_method"],
+        )
+        patch("grid_up", width=width, height=height)
     return graph
 
 
-def _hires_target(flow: Flow, width: int, height: int) -> dict[str, int]:
-    """Return the hires pass's canvas, refusing one the VAE cannot encode."""
-    scale = flow.dials["hires_scale"]
+def _hires_target(
+    flow: Flow, dials: Mapping[str, Any], width: int, height: int
+) -> dict[str, int]:
+    """Return the hires pass's canvas at `dials`, refusing one the VAE cannot encode."""
+    scale = dials["hires_scale"]
     scaled = {"width": round(width * scale), "height": round(height * scale)}
     # SDXL's VAE needs a multiple of 8. 1.5x of a /64 canvas always is, and this
     # asserts it rather than trusting it.
@@ -458,6 +489,40 @@ def _hires_target(flow: Flow, width: int, height: int) -> dict[str, int]:
             "new flow identifier"
         )
     return scaled
+
+
+# The methods ComfyUI's `ImageScale` offers, by its own names.
+GRID_METHODS = ("nearest-exact", "bilinear", "area", "bicubic", "lanczos")
+
+
+def _grid_target(
+    flow: Flow, dials: Mapping[str, Any], width: int, height: int
+) -> dict[str, int]:
+    """Return the grid's canvas at `dials`, refusing an uneven cell or a bad method.
+
+    e.g. a 1344x1024 canvas at cell 8 -> 168x128. A cell that does not divide a
+    side would round its blocks unevenly, so it is refused.
+    """
+    cell, method = dials["grid_cell"], dials["grid_method"]
+    if (
+        isinstance(cell, bool)
+        or not isinstance(cell, int)
+        or cell < 1
+        or width % cell
+        or height % cell
+    ):
+        raise Refusal(
+            f"flow {flow.id}: a grid cell of {cell!r} does not divide the canvas "
+            f"{width}x{height} into whole cells; set `grid_cell` to a positive "
+            "whole number dividing both sides, under a new flow identifier"
+        )
+    if method not in GRID_METHODS:
+        raise Refusal(
+            f"flow {flow.id}: `grid_method` {method!r} is not a method the scaler "
+            f"offers, which are {', '.join(GRID_METHODS)}; set one, under a new "
+            "flow identifier"
+        )
+    return {"width": width // cell, "height": height // cell}
 
 
 def render(
@@ -513,8 +578,10 @@ def render(
     # manifest declaring the photograph on one side alone never loads, so this
     # gate and that one cannot disagree about the same run.
     try:
-        # Before the upload and any seed, so a report that fails costs no render
-        # and sends no photograph: a photograph leaves only to be rendered.
+        # Before the upload and any seed, so a model the flow lacks or a report
+        # that fails costs no render and sends no photograph: a photograph
+        # leaves only to be rendered.
+        model = flow.choice(_approved_model(approval)).id
         ran_on = runtime()
         # The run's copy is only read: its bytes are the run's id (D16).
         image_name = (
@@ -542,7 +609,7 @@ def render(
         # unreadable photograph header, and a refusal this stage does not record
         # leaves resume nothing on disk to reason about.
         try:
-            graph = build_graph(flow, run.photo, image_name, prompt, seed)
+            graph = build_graph(flow, run.photo, image_name, prompt, seed, model=model)
             started = clock()
             body = submit_and_wait(client, graph, poll, deadline)
             took = round(clock() - started, 1)
@@ -561,6 +628,7 @@ def render(
             },
             "flow": flow.id,
             "flow_digest": flow.digest,
+            "model": model,
             "seed": seed,
             "sheet": sheet,
             "graph_sha256": graph_digest(graph),
