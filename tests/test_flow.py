@@ -8,7 +8,7 @@ renders.
 
 import json
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -455,6 +455,55 @@ def test_a_role_naming_a_node_the_graph_does_not_carry_is_refused(
 
     assert "sampler -> 9999" in str(refused.value)
     assert GRAPH_NAME in str(refused.value)
+
+
+GRID_NODES = {"grid_down": "32", "grid_up": "22"}
+GRID_DIALS = {"grid_cell": 8, "grid_method": "area"}
+
+
+def _gridded(
+    tmp_path: Path, roles: Mapping[str, str], dials: Mapping[str, object]
+) -> Path:
+    """Return a scratch flows root whose identity flow adds `roles` and `dials`."""
+    root = _scratch(tmp_path)
+    manifest = root / "summon-anime-wai" / MANIFEST_NAME
+    document = json.loads(manifest.read_text())
+    document["nodes"].update(roles)
+    document["dials"].update(dials)
+    manifest.write_text(json.dumps(document))
+    return root
+
+
+@pytest.mark.spec("image-generation:grid:a-grid-role-costs-its-dials")
+@pytest.mark.parametrize("dial", sorted(GRID_DIALS))
+def test_a_grid_role_costs_its_dials(tmp_path: Path, dial: str) -> None:
+    lacking = {name: value for name, value in GRID_DIALS.items() if name != dial}
+    root = _gridded(tmp_path / "lacking", GRID_NODES, lacking)
+
+    with pytest.raises(Refusal) as refused:
+        load_flow("summon-anime-wai", root)
+
+    assert f"`dials` declares no {dial}," in str(refused.value)
+    whole = _gridded(tmp_path / "whole", GRID_NODES, GRID_DIALS)
+    assert load_flow("summon-anime-wai", whole).dials[dial] == GRID_DIALS[dial]
+
+
+@pytest.mark.spec("image-generation:grid:one-grid-role-without-the-other-is-refused")
+@pytest.mark.parametrize("role", sorted(GRID_NODES))
+def test_a_flow_declaring_one_grid_role_without_the_other_is_refused(
+    tmp_path: Path, role: str
+) -> None:
+    (missing,) = (name for name in GRID_NODES if name != role)
+    alone = _gridded(tmp_path / "alone", {role: GRID_NODES[role]}, GRID_DIALS)
+
+    with pytest.raises(Refusal) as refused:
+        load_flow("summon-anime-wai", alone)
+
+    assert str(refused.value).startswith(f"summon-anime-wai/{MANIFEST_NAME}:")
+    assert f"no {missing!r}" in str(refused.value)
+    both = _gridded(tmp_path / "both", GRID_NODES, GRID_DIALS)
+    loaded = load_flow("summon-anime-wai", both)
+    assert {name: loaded.node(name) for name in GRID_NODES} == GRID_NODES
 
 
 @pytest.mark.spec("cli:manifest:every-tracked-role-resolves")

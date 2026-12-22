@@ -4,28 +4,28 @@ The phases: the grid roles and their patch, the checkpoint in the models manifes
 
 ## Progress
 
-- [ ] 1 — the roles `grid_down` and `grid_up`, their dials, patched from the photograph's size · hard
+- [x] 1 — the roles `grid_down` and `grid_up`, their dials, patched from the photograph's size · hard
 - [ ] 2 — Nova Pixels in the models manifest and its deriver, the image record re-derived, `boot_s` 600 · moderate
 - [ ] 3 — the flow `summon-pixel-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub · moderate
 - [ ] 4 — the documents: the guide, the operator's pages · moderate
 
 ## 1 — the roles `grid_down` and `grid_up`, their dials, patched from the photograph's size
 
-- [ ] 1.1 **HALT CHECK** The foundation holds the choices `style-models` built.
+- [x] 1.1 **HALT CHECK** The foundation holds the choices `style-models` built.
   Verify: `git grep -c choice_ids -- isekai/foundation/flow.py` exits `0`.
-- [ ] 1.2 **HALT CHECK** The render patches a choice's checkpoint.
+- [x] 1.2 **HALT CHECK** The render patches a choice's checkpoint.
   Verify: `git grep -c ckpt_name -- isekai/pipeline/generate.py` exits `0`.
-- [ ] 1.3 **HALT CHECK** No flow and no module names a grid role yet.
+- [x] 1.3 **HALT CHECK** No flow and no module names a grid role yet.
   Verify: `git grep -c grid_down -- flows isekai` exits `1` and prints nothing.
-- [ ] 1.4 In `isekai/foundation/flow.py` add `GRID_ROLES` and the `ROLE_DIALS` entries of [D20](design.md#d20), and refuse at load a flow declaring one grid role without the other, naming the flow and the missing role.
+- [x] 1.4 In `isekai/foundation/flow.py` add `GRID_ROLES` and the `ROLE_DIALS` entries of [D20](design.md#d20), and refuse at load a flow declaring one grid role without the other, naming the flow and the missing role.
   Add to `tests/test_flow.py` `test_a_grid_role_costs_its_dials`, a row per dial, and `test_a_flow_declaring_one_grid_role_without_the_other_is_refused`, binding `image-generation:grid:a-grid-role-costs-its-dials` and `image-generation:grid:one-grid-role-without-the-other-is-refused`.
   Verify: `uv run pytest tests/test_flow.py -k "grid_role"` exits `0`.
-- [ ] 1.5 In `isekai/pipeline/generate.py` add `GRID_METHODS` and `_grid_target` beside `_hires_target`, and patch `grid_down` and `grid_up` in `build_graph` as [D21](design.md#d21) says, each only where the flow declares the role.
+- [x] 1.5 In `isekai/pipeline/generate.py` add `GRID_METHODS` and `_grid_target` beside `_hires_target`, and patch `grid_down` and `grid_up` in `build_graph` as [D21](design.md#d21) says, each only where the flow declares the role.
   Add `_grid_flow` of [D26](design.md#d26) to `tests/test_generate.py`.
   Verify: `git grep -c -w GRID_METHODS -- isekai/pipeline/generate.py` exits `0`.
-- [ ] 1.6 Add to `tests/test_generate.py`, over `_grid_flow`, `test_the_grid_is_patched_from_the_photographs_size`, `test_a_cell_that_does_not_divide_the_canvas_is_refused`, `test_a_grid_method_the_scaler_lacks_is_refused` and `test_a_flow_with_no_grid_nodes_builds_as_it_did`, which leaves the placeholder sizes of its `ImageScale` nodes as the graph holds them, binding `image-generation:grid:the-grid-is-patched-from-the-photographs-size`, `image-generation:grid:a-cell-that-does-not-divide-the-canvas-is-refused`, `image-generation:grid:a-method-the-scaler-lacks-is-refused` and `image-generation:grid:a-flow-with-no-grid-roles-builds-as-it-did`.
+- [x] 1.6 Add to `tests/test_generate.py`, over `_grid_flow`, `test_the_grid_is_patched_from_the_photographs_size`, `test_a_cell_that_does_not_divide_the_canvas_is_refused`, `test_a_grid_method_the_scaler_lacks_is_refused` and `test_a_flow_with_no_grid_nodes_builds_as_it_did`, which leaves the placeholder sizes of its `ImageScale` nodes as the graph holds them, binding `image-generation:grid:the-grid-is-patched-from-the-photographs-size`, `image-generation:grid:a-cell-that-does-not-divide-the-canvas-is-refused`, `image-generation:grid:a-method-the-scaler-lacks-is-refused` and `image-generation:grid:a-flow-with-no-grid-roles-builds-as-it-did`.
   Verify: `uv run pytest tests/test_generate.py -k "grid_is_patched or cell_that_does_not_divide or method_the_scaler_lacks or no_grid_nodes"` exits `0`.
-- [ ] 1.7 No flow moved: the tracked flows are the bytes they were on `main`.
+- [x] 1.7 No flow moved: the tracked flows are the bytes they were on `main`.
   Verify: `git log --no-merges --format=%h --diff-filter=MD --grep='(0215-pixel-flow)' -- flows` prints nothing.
 
 ## 2 — Nova Pixels in the models manifest and its deriver, the image record re-derived, `boot_s` 600

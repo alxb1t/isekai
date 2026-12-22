@@ -3,9 +3,9 @@
 ### Requirement: A checkpoint a choice names has two pinned sources and its digest
 
 The system SHALL declare in the models manifest the checkpoint of each flow's model choice that names one beyond the
-base's, each with two sources at pinned revisions, its digest and its size. A source that is not at a pinned revision, or
-an entry with fewer than two sources, SHALL fail the suite, and a checkpoint beyond the base that no flow's choice names
-SHALL fail it too.
+base's, each with two sources at pinned revisions, its digest and its size. A source that is not at a pinned revision,
+or an entry with fewer than two sources, SHALL fail the suite, and a checkpoint beyond the base that no flow's choice
+names SHALL fail it too.
 
 A choice's checkpoint is fetched by the pod at boot from this manifest and from no other place, so an entry with one
 source is a render that fails when that mirror goes. The digest is the one the checkpoint's publisher lists, read from

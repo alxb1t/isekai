@@ -45,6 +45,8 @@ its new digest.
 - The large view's side panel names the render's model under its heading, by label, else id, else no line (0214 D28).
 - The design spec's Review and large view, the data-flow page and the README say where the model is picked and read
   (0214 D14).
+- A flow may declare the grid roles `grid_down` and `grid_up`, both or neither; a render scales the decode down to the
+  canvas over `grid_cell` by `grid_method` and back up, and refuses an uneven cell or an unknown method (0215 D20, D21).
 
 ## [0.95.0] - 2026-12-17
 

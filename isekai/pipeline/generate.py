@@ -404,8 +404,8 @@ def build_graph(
     **Every patch below is conditional on the flow declaring the role.**
     `load_flow` has already refused a flow missing one of the four required ones,
     so those four always land; a flow without a photograph, an identity adapter, a
-    pose preprocessor or a hires pass renders rather than raising on a rented
-    machine.
+    pose preprocessor, a hires pass or a grid snap renders rather than raising on
+    a rented machine.
     """
     choice = flow.choice(model)
     graph = flow.graph()
@@ -441,9 +441,9 @@ def build_graph(
     patch("sampler", seed=seed, **{dial: dials[dial] for dial in SAMPLER_DIALS})
 
     # Each guard below reads a dial that only a flow with that role declares --
-    # an identity adapter, a pose preprocessor, a clip skip, a hires pass. So the
-    # role check happens *before* the lookup, not inside `patch`: an argument is
-    # evaluated whether or not the call does anything with it.
+    # an identity adapter, a pose preprocessor, a clip skip, a hires pass, a grid
+    # snap. So the role check happens *before* the lookup, not inside `patch`: an
+    # argument is evaluated whether or not the call does anything with it.
     if "identity" in flow.nodes:
         patch(
             "identity",
@@ -464,6 +464,13 @@ def build_graph(
             denoise=dials["hires_denoise"],
             **{dial: dials[dial] for dial in SECOND_PASS_DIALS},
         )
+    if "grid_down" in flow.nodes:
+        patch(
+            "grid_down",
+            **_grid_target(flow, dials, width, height),
+            upscale_method=dials["grid_method"],
+        )
+        patch("grid_up", width=width, height=height)
     return graph
 
 
@@ -482,6 +489,40 @@ def _hires_target(
             "new flow identifier"
         )
     return scaled
+
+
+# The methods ComfyUI's `ImageScale` offers, by its own names.
+GRID_METHODS = ("nearest-exact", "bilinear", "area", "bicubic", "lanczos")
+
+
+def _grid_target(
+    flow: Flow, dials: Mapping[str, Any], width: int, height: int
+) -> dict[str, int]:
+    """Return the grid's canvas at `dials`, refusing an uneven cell or a bad method.
+
+    e.g. a 1344x1024 canvas at cell 8 -> 168x128. A cell that does not divide a
+    side would round its blocks unevenly, so it is refused.
+    """
+    cell, method = dials["grid_cell"], dials["grid_method"]
+    if (
+        isinstance(cell, bool)
+        or not isinstance(cell, int)
+        or cell < 1
+        or width % cell
+        or height % cell
+    ):
+        raise Refusal(
+            f"flow {flow.id}: a grid cell of {cell!r} does not divide the canvas "
+            f"{width}x{height} into whole cells; set `grid_cell` to a positive "
+            "whole number dividing both sides, under a new flow identifier"
+        )
+    if method not in GRID_METHODS:
+        raise Refusal(
+            f"flow {flow.id}: `grid_method` {method!r} is not a method the scaler "
+            f"offers, which are {', '.join(GRID_METHODS)}; set one, under a new "
+            "flow identifier"
+        )
+    return {"width": width // cell, "height": height // cell}
 
 
 def render(

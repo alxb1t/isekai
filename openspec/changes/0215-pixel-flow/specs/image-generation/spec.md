@@ -59,8 +59,8 @@ rather than rounded.
 
 ### Requirement: A pixel flow is the vivid flow's face chain on its own checkpoint, snapped to a grid
 
-The system SHALL hold `summon-pixel-ill` equal to `summon-vivid-anime-wai` but for its look: the schema byte for byte; the
-graph equal once the hires nodes, the two grid nodes, the checkpoint's file name and the save node's source are set
+The system SHALL hold `summon-pixel-ill` equal to `summon-vivid-anime-wai` but for its look: the schema byte for byte;
+the graph equal once the hires nodes, the two grid nodes, the checkpoint's file name and the save node's source are set
 aside; and the manifest equal once the identifier, `ip_weight`, the nodes, the dials, the models, the prompt's prefix,
 trailer and negative, and the model choices are set aside. A difference anywhere else SHALL fail the suite naming the
 file. The flow SHALL declare no hires role and the dials of none, SHALL offer one choice, `nova`, naming its checkpoint,
@@ -70,8 +70,8 @@ and SHALL hold the checkpoint in its `models` and neither the base checkpoint no
 summon-vivid-anime-wai ─▶ no hires pass, a grid snap after the decode, its own checkpoint ─▶ summon-pixel-ill
 ```
 
-The prototype's hires pass smeared the grid, and a snap after the decode squares the pixels. The face chain, the pose and
-the sampler stay the vivid flow's, so what differs is the look and nothing else
+The prototype's hires pass smeared the grid, and a snap after the decode squares the pixels. The face chain, the pose
+and the sampler stay the vivid flow's, so what differs is the look and nothing else
 ([D15](../../../docs/decisions.md#d15--a-flow-is-named-for-what-it-is)).
 
 #### Scenario: its schema equals the vivid flow's
