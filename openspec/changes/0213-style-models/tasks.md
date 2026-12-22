@@ -10,7 +10,7 @@ The phases: the manifest's choices, the draft and approval, the render, the mode
 - [x] 4 — the two gothic LoRAs in the models manifest and its deriver, `LoraLoader` classified, the image record re-derived · moderate
 - [x] 5 — the flow `summon-gothic-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub · moderate
 - [x] 6 — the card 0000·U1 · moderate
-- [ ] 7 — the documents: D79, the amended decisions, the guide, the pins page, the operator's pages · moderate
+- [x] 7 — the documents: D79, the amended decisions, the guide, the pins page, the operator's pages · moderate
 
 ## 1 — manifest 6: `model_choices` and `draft`, their refusals, the six flows re-pinned with one choice each
 
@@ -99,13 +99,13 @@ The phases: the manifest's choices, the draft and approval, the render, the mode
 
 ## 7 — the documents: D79, the amended decisions, the guide, the pins page, the operator's pages
 
-- [ ] 7.1 In `docs/decisions.md` add D79, `A flow offers models and the approval picks one`, under `## Flows` after D46, and amend [D8](../../../docs/decisions.md#d8--the-base), [D12](../../../docs/decisions.md#d12--the-flow-owns-the-prompts-fixed-words), [D14](../../../docs/decisions.md#d14--a-flow-is-one-flat-directory), [D15](../../../docs/decisions.md#d15--a-flow-is-named-for-what-it-is) and [D29](../../../docs/decisions.md#d29--what-summon-preserves) as [D12](design.md#d12) says, each where it lives.
+- [x] 7.1 In `docs/decisions.md` add D79, `A flow offers models and the approval picks one`, under `## Flows` after D46, and amend [D8](../../../docs/decisions.md#d8--the-base), [D12](../../../docs/decisions.md#d12--the-flow-owns-the-prompts-fixed-words), [D14](../../../docs/decisions.md#d14--a-flow-is-one-flat-directory), [D15](../../../docs/decisions.md#d15--a-flow-is-named-for-what-it-is) and [D29](../../../docs/decisions.md#d29--what-summon-preserves) as [D12](design.md#d12) says, each where it lives.
   Verify: `grep -c '^### D79 · A flow offers models and the approval picks one' docs/decisions.md` prints `1`.
-- [ ] 7.2 In `docs/pins.md` make the bullet `A flow.` say `a model added to a flow` is a re-pin of that flow, named in the changelog, and another look is a new flow.
+- [x] 7.2 In `docs/pins.md` make the bullet `A flow.` say `a model added to a flow` is a re-pin of that flow, named in the changelog, and another look is a new flow.
   Verify: `git grep -c "model added" -- docs/pins.md` prints `docs/pins.md:1`.
-- [ ] 7.3 In `AGENTS.md` add `summon-gothic-ill` to the paragraph that lists the flows, as a gothic look behind a LoRA.
+- [x] 7.3 In `AGENTS.md` add `summon-gothic-ill` to the paragraph that lists the flows, as a gothic look behind a LoRA.
   Verify: `git grep -c summon-gothic-ill -- AGENTS.md` prints `AGENTS.md:1`.
-- [ ] 7.4 In `docs/data-flow.md` say where a draft's rules, its `model` and the render's `model` are read, beside the paragraph on `renders`; in `README.md` add `flows/summon-gothic-ill/` to the tree and say the draft's file sets the model.
+- [x] 7.4 In `docs/data-flow.md` say where a draft's rules, its `model` and the render's `model` are read, beside the paragraph on `renders`; in `README.md` add `flows/summon-gothic-ill/` to the tree and say the draft's file sets the model.
   Verify: `git grep -c -F summon-gothic-ill -- README.md` prints `README.md:1`.
-- [ ] 7.5 The frozen files stay as they were.
+- [x] 7.5 The frozen files stay as they were.
   Verify: `git diff --exit-code main -- Dockerfile image isekai/boundary/pod_start.py gpunit.toml` exits `0`.

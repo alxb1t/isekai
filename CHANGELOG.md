@@ -35,6 +35,9 @@ its new digest.
   (0213 D10, D11, D13).
 - The card 0000·U1 is paid: `AGENTS.md` and the two metric scripts name `.factory/`, the backlog metric counts every
   card file under `.factory/debt/`, the metrics records name no folder, and `.gitignore` drops `.minions/` (0213 D25).
+- The decisions say so: D79 is new, and D8, D12, D14, D15 and D29 are amended; the pins page counts a model added to a
+  flow as a re-pin, and the guide, the data-flow page and the README name the gothic flow and where the model is read
+  (0213 D12).
 
 ## [0.95.0] - 2026-12-17
 
