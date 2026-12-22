@@ -94,13 +94,13 @@ class ReviewRoutes:
         if latest_artifact(one.directory(SHEETS)) is not None:
             # Opening a sheet takes its draft through the stage that owns it (D5);
             # `review` writes nothing where a draft or an approval is there.
-            review(one.run, one.flow.id)
+            review(one.run, one.flow.id, rules=one.flow.draft)
         draft = one.draft()
         approved = one.approved()
         state = review_state(one.directory(REVIEW))
         fields: dict[str, list[str]] = {}
         renders = ONE_RENDER
-        revision = drafted = None
+        revision = drafted = model = None
         if state == "approved" and approved is not None:
             # No command rewrites an approved sheet: `review` copies it and
             # refuses the same damage, so only a hand repairs it.
@@ -110,6 +110,7 @@ class ReviewRoutes:
             renders = renders_of(approved, body, remedy)
             revision = _revision(one, body, renders)
             drafted = _drafted(one, approved, body, remedy)
+            model = body.get("model")
         elif draft is not None:
             remedy = _remedy(one, "review")
             body = read(draft, DRAFT_FILE)
@@ -117,7 +118,8 @@ class ReviewRoutes:
             renders = renders_of(draft, body, remedy)
             revision = _revision(one, body, renders)
             drafted = _drafted(one, draft, body, remedy)
-        budget = token_budget(fields, one.flow.schema, one.flow)
+            model = body.get("model")
+        budget = token_budget(fields, one.flow.schema, one.flow, model)
         caption = latest_artifact(photo_of(one.run, CAPTIONS))
         width, height = _dimensions(one.run)
         return {
@@ -214,7 +216,8 @@ class ReviewRoutes:
                 )
             self.surface.precondition(one, payload)
             written = self.surface.save_draft(one.run, one.flow.id, fields, renders)
-        budget = token_budget(fields, one.flow.schema, one.flow)
+        model = read(written, DRAFT_FILE).get("model")
+        budget = token_budget(fields, one.flow.schema, one.flow, model)
         return {
             "draft": written.name,
             "saved": _saved(written),

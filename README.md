@@ -162,7 +162,7 @@ python -m isekai discard .data/runs/<run>/summon-anime-wai/outputs/001/184026673
 ```
 
 `isekai draft --flow` takes image paths and checks every one before it writes: each run's flow gets a
-draft, or none does. A waiting draft with edits of its own refuses, and one equal to its sheet is replaced.
+draft, or none does. A waiting draft with edits of its own, or one naming a model, refuses, and one equal to its sheet is replaced.
 A flow with no sheet is assigned and filled from the photograph's tags first. Approval refuses a revision
 that would only re-render images that exist.
 
@@ -495,6 +495,7 @@ isekai/
 ├── flows/summon-flat-anime-wai/ # summon's files with InstantID ending early and a flat prompt, held equal by a test
 ├── flows/summon-semireal-anime-wai/ # flat's files with summon's whole prompt, held equal by a test
 ├── flows/summon-vivid-anime-wai/ # flat's files with summon's trailer and a negative against muted colour
+├── flows/summon-gothic-ill/   # the semireal flow's graph behind a LoRA; the draft's file sets the model
 ├── edits/tattoo-wai/          # one edit: flat, `edit.json` and `graph.json`, pinned by its digest
 ├── videos/loop-wan/           # one video recipe: `video.json` and `graph.json`, pinned; `motions.json`, not pinned
 ├── videos/oneway-wan/         # the one-way recipe, in loop-wan's form: a clip that ends where its motion does

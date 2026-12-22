@@ -20,7 +20,13 @@ from isekai.foundation.artifacts import (
     require,
 )
 from isekai.foundation.atomic_write import write_atomically
-from isekai.foundation.flow import OUTPUT_SUFFIX, Schema
+from isekai.foundation.flow import (
+    NO_RULES,
+    OUTPUT_SUFFIX,
+    DraftRules,
+    Schema,
+    apply_rules,
+)
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
     APPROVED,
@@ -58,13 +64,16 @@ from isekai.pipeline.review.records import (
 )
 
 
-def review(run: Run, flow: str, *, new_version: bool = False) -> Path | None:
+def review(
+    run: Run, flow: str, *, new_version: bool = False, rules: DraftRules = NO_RULES
+) -> Path | None:
     """Copy `flow`'s sheet into the review directory as an editable draft.
 
-    The highest sheet is what is copied, and the copy records which version that
-    was. Where an approved copy already exists, the new draft is written from
-    *it* rather than from the sheet -- a correction starts from the last thing
-    the operator agreed with, not from the machine's first attempt -- and the
+    The highest sheet is what is copied, with `rules` applied to its fields, and
+    the copy records which version that was. Where an approved copy already
+    exists, the new draft is written from *it* rather than from the sheet, its
+    model and fields as they are -- a correction starts from the last thing the
+    operator agreed with, not from the machine's first attempt -- and the
     approved copy is left exactly as it was.
 
     Returns the draft's path, or None when there is nothing to do -- which is
@@ -98,16 +107,18 @@ def review(run: Run, flow: str, *, new_version: bool = False) -> Path | None:
             carried,
             carried["sheet"],
             renders=carried.get("renders"),
+            model=carried.get("model"),
         )
     copied = sheets / artifact_name(source_sheet)
-    carried = read(copied, SHEET_FILE)
+    body = read(copied, SHEET_FILE)
     remedy = (
         f"run `{stage_command(run, 'sheet', flow, options=NEW_VERSION)}`, "
         f"then {_again(run, flow)}"
     )
-    require(copied, carried, "vocabulary", dict, remedy)
-    require(copied, carried, "fields", dict, remedy)
-    return _write_draft(run, flow, source_sheet, SHEETS, carried, source_sheet)
+    require(copied, body, "vocabulary", dict, remedy)
+    require(copied, body, "fields", dict, remedy)
+    ruled: Sheet = {**body, "fields": apply_rules(body["fields"], rules)}
+    return _write_draft(run, flow, source_sheet, SHEETS, ruled, source_sheet)
 
 
 def revise(run: Run, flow: str, version: int, seed: int) -> Path:
@@ -131,6 +142,7 @@ def revise(run: Run, flow: str, version: int, seed: int) -> Path:
         renders=renders,
         version=_waiting_number(run, flow),
         image={"flow": flow, "version": version, "seed": seed},
+        model=carried.get("model"),
     )
 
 
@@ -145,12 +157,15 @@ def draft_from(
     version: int | None,
     schema: Schema,
     seed: int | None = None,
+    *,
+    rules: DraftRules = NO_RULES,
 ) -> Path:
     """Write `flow`'s draft from `source`'s approval `version`, else its newest.
 
     Each field of `schema` the approval holds is the approval's; every other is
-    `flow`'s newest sheet's, as are the records the fields came through. The
-    draft names neither `source` nor its approval. `seed` names the image of that
+    `flow`'s newest sheet's, as are the records the fields came through; then
+    `rules` apply. The draft names neither `source`, its approval nor its model,
+    which means nothing to `flow`. `seed` names the image of that
     approval the draft is written from, copied to the draft's `source_copy` and
     listed as its one render, and refuses as `drafting_approval` refuses; with no
     `seed`, the renders are the approval's seeds, as `copied_renders` lists them.
@@ -170,7 +185,9 @@ def draft_from(
     body = drafting_sheet(run, flow, sheet_version)
     _refuse_edited(run, flow)
     merged = {**body["fields"], **carried["fields"]}
-    fields = {name: list(merged[name]) for name in schema.names if name in merged}
+    fields = apply_rules(
+        {name: merged[name] for name in schema.names if name in merged}, rules
+    )
     number = _waiting_number(run, flow) or next_version(run.directory(flow, REVIEW))
     if seed is not None:
         image = render_image(group_of(run, source, approval), seed, OUTPUT_SUFFIX)
@@ -300,11 +317,14 @@ def _edited(run: Run, flow: str, draft: Path, remedy: str) -> bool:
 
     Its fields differ from the sheet it records, as approval says, or it renders
     anything but one drawn seed: a count or seeds set in Review, or the seed a
-    revision lists. A draft taken from a sheet does neither.
+    revision lists, or it names a `model`: a pick no sheet holds. A draft taken
+    from a sheet does none of these.
     """
     body = read(draft, DRAFT_FILE, remedy=remedy)
     require(draft, body, "sheet", int, remedy)
     require(draft, body, "fields", dict, remedy)
+    if body.get("model") is not None:
+        return True
     if renders_of(draft, body, remedy) != ONE_RENDER:
         return True
     return _differs(body["fields"], draft, sheet_of(run, flow, body["sheet"]), remedy)

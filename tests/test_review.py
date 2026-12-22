@@ -23,7 +23,14 @@ from isekai.foundation.artifacts import (
     read,
     renders_of,
 )
-from isekai.foundation.flow import Flow, Schema, assemble, load_flow
+from isekai.foundation.flow import (
+    Choice,
+    DraftRules,
+    Flow,
+    Schema,
+    assemble,
+    load_flow,
+)
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
     NEW_VERSION,
@@ -924,6 +931,248 @@ def test_draft_update_refuses_when_there_is_no_draft(
     assert snapshot(run.path) == before
 
 
+# --- the model a draft carries ------------------------------------------------
+
+OFFERED = ("wai-v17", "styled")
+
+
+def _offering(flow: Flow, trailer: str = "gothic, dark") -> Flow:
+    """Return `flow` offering its own choice, then `styled`, trailed by `trailer`."""
+    styled = Choice("styled", "Styled", None, None, {"trailer": trailer}, {})
+    return replace(flow, model_choices=(*flow.model_choices, styled))
+
+
+def _fields_of(draft: Path) -> dict[str, list[str]]:
+    """Return a draft's fields, as an update sends them."""
+    return {
+        name: list(tags) for name, tags in read(draft, DRAFT_FILE)["fields"].items()
+    }
+
+
+@pytest.mark.spec("review:model:an-update-names-the-model")
+def test_an_update_names_the_model(run: Run) -> None:
+    draft = review(run, FLOW)
+    assert draft is not None
+
+    save_draft(run, FLOW, _fields_of(draft), model="styled", offered=OFFERED)
+    assert read(draft, DRAFT_FILE).get("model") == "styled"
+
+    save_draft(run, FLOW, _fields_of(draft), offered=OFFERED)
+    assert read(draft, DRAFT_FILE).get("model") == "styled"
+
+
+@pytest.mark.spec("review:model:an-unoffered-model-is-refused")
+def test_an_update_naming_an_unoffered_model_is_refused(run: Run) -> None:
+    draft = review(run, FLOW)
+    assert draft is not None
+    frozen = draft.read_bytes()
+
+    with pytest.raises(Refusal) as refused:
+        save_draft(run, FLOW, _fields_of(draft), model="nova", offered=OFFERED)
+
+    message = str(refused.value)
+    assert "'nova'" in message
+    assert "wai-v17, styled" in message
+    assert draft.read_bytes() == frozen
+
+
+# Rules every tag of which is in the suite's vocabulary.
+RULES = DraftRules(
+    replace={"clothes": ("collared shirt",)},
+    add={"accessories": ("glasses",)},
+    drop={"hair_colour": ("brown hair",)},
+)
+
+
+@pytest.mark.spec("review:draft-rules:a-draft-from-a-sheet-starts-by-the-rules")
+def test_a_draft_from_a_sheet_starts_by_the_rules(run: Run) -> None:
+    held = read(run.path / FLOW / "sheets" / "001.json", SHEET_FILE)["fields"]
+    assert held["hair_colour"] == ["brown hair"]
+    assert "glasses" not in held["accessories"]
+
+    draft = review(run, FLOW, rules=RULES)
+
+    assert draft is not None
+    fields = read(draft, DRAFT_FILE)["fields"]
+    assert fields["clothes"] == ["collared shirt"]
+    assert fields["accessories"] == [*held["accessories"], "glasses"]
+    assert fields["hair_colour"] == []
+    assert list(fields) == list(held)
+    assert "model" not in read(draft, DRAFT_FILE)
+
+
+@pytest.mark.spec("review:draft-rules:a-draft-from-another-flow-starts-by-the-rules")
+def test_a_draft_from_another_flow_starts_by_the_rules(
+    run: Run, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    source = read(_summon_approved(run, schema, vocabulary), APPROVED_FILE)["fields"]
+    conjure = _conjure(run, vocabulary)
+
+    draft = draft_from(run, CONJURE, FLOW, None, conjure, rules=RULES)
+
+    fields = read(draft, DRAFT_FILE)["fields"]
+    assert source["hair_colour"] == ["brown hair"]
+    assert fields["clothes"] == ["collared shirt"]
+    assert fields["accessories"] == [*source["accessories"], "glasses"]
+    assert fields["hair_colour"] == []
+    assert fields["eye_colour"] == source["eye_colour"]
+
+
+@pytest.mark.spec("review:draft-rules:a-draft-from-its-own-approval-is-not-changed")
+def test_a_draft_from_its_own_approval_is_not_changed(
+    run: Run, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    first = review(run, FLOW, rules=RULES)
+    assert first is not None
+    _edit(first, clothes=["jeans"], hair_colour=["brown hair"])
+    approved, _ = approve(run, FLOW, schema, vocabulary)
+    assert approved is not None
+    agreed = read(approved, APPROVED_FILE)["fields"]
+
+    reopened = review(run, FLOW, new_version=True, rules=RULES)
+
+    assert reopened is not None
+    assert read(reopened, DRAFT_FILE)["fields"] == agreed
+    assert agreed["clothes"] == ["jeans"]
+    assert agreed["hair_colour"] == ["brown hair"]
+
+
+def _approved_with_model(
+    run: Run, schema: Schema, vocabulary: Vocabulary, flow: Flow
+) -> Path:
+    """Approve `FLOW`'s draft naming `styled`, and return the approval."""
+    draft = review(run, FLOW)
+    assert draft is not None
+    save_draft(run, FLOW, _fields_of(draft), model="styled", offered=OFFERED)
+    approved, _ = approve(run, FLOW, schema, vocabulary, definition=_offering(flow))
+    assert approved is not None
+    return approved
+
+
+@pytest.mark.spec("review:model:a-reopened-draft-and-a-revision-carry-the-model")
+def test_a_reopened_draft_and_a_revision_carry_the_model(
+    run: Run, schema: Schema, vocabulary: Vocabulary, flow: Flow
+) -> None:
+    _approved_with_model(run, schema, vocabulary, flow)
+
+    back, _ = cancel(run, FLOW)
+    assert back is not None
+    assert read(back, DRAFT_FILE).get("model") == "styled"
+    approve(run, FLOW, schema, vocabulary, definition=_offering(flow))
+
+    reopened = review(run, FLOW, new_version=True)
+    assert reopened is not None
+    assert read(reopened, DRAFT_FILE).get("model") == "styled"
+
+    discard(run, FLOW)
+    _image(run, 1, SEED)
+    revision = revise(run, FLOW, 1, SEED)
+    assert read(revision, DRAFT_FILE).get("model") == "styled"
+
+
+@pytest.mark.spec("review:model:a-copy-across-flows-carries-no-model")
+def test_a_draft_from_another_flows_approval_carries_no_model(
+    run: Run, schema: Schema, vocabulary: Vocabulary, flow: Flow
+) -> None:
+    source = _approved_with_model(run, schema, vocabulary, flow)
+    assert read(source, APPROVED_FILE).get("model") == "styled"
+    conjure = _conjure(run, vocabulary)
+
+    draft = draft_from(run, CONJURE, FLOW, None, conjure)
+
+    assert "model" not in read(draft, DRAFT_FILE)
+
+
+# A trailer long enough to carry any sheet past the encoder's window.
+LONG = ", ".join(f"word{index}" for index in range(ENCODER_WINDOW))
+
+
+@pytest.mark.spec("review:model:an-approval-carries-the-drafts-model")
+def test_an_approval_carries_the_drafts_model(
+    run: Run, schema: Schema, vocabulary: Vocabulary, flow: Flow
+) -> None:
+    draft = review(run, FLOW)
+    assert draft is not None
+    _damage(draft, "model", 5)
+    with pytest.raises(Refusal) as damaged:
+        approve(run, FLOW, schema, vocabulary, definition=_offering(flow))
+    assert "`model`" in str(damaged.value)
+    save_draft(run, FLOW, _fields_of(draft), model="styled", offered=OFFERED)
+    frozen = draft.read_bytes()
+
+    with pytest.raises(Refusal) as refused:
+        approve(run, FLOW, schema, vocabulary, definition=flow)
+    assert "'styled'" in str(refused.value)
+    assert "wai-v17" in str(refused.value)
+    assert draft.read_bytes() == frozen
+
+    approved, warnings = approve(
+        run, FLOW, schema, vocabulary, definition=_offering(flow, LONG)
+    )
+
+    assert approved is not None
+    assert read(approved, APPROVED_FILE).get("model") == "styled"
+    assert len(warnings) == 1
+    assert "the assembled prompt is about" in warnings[0]
+
+
+@pytest.mark.spec("review:model:a-draft-without-a-model-approves-as-before")
+def test_a_draft_without_a_model_approves_as_before(
+    run: Run, schema: Schema, vocabulary: Vocabulary, flow: Flow
+) -> None:
+    draft = review(run, FLOW)
+    assert draft is not None
+
+    approved, warnings = approve(
+        run, FLOW, schema, vocabulary, definition=_offering(flow, LONG)
+    )
+
+    assert approved is not None
+    assert "model" not in read(approved, APPROVED_FILE)
+    assert warnings == []
+
+
+@pytest.mark.spec("review:model:a-copy-across-flows-carries-no-model")
+@pytest.mark.spec("review:copy-from:a-copy-takes-the-targets-draft-rules")
+def test_an_approval_copied_across_flows_carries_no_model(
+    run: Run, schema: Schema, vocabulary: Vocabulary, flow: Flow
+) -> None:
+    source = _approved_with_model(run, schema, vocabulary, flow)
+    assert read(source, APPROVED_FILE).get("model") == "styled"
+    sheet(run, schema, vocabulary, flow=CONTROL)
+
+    copied, _ = approve(run, CONTROL, schema, vocabulary, source=FLOW)
+
+    assert copied is not None
+    body = read(copied, APPROVED_FILE)
+    assert "model" not in body
+    assert body["fields"] == read(source, APPROVED_FILE)["fields"]
+
+    # The target's draft rules take the copied fields, as a draft from them would.
+    ruled, _ = approve(run, CONTROL, schema, vocabulary, source=FLOW, rules=RULES)
+
+    assert ruled is not None and ruled != copied
+    fields = read(ruled, APPROVED_FILE)["fields"]
+    assert fields["clothes"] == ["collared shirt"]
+    assert fields["hair_colour"] == []
+    assert "glasses" in fields["accessories"]
+
+
+@pytest.mark.spec("review:draft-rules:a-rule-tag-outside-the-vocabulary-is-refused")
+def test_a_rule_tag_outside_the_vocabulary_is_refused_at_approval(
+    run: Run, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    assert "hazel eyes" not in vocabulary
+    draft = review(run, FLOW, rules=DraftRules({}, {"eye_colour": ("hazel eyes",)}, {}))
+    assert draft is not None
+
+    with pytest.raises(Refusal) as refused:
+        approve(run, FLOW, schema, vocabulary)
+
+    assert "hazel eyes" in str(refused.value)
+    assert approved_versions(run.directory(FLOW, "review")) == []
+
+
 # --- the token budget, counted over the prompt the renderer reads --------------
 
 
@@ -1538,7 +1787,8 @@ def test_an_unedited_waiting_draft_is_replaced_at_its_number(
 
 
 @pytest.mark.spec("review:draft-from:an-edited-waiting-draft-is-refused")
-@pytest.mark.parametrize("edit", ["fields", "renders", "revision"])
+@pytest.mark.spec("review:draft-from:a-waiting-draft-naming-a-model-is-refused")
+@pytest.mark.parametrize("edit", ["fields", "renders", "revision", "model"])
 def test_an_edited_waiting_draft_is_refused_naming_its_discard(
     run: Run, schema: Schema, vocabulary: Vocabulary, edit: str
 ) -> None:
@@ -1551,6 +1801,8 @@ def test_an_edited_waiting_draft_is_refused_naming_its_discard(
         _edit(waiting, bangs=[])
     elif edit == "renders":
         save_draft(run, CONJURE, fields, {"count": 4, "seeds": [11, 22, 33, 44]})
+    elif edit == "model":
+        save_draft(run, CONJURE, fields, model="styled", offered=OFFERED)
     else:
         assert approve(run, CONJURE, conjure, vocabulary)[0] is not None
         _image(run, 1, SEED, CONJURE)
@@ -1734,14 +1986,26 @@ def test_a_revision_records_its_image_through_a_seed_change_and_approval(
 
 
 @pytest.mark.spec("review:revise:a-waiting-draft-refuses")
+@pytest.mark.spec("review:revise:a-waiting-draft-naming-a-model-refuses")
 def test_an_edited_waiting_draft_refuses_a_revision_and_nothing_is_written(
     run: Run, schema: Schema, vocabulary: Vocabulary
 ) -> None:
     _approved(run, schema, vocabulary)
     waiting = review(run, FLOW, new_version=True)
     assert waiting is not None
-    _edit(waiting, bangs=[])
     _image(run, 1, SEED)
+    # A model is an edit of its own: a draft equal to its sheet naming one holds work.
+    save_draft(
+        run, FLOW, read(waiting, DRAFT_FILE)["fields"], model="styled", offered=OFFERED
+    )
+    before = snapshot(run.directory(FLOW, "review"))
+
+    with pytest.raises(Refusal, match="002.draft.json waiting with edits"):
+        revise(run, FLOW, 1, SEED)
+
+    assert snapshot(run.directory(FLOW, "review")) == before
+
+    _edit(waiting, bangs=[])
     before = snapshot(run.directory(FLOW, "review"))
 
     with pytest.raises(Refusal, match="002.draft.json waiting with edits"):
@@ -1766,22 +2030,30 @@ def test_an_unedited_waiting_draft_is_replaced_by_a_revision_at_its_number(
 
 
 @pytest.mark.spec("review:revise:an-unchanged-revision-is-refused")
+@pytest.mark.spec("review:revise:a-model-alone-is-a-change")
 @pytest.mark.parametrize("listed", [[SEED], []], ids=["listed", "drawn-and-rendered"])
 def test_an_unchanged_revision_is_refused_naming_the_images_it_would_reproduce(
-    run: Run, schema: Schema, vocabulary: Vocabulary, listed: list[int]
+    run: Run, schema: Schema, vocabulary: Vocabulary, flow: Flow, listed: list[int]
 ) -> None:
     # Drawn: the approval lists no seed, and the revised image is one it drew.
     _approved(run, schema, vocabulary, {"count": 1, "seeds": listed})
     _image(run, 1, SEED)
     draft = revise(run, FLOW, 1, SEED)
+    offering = _offering(flow)
 
     with pytest.raises(Refusal) as refused:
-        approve(run, FLOW, schema, vocabulary)
+        approve(run, FLOW, schema, vocabulary, definition=offering)
 
     assert f"seeds {SEED}," in str(refused.value)
     assert f"{run.id}/{FLOW}/outputs/001/" in str(refused.value)
     assert draft.exists()
     assert approved_versions(run.directory(FLOW, "review")) == [1]
+
+    # A model of its own is a change: the same seed renders other images.
+    save_draft(run, FLOW, _fields_of(draft), model="styled", offered=OFFERED)
+    approved, _ = approve(run, FLOW, schema, vocabulary, definition=offering)
+    assert approved is not None
+    assert read(approved, APPROVED_FILE).get("model") == "styled"
 
 
 @pytest.mark.spec("review:revise:a-record-without-its-image-is-refused")

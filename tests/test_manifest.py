@@ -116,6 +116,39 @@ def test_a_publisher_primary_entry_needs_no_alternate(manifest: Manifest) -> Non
     assert mirror_entries_without_an_alternate(manifest) == []
 
 
+LORAS = {
+    "loras/MoriiMee_Gothic_Realistic.safetensors": (
+        "cd08b65d418757166dda7d840efd55cfe124929ca7f63b9760e9c8c82eefbe3d",
+        228460220,
+    ),
+    "loras/Sinozick_Style.safetensors": (
+        "cb24921af84f2cd5724fd8abd9b813a742c1807a4cb0e1a52c750570bdbacaad",
+        114442964,
+    ),
+}
+
+
+@pytest.mark.spec("model-provisioning:loras:a-lora-a-choice-names-has-two-sources")
+def test_a_lora_a_flow_names_has_its_sources(manifest: Manifest) -> None:
+    entries = {
+        entry["dest"]: entry
+        for entry in manifest["entries"]
+        if entry["dest"].startswith("loras/")
+    }
+    assert set(entries) == set(LORAS)
+    for dest, (digest, size) in LORAS.items():
+        assert entries[dest]["sha256"] == digest
+        assert entries[dest]["bytes"] == size
+        assert len(entries[dest]["sources"]) == 2
+    only_loras: Manifest = {**manifest, "entries": list(entries.values())}
+    assert sources_on_a_mutable_ref(only_loras) == []
+    assert mirror_entries_without_an_alternate(only_loras) == []
+    del only_loras["entries"][0]["sources"][1:]
+    assert mirror_entries_without_an_alternate(only_loras) == [
+        only_loras["entries"][0]["dest"]
+    ]
+
+
 @pytest.mark.spec_exempt("structural: every alternate must serve the declared digest")
 def test_every_entry_declares_at_least_one_source(manifest: Manifest) -> None:
     assert all(entry["sources"] for entry in manifest["entries"])

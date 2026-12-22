@@ -54,6 +54,8 @@ from isekai.interface.ui import HOST
 from isekai.interface.ui.app import create_app
 from isekai.interface.wiring import Wiring
 from isekai.pipeline.edit import request
+from isekai.shared.vocabulary import Vocabulary
+from tests.conftest import VOCABULARY
 from tests.e2e.wiring import fake
 from tests.fakes import FakeComfyClient, RecordingComfyClient
 from tests.images import jpeg_bytes, photo_jpeg
@@ -81,6 +83,22 @@ CROP_SIDE = 1216
 # The tattoo's square, as rows and columns of the render.
 INKED = slice(80, 120)
 WIRING = "tests.record:wiring"
+# The suite's vocabulary and the tags a flow's draft rules name, held by approval.
+RULE_TAGS = (
+    "goth fashion",
+    "black dress",
+    "long sleeves",
+    "lace trim",
+    "black choker",
+    "makeup",
+    "lipstick",
+)
+VOCABULARY_OF_THE_PASS = Vocabulary(
+    VOCABULARY.name,
+    VOCABULARY.revision,
+    VOCABULARY.digest,
+    {**VOCABULARY.counts, **{tag: 1 for tag in RULE_TAGS}},
+)
 REGENERATE = "run uv run python -m tests.record and read the diff"
 PNG_DIGEST = "<sha256 of a PNG>"
 
@@ -159,7 +177,13 @@ def wiring(*, runs: Path) -> Wiring:
     out, err = io.StringIO(), io.StringIO()
     OUTS.append(out)
     ERRS.append(err)
-    return dataclasses.replace(fake(runs=runs), client=CLIENT, out=out, err=err)
+    return dataclasses.replace(
+        fake(runs=runs),
+        client=CLIENT,
+        vocabulary=lambda: VOCABULARY_OF_THE_PASS,
+        out=out,
+        err=err,
+    )
 
 
 @contextmanager

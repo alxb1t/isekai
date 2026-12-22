@@ -5,7 +5,8 @@ models on an on-demand RunPod GPU running our own ComfyUI image. It exists to le
 open image models are run end to end, from container to rented GPU to CLI. Flows —
 `summon-anime-wai` from a photograph, `conjure-anime-wai` from a corrected sheet alone,
 `control-anime-wai` as `summon` with its face dials at zero, `summon-flat-anime-wai` as `summon` in a flat look,
-`summon-semireal-anime-wai` and `summon-vivid-anime-wai` as `summon` in a semireal and a brighter look — on a WAI-illustrious-SDXL v17.0 base, driven by staged verbs an operator runs one at a time:
+`summon-semireal-anime-wai` and `summon-vivid-anime-wai` as `summon` in a semireal and a brighter look,
+`summon-gothic-ill` as `summon` in a gothic look behind a LoRA — on a WAI-illustrious-SDXL v17.0 base, driven by staged verbs an operator runs one at a time:
 `tag` and `caption` → `sheet` → `review`/`approve` → `generate`, with `show` reading a run and `ui` serving the
 library of collections — each collection's hub, stage ③, its render and its images — in a browser. Everything before `generate` is free and local; only the render costs money.
 
@@ -69,7 +70,7 @@ files and who imports them, `isekai/README.md` sits over them, and the graph is 
   because Claude Code reads a `CLAUDE.md` *instead of* this file, and a second copy drifts.
 - **`openspec/`** — the living specs and the changes. Authoritative for what is being built and how far
   along it is.
-- **`.minions/`** — MinionsFactory's run artefacts, gitignored whole.
+- **`.factory/local/`** — MinionsFactory's run artefacts, gitignored whole.
 - **`metrics/` and `scripts/metrics/`** — the catalogue a change is measured by, and a script per measure
   ([docs D47](docs/decisions.md#d47--a-change-is-measured-from-isekais-own-catalogue)). The release commits a
   change's values under `metrics/changes/`.
