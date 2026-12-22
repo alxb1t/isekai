@@ -8,7 +8,7 @@ The phases: the manifest's choices, the draft and approval, the render, the mode
 - [x] 2 — the draft and the approval carry `model`; a draft starts by the flow's `draft` rules · hard
 - [x] 3 — the render applies the choice, and its record names it · hard
 - [x] 4 — the two gothic LoRAs in the models manifest and its deriver, `LoraLoader` classified, the image record re-derived · moderate
-- [ ] 5 — the flow `summon-gothic-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub · moderate
+- [x] 5 — the flow `summon-gothic-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub · moderate
 - [ ] 6 — the card 0000·U1 · moderate
 - [ ] 7 — the documents: D79, the amended decisions, the guide, the pins page, the operator's pages · moderate
 
@@ -75,13 +75,13 @@ The phases: the manifest's choices, the draft and approval, the render, the mode
 
 ## 5 — the flow `summon-gothic-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub
 
-- [ ] 5.1 Write `flows/summon-gothic-ill/schema.json` as the schema of `summon-semireal-anime-wai` byte for byte, and `flows/summon-gothic-ill/graph.json` as that flow's graph with the loader of [D10](design.md#d10).
+- [x] 5.1 Write `flows/summon-gothic-ill/schema.json` as the schema of `summon-semireal-anime-wai` byte for byte, and `flows/summon-gothic-ill/graph.json` as that flow's graph with the loader of [D10](design.md#d10).
   Verify: `test -f flows/summon-gothic-ill/graph.json` exits `0`.
-- [ ] 5.2 Write `flows/summon-gothic-ill/flow.json` of [D10](design.md#d10) and [D11](design.md#d11): the semireal manifest with the new identifier, `ip_weight` 0.9, the first choice's trailer and negative, the node role `lora`, both LoRAs in `models`, both choices and the draft rules.
+- [x] 5.2 Write `flows/summon-gothic-ill/flow.json` of [D10](design.md#d10) and [D11](design.md#d11): the semireal manifest with the new identifier, `ip_weight` 0.9, the first choice's trailer and negative, the node role `lora`, both LoRAs in `models`, both choices and the draft rules.
   Verify: `uv run python -c "from isekai.foundation.flow import load_flow; print(load_flow('summon-gothic-ill').choice(None).id)"` prints `moriimee`.
-- [ ] 5.3 Add the flow's digest to `PINNED` in `tests/test_flow.py`; add `test_the_gothic_schema_equals_the_semireal_flows`, `test_the_gothic_graph_differs_only_in_the_loader` and `test_the_gothic_manifest_differs_only_in_its_style`.
+- [x] 5.3 Add the flow's digest to `PINNED` in `tests/test_flow.py`; add `test_the_gothic_schema_equals_the_semireal_flows`, `test_the_gothic_graph_differs_only_in_the_loader` and `test_the_gothic_manifest_differs_only_in_its_style`.
   Verify: `uv run pytest tests/test_flow.py -k "gothic or committed_digest or pinned_at_all or default_choices_files or file_a_choice_names"` exits `0`.
-- [ ] 5.4 In `config/ui.json` add `summon-gothic-ill` after `summon-vivid-anime-wai` ([D13](design.md#d13)), then regenerate the recorded pass with `uv run python -m tests.record`.
+- [x] 5.4 In `config/ui.json` add `summon-gothic-ill` after `summon-vivid-anime-wai` ([D13](design.md#d13)), then regenerate the recorded pass with `uv run python -m tests.record`.
   Verify: `uv run pytest tests/test_record.py` exits `0`.
 
 ## 6 — the card 0000·U1

@@ -30,6 +30,9 @@ its new digest.
   choice as `model` (0213 D7, D23, D24).
 - The models manifest and its deriver gain the two gothic LoRAs, each with two pinned sources, and the fetcher
   classifies `LoraLoader`; the image record is re-derived, and the image's rebuild is still to come (0213 D8, D9).
+- New flow `summon-gothic-ill` at `834ff82a1581411ade17a03f096e8066b1f975b1c238820e2f722f7704de293e`: the semireal
+  flow's graph behind a LoRA, `moriimee` or `sinozick`, with a gothic wardrobe in its draft; offered in the hub
+  (0213 D10, D11, D13).
 
 ## [0.95.0] - 2026-12-17
 

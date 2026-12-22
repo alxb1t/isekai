@@ -70,6 +70,9 @@ PINNED: dict[str, str] = {
     "summon-flat-anime-wai": (
         "c022915903ac30098e6d84bf6e132a704a0e63b7079012d45dbdcb0f90bb60fd"
     ),
+    "summon-gothic-ill": (
+        "834ff82a1581411ade17a03f096e8066b1f975b1c238820e2f722f7704de293e"
+    ),
     "summon-semireal-anime-wai": (
         "933091d7963953a7279d2dc38a931dd32925f45471018fa8b96e63c96fbd90dd"
     ),
@@ -1453,6 +1456,107 @@ def test_a_look_manifest_differs_only_in_its_name_and_its_style(
     look: str, tmp_path: Path
 ) -> None:
     _manifest_differs_only_in_its_name_and_its_style(look, tmp_path)
+
+
+# --- the gothic flow is the semireal flow behind a LoRA ------------------------
+
+GOTHIC = "summon-gothic-ill"
+SEMIREAL = "summon-semireal-anime-wai"
+
+
+def _gothic_graph_differs(gothic_dir: Path, subject_dir: Path) -> bool:
+    """Return whether the graph differs from the subject's beyond its loader.
+
+    The loader's reads go back to the checkpoint it reads, and no node but the
+    loader may still read the checkpoint's model or clip.
+    """
+    ours = json.loads((gothic_dir / GRAPH_NAME).read_text())
+    theirs = json.loads((subject_dir / GRAPH_NAME).read_text())
+    loader = _manifest_without(gothic_dir)["nodes"]["lora"]
+    loading = ours.pop(loader)["inputs"]
+    checkpoint = loading["model"][0]
+    reads = {(loader, 0): loading["model"], (loader, 1): loading["clip"]}
+    direct = [[checkpoint, 0], [checkpoint, 1]]
+    stray = False
+    for node in ours.values():
+        for key, value in node["inputs"].items():
+            stray = stray or value in direct
+            if isinstance(value, list):
+                node["inputs"][key] = reads.get((value[0], value[1]), value)
+    return stray or ours != theirs
+
+
+def _gothic_manifest(directory: Path) -> dict:
+    """Return a manifest without the keys the gothic flow sets aside."""
+    document = _manifest_without(directory, ("ip_weight",), ("trailer", "negative"))
+    for key in ("nodes", "models", "model_choices", "draft"):
+        document.pop(key)
+    return document
+
+
+def _gothic_differences(gothic_dir: Path, subject_dir: Path) -> list[str]:
+    """Return the files separating the gothic flow from the semireal flow.
+
+    e.g. `["schema.json"]` when the schema differs by a byte.
+    """
+    differing = []
+    if (gothic_dir / SCHEMA_NAME).read_bytes() != (
+        subject_dir / SCHEMA_NAME
+    ).read_bytes():
+        differing.append(SCHEMA_NAME)
+    if _gothic_graph_differs(gothic_dir, subject_dir):
+        differing.append(GRAPH_NAME)
+    if _gothic_manifest(gothic_dir) != _gothic_manifest(subject_dir):
+        differing.append(MANIFEST_NAME)
+    return differing
+
+
+@pytest.mark.spec("image-generation:gothic:the-schema-equals-the-semireal-flows")
+def test_the_gothic_schema_equals_the_semireal_flows(tmp_path: Path) -> None:
+    ours, subject = _pair(tmp_path, GOTHIC, SEMIREAL)
+    assert _gothic_differences(ours, subject) == []
+
+    (ours / SCHEMA_NAME).write_text("{}\n")
+    assert _gothic_differences(ours, subject) == [SCHEMA_NAME]
+
+
+@pytest.mark.spec("image-generation:gothic:the-graph-differs-only-in-the-loader")
+def test_the_gothic_graph_differs_only_in_the_loader(tmp_path: Path) -> None:
+    ours, subject = _pair(tmp_path, GOTHIC, SEMIREAL)
+    tracked = load_flow(GOTHIC)
+    graph = tracked.graph()
+    assert _gothic_differences(ours, subject) == []
+    assert graph[tracked.nodes["lora"]]["class_type"] == "LoraLoader"
+    assert (
+        graph[tracked.nodes["identity"]]["inputs"]["model"][0]
+        == (tracked.nodes["lora"])
+    )
+    assert (
+        graph[tracked.nodes["clip_skip"]]["inputs"]["clip"][0]
+        == (tracked.nodes["lora"])
+    )
+
+    graph[tracked.nodes["hires_sampler"]]["inputs"]["denoise"] = 0.5
+    (ours / GRAPH_NAME).write_text(json.dumps(graph, indent=2) + "\n")
+    assert _gothic_differences(ours, subject) == [GRAPH_NAME]
+
+    graph = tracked.graph()
+    checkpoint = graph[tracked.nodes["lora"]]["inputs"]["model"]
+    graph[tracked.nodes["identity"]]["inputs"]["model"] = checkpoint
+    (ours / GRAPH_NAME).write_text(json.dumps(graph, indent=2) + "\n")
+    assert _gothic_differences(ours, subject) == [GRAPH_NAME]
+
+
+@pytest.mark.spec("image-generation:gothic:the-manifest-differs-only-in-its-style")
+def test_the_gothic_manifest_differs_only_in_its_style(tmp_path: Path) -> None:
+    ours, subject = _pair(tmp_path, GOTHIC, SEMIREAL)
+    assert _gothic_differences(ours, subject) == []
+    assert load_flow(GOTHIC).dials["ip_weight"] == 0.9
+
+    document = json.loads((ours / MANIFEST_NAME).read_text())
+    document["dials"]["identity_cn_strength"] = 0.5
+    (ours / MANIFEST_NAME).write_text(json.dumps(document, indent=2) + "\n")
+    assert _gothic_differences(ours, subject) == [MANIFEST_NAME]
 
 
 # --- an edit -------------------------------------------------------------------
