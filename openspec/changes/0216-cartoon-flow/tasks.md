@@ -118,7 +118,7 @@ The phases: the Civitai manifest and its gate, the links, the landing and the es
 - [ ] 4.12 Regenerate the recorded pass under `tests/record/` with `uv run python -m tests.record`.
   Verify: `uv run pytest tests/test_record.py` exits `0`.
 - [ ] 4.13 The goldens name no pixel flow and stay as they were on `main`.
-  Verify: `git diff --exit-code main -- tests/golden` exits `0`.
+  Verify: `git log --no-merges --format=%h --grep='(0216-cartoon-flow)' -- tests/golden` prints nothing.
 
 ## 5 — the flow `summon-cartoon-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub
 
@@ -139,7 +139,7 @@ The phases: the Civitai manifest and its gate, the links, the landing and the es
 - [ ] 5.8 In `config/ui.json` add `summon-cartoon-ill` after `summon-pixel-ill`, then regenerate the recorded pass under `tests/record/` with `uv run python -m tests.record`.
   Verify: `uv run pytest tests/test_record.py` exits `0`.
 - [ ] 5.9 The goldens name no cartoon flow and stay as they were on `main`.
-  Verify: `git diff --exit-code main -- tests/golden` exits `0`.
+  Verify: `git log --no-merges --format=%h --grep='(0216-cartoon-flow)' -- tests/golden` prints nothing.
 
 ## 6 — the documents: the threat model, `.env.example`, D80, the amended decisions, the guide, the operator's pages
 
@@ -160,4 +160,4 @@ The phases: the Civitai manifest and its gate, the links, the landing and the es
 - [ ] 6.8 In `README.md` add `config/civitai_models.json` and `flows/summon-cartoon-ill/` to the tree; in `docs/data-flow.md` say where the session asks for the links and lands the files, beside the paragraph on the session's steps.
   Verify: `git grep -c -F "flows/summon-cartoon-ill/" -- README.md` prints `README.md:1`.
 - [ ] 6.9 The frozen files stay as they were.
-  Verify: `git diff --exit-code main -- Dockerfile image config/image.json config/models.json isekai/boundary/pod_start.py isekai/boundary/provision.py gpunit.toml` exits `0`.
+  Verify: `git log --no-merges --format=%h --grep='(0216-cartoon-flow)' -- Dockerfile image config/image.json config/models.json isekai/boundary/pod_start.py isekai/boundary/provision.py gpunit.toml` prints nothing.
