@@ -280,6 +280,9 @@ class DraftRules:
     drop: Mapping[str, tuple[str, ...]]
 
 
+NO_RULES = DraftRules({}, {}, {})
+
+
 @dataclass(frozen=True)
 class Flow:
     """One flow, loaded: what it needs, what it renders, and the dials it runs at."""
@@ -722,23 +725,46 @@ def assemble(
     fields: Mapping[str, Sequence[str]],
     order: Sequence[str],
     flow: Flow,
+    model: str | None = None,
 ) -> tuple[str, str]:
     """Return the positive and negative prompts, from the sheet and the flow only.
 
     Pure, local and free, so a malformed sheet costs nothing rather than a boot
     and several minutes. Nothing is taken from the graph's own committed strings:
     the flow states its prefix, its trailer and its negative, and the sheet states
-    everything between them, in the order the schema declares.
+    everything between them, in the order the schema declares. The choice `model`
+    names lays its words over the flow's, and an id the flow lacks is refused.
     """
-    separator = flow.prompt["separator"]
+    prompt = {**flow.prompt, **flow.choice(model).prompt}
+    separator = prompt["separator"]
     tags = [tag for name in order for tag in fields.get(name, ())]
     positive = separator.join(
         part
         for part in (
-            flow.prompt["prefix"],
+            prompt["prefix"],
             separator.join(tags),
-            flow.prompt["trailer"],
+            prompt["trailer"],
         )
         if part
     )
-    return positive, flow.prompt["negative"]
+    return positive, prompt["negative"]
+
+
+def apply_rules(
+    fields: Mapping[str, Sequence[str]], rules: DraftRules
+) -> dict[str, list[str]]:
+    """Return the fields with the rules applied: `replace`, then `add`, then `drop`.
+
+    e.g. `{"marks": ["mole"]}` with `add` `{"marks": ("makeup",)}` -> `{"marks":
+    ["mole", "makeup"]}`. A field no rule names is copied as it is.
+    """
+    result = {name: list(tags) for name, tags in fields.items()}
+    for name, tags in rules.replace.items():
+        result[name] = list(tags)
+    for name, tags in rules.add.items():
+        held = result.setdefault(name, [])
+        held.extend([tag for tag in dict.fromkeys(tags) if tag not in held])
+    for name, tags in rules.drop.items():
+        if name in result:
+            result[name] = [tag for tag in result[name] if tag not in tags]
+    return result

@@ -292,6 +292,7 @@ class ReviewDraft(TypedDict):
     schema_document: NotRequired[SchemaDocument]
     field_map: NotRequired[FieldMapRecord]
     renders: NotRequired[Renders]
+    model: NotRequired[str]
 
 
 class ReviewApproved(TypedDict):
@@ -306,6 +307,7 @@ class ReviewApproved(TypedDict):
     schema_document: NotRequired[SchemaDocument]
     field_map: NotRequired[FieldMapRecord]
     renders: NotRequired[Renders]
+    model: NotRequired[str]
 
 
 class Prompt(TypedDict):

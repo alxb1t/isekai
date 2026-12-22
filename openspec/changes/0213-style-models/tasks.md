@@ -5,7 +5,7 @@ The phases: the manifest's choices, the draft and approval, the render, the mode
 ## Progress
 
 - [x] 1 — manifest 6: `model_choices` and `draft`, their refusals, the six flows re-pinned with one choice each · hard
-- [ ] 2 — the draft and the approval carry `model`; a draft starts by the flow's `draft` rules · hard
+- [x] 2 — the draft and the approval carry `model`; a draft starts by the flow's `draft` rules · hard
 - [ ] 3 — the render applies the choice, and its record names it · hard
 - [ ] 4 — the two gothic LoRAs in the models manifest and its deriver, `LoraLoader` classified, the image record re-derived · moderate
 - [ ] 5 — the flow `summon-gothic-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub · moderate
@@ -34,17 +34,17 @@ The phases: the manifest's choices, the draft and approval, the render, the mode
 
 ## 2 — the draft and the approval carry `model`; a draft starts by the flow's `draft` rules
 
-- [ ] 2.1 In `isekai/foundation/artifacts.py` give `ReviewDraft` and `ReviewApproved` the optional key `model: NotRequired[str]`; no version moves ([D5](design.md#d5)).
+- [x] 2.1 In `isekai/foundation/artifacts.py` give `ReviewDraft` and `ReviewApproved` the optional key `model: NotRequired[str]`; no version moves ([D5](design.md#d5)).
   Verify: `grep -c 'model: NotRequired' isekai/foundation/artifacts.py` prints `2`.
-- [ ] 2.2 In `isekai/foundation/flow.py` give `assemble` its `model` argument and add `apply_rules` and `NO_RULES` ([D20](design.md#d20), [D22](design.md#d22)); add `test_a_choices_words_replace_the_flows` and `test_draft_rules_run_replace_then_add_then_drop` to `tests/test_flow.py`.
+- [x] 2.2 In `isekai/foundation/flow.py` give `assemble` its `model` argument and add `apply_rules` and `NO_RULES` ([D20](design.md#d20), [D22](design.md#d22)); add `test_a_choices_words_replace_the_flows` and `test_draft_rules_run_replace_then_add_then_drop` to `tests/test_flow.py`.
   Verify: `uv run pytest tests/test_flow.py -k "choices_words or draft_rules"` exits `0`.
-- [ ] 2.3 In `isekai/pipeline/review/records.py` give `_write_draft` a `model` and `save_draft` a `model` and the `offered` ids ([D23](design.md#d23)); add `test_an_update_names_the_model` and `test_an_update_naming_an_unoffered_model_is_refused` to `tests/test_review.py`.
+- [x] 2.3 In `isekai/pipeline/review/records.py` give `_write_draft` a `model` and `save_draft` a `model` and the `offered` ids ([D23](design.md#d23)); add `test_an_update_names_the_model` and `test_an_update_naming_an_unoffered_model_is_refused` to `tests/test_review.py`.
   Verify: `uv run pytest tests/test_review.py -k "update_names_the_model or unoffered_model"` exits `0`.
-- [ ] 2.4 In `isekai/pipeline/review/drafts.py` make `review()` carry the approval's `model` and take `rules` for a sheet-first draft, `revise()` carry `model`, and `draft_from()` take `rules` and carry none; pass `flow.draft` from `_review_step` in `isekai/interface/verbs/runner.py`, `read_input` in `isekai/interface/ui/routes/reviewing.py` and `draft_across` in `isekai/interface/drafting.py`; add `test_a_draft_from_a_sheet_starts_by_the_rules`, `test_a_draft_from_another_flow_starts_by_the_rules`, `test_a_draft_from_its_own_approval_is_not_changed`, `test_a_reopened_draft_and_a_revision_carry_the_model` and `test_a_draft_from_another_flows_approval_carries_no_model` to `tests/test_review.py`.
+- [x] 2.4 In `isekai/pipeline/review/drafts.py` make `review()` carry the approval's `model` and take `rules` for a sheet-first draft, `revise()` carry `model`, and `draft_from()` take `rules` and carry none; pass `flow.draft` from `_review_step` in `isekai/interface/verbs/runner.py`, `read_input` in `isekai/interface/ui/routes/reviewing.py` and `draft_across` in `isekai/interface/drafting.py`; add `test_a_draft_from_a_sheet_starts_by_the_rules`, `test_a_draft_from_another_flow_starts_by_the_rules`, `test_a_draft_from_its_own_approval_is_not_changed`, `test_a_reopened_draft_and_a_revision_carry_the_model` and `test_a_draft_from_another_flows_approval_carries_no_model` to `tests/test_review.py`.
   Verify: `uv run pytest tests/test_review.py tests/test_pipeline_cli.py -k "starts_by_the_rules or own_approval_is_not_changed or carry_the_model or another_flows_approval"` exits `0`.
-- [ ] 2.5 In `isekai/pipeline/review/approval.py` and `isekai/pipeline/review/budget.py` make `approve` copy `model`, refuse an id its `definition` lacks and count the window over the chosen words, and `_copy_approval` leave `model` out; add `test_an_approval_carries_the_drafts_model` and `test_a_draft_without_a_model_approves_as_before` to `tests/test_review.py`.
+- [x] 2.5 In `isekai/pipeline/review/approval.py` and `isekai/pipeline/review/budget.py` make `approve` copy `model`, refuse an id its `definition` lacks and count the window over the chosen words, and `_copy_approval` leave `model` out; add `test_an_approval_carries_the_drafts_model` and `test_a_draft_without_a_model_approves_as_before` to `tests/test_review.py`.
   Verify: `uv run pytest tests/test_review.py -k "carries_the_drafts_model or approves_as_before"` exits `0`.
-- [ ] 2.6 Add to `tests/test_review.py` `test_an_approval_copied_across_flows_carries_no_model` and `test_a_rule_tag_outside_the_vocabulary_is_refused_at_approval`.
+- [x] 2.6 Add to `tests/test_review.py` `test_an_approval_copied_across_flows_carries_no_model` and `test_a_rule_tag_outside_the_vocabulary_is_refused_at_approval`.
   Verify: `uv run pytest tests/test_review.py -k "copied_across_flows or rule_tag_outside"` exits `0`.
 
 ## 3 — the render applies the choice, and its record names it

@@ -22,6 +22,7 @@ from isekai.foundation.flow import (
     KNOWN,
     MANIFEST_NAME,
     MANIFEST_VERSION,
+    NO_RULES,
     REQUIRED,
     REQUIRED_NODES,
     RULE_KINDS,
@@ -33,6 +34,7 @@ from isekai.foundation.flow import (
     DraftRules,
     Flow,
     LoraChoice,
+    apply_rules,
     assemble,
     dials_read,
     load_flow,
@@ -1087,6 +1089,56 @@ def test_a_draft_rule_naming_schema_fields_loads_as_declared(tmp_path: Path) -> 
         {"marks": ("makeup",)},
         {"background": ("white background",)},
     )
+
+
+@pytest.mark.spec("image-generation:render-model:a-choices-words-replace-the-flows")
+def test_a_choices_words_replace_the_flows(tmp_path: Path) -> None:
+    styled = {
+        "id": "styled",
+        "label": "Styled",
+        "prompt": {"trailer": "gothic, dark", "negative": "lens flare"},
+    }
+    root = _offering(tmp_path, [PLAIN, styled])
+    flow = load_flow("summon-anime-wai", root)
+    fields = {name: [] for name in flow.schema.names}
+    fields["count"] = ["1girl"]
+
+    plain = assemble(fields, flow.schema.names, flow)
+    positive, negative = assemble(fields, flow.schema.names, flow, "styled")
+
+    assert plain == assemble(fields, flow.schema.names, flow, "wai-v17")
+    assert plain[0].endswith(f"1girl, {flow.prompt['trailer']}")
+    assert positive == f"{flow.prompt['prefix']}, 1girl, gothic, dark"
+    assert negative == "lens flare"
+    with pytest.raises(Refusal) as refused:
+        assemble(fields, flow.schema.names, flow, "no-such-model")
+    assert "styled" in str(refused.value)
+
+
+@pytest.mark.spec("review:draft-rules:a-draft-from-a-sheet-starts-by-the-rules")
+def test_draft_rules_run_replace_then_add_then_drop() -> None:
+    fields = {
+        "clothes": ["t-shirt", "jeans"],
+        "marks": ["mole"],
+        "background": ["white background", "indoors"],
+        "hair_colour": ["brown hair"],
+    }
+    rules = DraftRules(
+        replace={"clothes": ("black dress", "lace trim")},
+        add={"marks": ("mole", "makeup", "makeup"), "clothes": ("black choker",)},
+        drop={"background": ("white background",), "clothes": ("lace trim",)},
+    )
+
+    applied = apply_rules(fields, rules)
+
+    assert applied == {
+        "clothes": ["black dress", "black choker"],
+        "marks": ["mole", "makeup"],
+        "background": ["indoors"],
+        "hair_colour": ["brown hair"],
+    }
+    assert fields["clothes"] == ["t-shirt", "jeans"]
+    assert apply_rules(fields, NO_RULES) == fields
 
 
 @pytest.mark.spec("image-generation:manifest:flow-declares-its-inputs")

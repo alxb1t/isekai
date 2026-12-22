@@ -97,6 +97,7 @@ def _write_draft(
     renders: Renders | None = None,
     version: int | None = None,
     image: DraftImage | None = None,
+    model: str | None = None,
 ) -> Path:
     """Write `flow`'s draft numbered `version`, else the next, and return its path."""
     review_directory = run.directory(flow, REVIEW)
@@ -118,6 +119,8 @@ def _write_draft(
         draft["field_map"] = carried["field_map"]
     if renders is not None:
         draft["renders"] = renders
+    if model is not None:
+        draft["model"] = model
     if image is not None:
         draft["producer"]["image"] = image
     write(path, DRAFT_FILE, draft)
@@ -129,11 +132,14 @@ def save_draft(
     flow: str,
     fields: Mapping[str, Sequence[str]],
     renders: Renders | None = None,
+    model: str | None = None,
+    offered: Sequence[str] = (),
 ) -> Path:
     """Replace the current draft's field values in place, and return its path.
 
     `renders`, when given, replaces the draft's count and seeds, refused as
-    approval would refuse it.
+    approval would refuse it. `model`, when given, replaces the draft's model,
+    refused unless it is one of the `offered` ids.
 
     The one owner of a draft update. The draft's shape is otherwise built only at
     creation, and a second writer arriving without a single owner is how two shapes
@@ -164,10 +170,10 @@ def save_draft(
     body = read(path, DRAFT_FILE)
     require(path, body, "fields", dict, _recopy(run, flow, path))
     existing = set(body["fields"])
-    offered = set(fields)
-    if offered != existing:
-        missing = sorted(existing - offered)
-        unknown = sorted(offered - existing)
+    sent = set(fields)
+    if sent != existing:
+        missing = sorted(existing - sent)
+        unknown = sorted(sent - existing)
         raise Refusal(
             f"{path.name}: an update replaces a draft's values and never its "
             f"field set; missing {missing}, unknown {unknown}"
@@ -180,6 +186,14 @@ def save_draft(
     if renders is not None:
         fix = "nothing was saved; send a count of at least one and its seeds"
         updated["renders"] = renders_of(path, {"renders": renders}, fix)
+    if model is not None:
+        if model not in offered:
+            raise Refusal(
+                f"{path.name}: flow {flow} offers no model {model!r}; it offers "
+                f"{', '.join(offered) or '(none)'} -- nothing was saved; send one "
+                "of them"
+            )
+        updated["model"] = model
     write(path, DRAFT_FILE, updated)
     return path
 

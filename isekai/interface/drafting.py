@@ -55,7 +55,9 @@ def draft_across(
             flow_digest=target.digest,
             drafted_from=source,
         )
-    return draft_from(run, target.id, source, approval, target.schema, seed)
+    return draft_from(
+        run, target.id, source, approval, target.schema, seed, rules=target.draft
+    )
 
 
 def approve_across(

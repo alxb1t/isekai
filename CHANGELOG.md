@@ -21,6 +21,10 @@ its new digest.
   `summon-flat-anime-wai` at `c022915903ac30098e6d84bf6e132a704a0e63b7079012d45dbdcb0f90bb60fd` (0213 D4).
 - Re-pinned: `summon-semireal-anime-wai` at `933091d7963953a7279d2dc38a931dd32925f45471018fa8b96e63c96fbd90dd`,
   `summon-vivid-anime-wai` at `80dd8a6cdf6d34832c6db4fa431bd441f1a1742409fbd39e5783d094b6f49cc3` (0213 D4).
+- A draft and its approval carry an optional `model`, one of the flow's choices; a re-opened draft and a revision
+  keep it, a draft or copy from another flow drops it, and an id the flow does not offer is refused (0213 D5, D23).
+- A draft first written from a sheet, or from another flow's approval, starts by the flow's `draft` rules: replace,
+  then add, then drop (0213 D6, D22).
 
 ## [0.95.0] - 2026-12-17
 
