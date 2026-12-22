@@ -509,6 +509,16 @@ def test_a_flow_declaring_one_grid_role_without_the_other_is_refused(
     assert {name: loaded.node(name) for name in GRID_NODES} == GRID_NODES
 
 
+@pytest.mark.spec_exempt("structural: two grid roles name two nodes")
+def test_a_flow_naming_one_node_for_both_grid_roles_is_refused(tmp_path: Path) -> None:
+    same = _gridded(tmp_path / "same", {"grid_down": "32", "grid_up": "32"}, GRID_DIALS)
+
+    with pytest.raises(Refusal) as refused:
+        load_flow("summon-anime-wai", same)
+
+    assert "one node for both grid roles" in str(refused.value)
+
+
 @pytest.mark.spec("cli:manifest:every-tracked-role-resolves")
 @pytest.mark.parametrize("name", tracked_flows())
 def test_every_role_a_tracked_flow_names_resolves_in_its_own_graph(
