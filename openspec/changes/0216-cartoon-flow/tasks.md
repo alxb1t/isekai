@@ -9,7 +9,7 @@ The phases: the Civitai manifest and its gate, the links, the landing and the es
 - [x] 3 — the landing: the script over the session's SSH, the digest check, the retries, the lines printed; `style_models_s` in the estimate · hard
 - [x] 4 — the pixel flow's second choice: the roles, the bypass, the flow re-pinned · hard
 - [x] 5 — the flow `summon-cartoon-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub · moderate
-- [ ] 6 — the documents: the threat model, `.env.example`, D80, the amended decisions, the guide, the operator's pages · moderate
+- [x] 6 — the documents: the threat model, `.env.example`, D80, the amended decisions, the guide, the operator's pages · moderate
 
 ## 1 — the Civitai manifest and its gate: `config/civitai_models.json`, a flow's files held to either manifest
 
@@ -145,21 +145,21 @@ The phases: the Civitai manifest and its gate, the links, the landing and the es
 
 ## 6 — the documents: the threat model, `.env.example`, D80, the amended decisions, the guide, the operator's pages
 
-- [ ] 6.1 In `THREAT_MODEL.md` say what [D11](design.md#d11) says: the Civitai key and what it reads in the table of what is protected, Civitai among what is fetched, a bullet for this machine asking for links and the pod fetching from Civitai's storage by a grant for one file, and the free pass naming the ask.
+- [x] 6.1 In `THREAT_MODEL.md` say what [D11](design.md#d11) says: the Civitai key and what it reads in the table of what is protected, Civitai among what is fetched, a bullet for this machine asking for links and the pod fetching from Civitai's storage by a grant for one file, and the free pass naming the ask.
   Verify: `git grep -c -F "Civitai key" -- THREAT_MODEL.md` exits `0`.
-- [ ] 6.2 In `.env.example` declare `CIVITAI_API_KEY` empty under a comment saying where the key comes from and that it is read on this machine alone, the comment not repeating the variable's name.
+- [x] 6.2 In `.env.example` declare `CIVITAI_API_KEY` empty under a comment saying where the key comes from and that it is read on this machine alone, the comment not repeating the variable's name.
   Verify: `git grep -c CIVITAI_API_KEY -- .env.example` prints `.env.example:1`.
-- [ ] 6.3 In `docs/decisions.md` add D80, `A Civitai file lands at session time, by a link that grants one file`, under `## Infrastructure` after D36, with its why, what it accepts and the change as its author.
+- [x] 6.3 In `docs/decisions.md` add D80, `A Civitai file lands at session time, by a link that grants one file`, under `## Infrastructure` after D36, with its why, what it accepts and the change as its author.
   Verify: `grep -c '^### D80 · A Civitai file lands at session time, by a link that grants one file' docs/decisions.md` prints `1`.
-- [ ] 6.4 In `docs/decisions.md` amend [D27](../../../docs/decisions.md#d27--the-models-live-on-a-network-volume) and [D28](../../../docs/decisions.md#d28--the-image-carries-code-the-volume-carries-weights) with the sentence that a Civitai file lands at session time and the key never reaches the pod, and [D26](../../../docs/decisions.md#d26--renders-run-on-a-rented-gpu) with the landing in the estimate; each cites D80 by the link `(#d80` and adds this change to its `Made by`.
+- [x] 6.4 In `docs/decisions.md` amend [D27](../../../docs/decisions.md#d27--the-models-live-on-a-network-volume) and [D28](../../../docs/decisions.md#d28--the-image-carries-code-the-volume-carries-weights) with the sentence that a Civitai file lands at session time and the key never reaches the pod, and [D26](../../../docs/decisions.md#d26--renders-run-on-a-rented-gpu) with the landing in the estimate; each cites D80 by the link `(#d80` and adds this change to its `Made by`.
   Verify: `git grep -c -F "(#d80" -- docs/decisions.md` exits `0`.
-- [ ] 6.5 In `docs/decisions.md` amend [D36](../../../docs/decisions.md#d36--a-render-session-is-isekai-render) with the session's order of [D20](design.md#d20), and D79 with the word `loaderless` for a choice that names no LoRA and so leaves the loader out, each adding this change to its `Made by`.
+- [x] 6.5 In `docs/decisions.md` amend [D36](../../../docs/decisions.md#d36--a-render-session-is-isekai-render) with the session's order of [D20](design.md#d20), and D79 with the word `loaderless` for a choice that names no LoRA and so leaves the loader out, each adding this change to its `Made by`.
   Verify: `git grep -c -F loaderless -- docs/decisions.md` exits `0`.
-- [ ] 6.6 In `docs/pins.md` add a row for `config/civitai_models.json` to the inventory and a line to the re-pinning recipes saying they are declared by hand from Civitai's record; in `docs/modules.md` say where the ask, the landing and the queue's files sit.
+- [x] 6.6 In `docs/pins.md` add a row for `config/civitai_models.json` to the inventory and a line to the re-pinning recipes saying they are declared by hand from Civitai's record; in `docs/modules.md` say where the ask, the landing and the queue's files sit.
   Verify: `git grep -c -F "config/civitai_models.json" -- docs/pins.md` exits `0`.
-- [ ] 6.7 In `AGENTS.md` add `summon-cartoon-ill` to the paragraph that lists the flows, as a cartoon look behind a LoRA from Civitai, and name the Civitai key beside the RunPod key in the guardrail on secrets.
+- [x] 6.7 In `AGENTS.md` add `summon-cartoon-ill` to the paragraph that lists the flows, as a cartoon look behind a LoRA from Civitai, and name the Civitai key beside the RunPod key in the guardrail on secrets.
   Verify: `git grep -c summon-cartoon-ill -- AGENTS.md` prints `AGENTS.md:1`.
-- [ ] 6.8 In `README.md` add `config/civitai_models.json` and `flows/summon-cartoon-ill/` to the tree; in `docs/data-flow.md` say where the session asks for the links and lands the files, beside the paragraph on the session's steps.
+- [x] 6.8 In `README.md` add `config/civitai_models.json` and `flows/summon-cartoon-ill/` to the tree; in `docs/data-flow.md` say where the session asks for the links and lands the files, beside the paragraph on the session's steps.
   Verify: `git grep -c -F "flows/summon-cartoon-ill/" -- README.md` prints `README.md:1`.
-- [ ] 6.9 The frozen files stay as they were.
+- [x] 6.9 The frozen files stay as they were.
   Verify: `git log --no-merges --format=%h --grep='(0216-cartoon-flow)' -- Dockerfile image config/image.json config/models.json isekai/boundary/pod_start.py isekai/boundary/provision.py gpunit.toml` prints nothing.

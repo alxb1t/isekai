@@ -447,7 +447,9 @@ color` in its negative; a test holds each equal to summon but for that style, an
 **A flow's manifest lists the models it offers, the first the default, and the rules a draft starts by. The
 draft and the approval carry the pick as an optional `model`, and the render applies the choice and records it.**
 A choice names its checkpoint, its LoRA, its prompt words and its dials; a choice that cannot resolve is
-refused at load, and an id the flow does not offer is refused where it is written or read.
+refused at load, and an id the flow does not offer is refused where it is written or read. A choice that names no
+LoRA, in a flow whose graph has the `lora` role, is **loaderless**: the render leaves the loader out and each input
+that read it reads the checkpoint.
 
 - **Why:** a look that is a LoRA or another checkpoint was a new flow, and one hub column per style with the
   model chosen per approval keeps the columns few. The pick follows `renders`, the one per-approval choice
@@ -456,8 +458,8 @@ refused at load, and an id the flow does not offer is refused where it is writte
   A draft's rules are applied where it is first written, so Review shows them and the approval records what was
   rendered.
 - **Accepts:** a draft the rules changed reads as edited. A style flow renders on a pod only when the image
-  holds its models.
-- **Made by:** `0213`.
+  holds its models, or a Civitai file lands for it ([D80](#d80--a-civitai-file-lands-at-session-time-by-a-link-that-grants-one-file)).
+- **Made by:** `0213`, `0216`.
 
 ## Runs
 
@@ -835,8 +837,9 @@ video records the device it ran on.
   A median recorded on a fast card says nothing of a slow one, and gpunit takes whichever card is in
   stock, so the figure per image is the slowest card's. A video's models are landed in every session's estimate,
   whether or not the window's volume holds them already: a bound that does not run short is worth a quote a little
-  high.
-- **Made by:** the founding setup, `0063`, `0107`, `0207`.
+  high. An image session's estimate adds the landing of a Civitai file, `style_models_s`, to the boot when a queued
+  render's choice names one ([D80](#d80--a-civitai-file-lands-at-session-time-by-a-link-that-grants-one-file)).
+- **Made by:** the founding setup, `0063`, `0107`, `0207`, `0216`.
 
 ### D27 · The models live on a network volume
 
@@ -851,7 +854,9 @@ until gpunit's next session, `up`, `status`, `down`, `volume up` or `volume down
 succeeds. Nothing checks the volume's size before the create;
 the pod's floor is the size check. The video's window is `video/gpunit.toml`'s, made and deleted by the same
 verbs run from `video/`. A video pod boots on the image's manifest, and once its endpoint answers the session sends
-the video's over SSH to the image's own fetcher, so the image needs no rebuild.
+the video's over SSH to the image's own fetcher, so the image needs no rebuild. A Civitai file lands at session time,
+by a link that grants one file, and the key never reaches the pod
+([D80](#d80--a-civitai-file-lands-at-session-time-by-a-link-that-grants-one-file)).
 
 - **Why:** re-downloading every session costs more than a window's rent, the weights download once a window,
   and no storage bills once a window is closed. A volume filled only from the manifest is clean by construction. A missing mount would fall through to the container disk: it would
@@ -859,19 +864,21 @@ the video's over SSH to the image's own fetcher, so the image needs no rebuild.
   elsewhere boots without its models.
 - **Accepts:** a pin freezes bytes, not intent: most weights come only from third-party mirrors,
   trusted as the publisher's. Reopen when a publisher ships a first-party copy, or a mirror is compromised.
-- **Made by:** `0009`, `0011`, `0033`, `0041`, `0052`, `0058`, `0060`, `0207`.
+- **Made by:** `0009`, `0011`, `0033`, `0041`, `0052`, `0058`, `0060`, `0207`, `0216`.
 
 ### D28 · The image carries code, the volume carries weights
 
 **The image lives on GHCR with no weights baked in, is built only on request, and is pinned by digest in
 `gpunit.toml`, with `config/image.json` recording the same digest and the files it was built from. A pod
 is made only by `isekai render`, through gpunit, and boots that digest and nothing else.** Its base and uv
-are named by digest, and its Python environment is the locked uv project under `image/`.
+are named by digest, and its Python environment is the locked uv project under `image/`. A Civitai file is no part of
+the image or its manifest: it lands at session time, and the key never reaches the pod
+([D80](#d80--a-civitai-file-lands-at-session-time-by-a-link-that-grants-one-file)).
 
 - **Why:** only a gpunit session knows the image, the volume and the session's SSH key, so a pod made any
   other way has no models and no way in. A moving tag is not a pin: every build under one name was a
   different image, and nothing recorded which one a render ran on. Moving the pin is a commit.
-- **Made by:** `0010`, `0011`, `0033`, `0058`.
+- **Made by:** `0010`, `0011`, `0033`, `0058`, `0216`.
 
 ### D34 · Renders stay on a pod
 
@@ -901,7 +908,10 @@ the key would sit in the same memory.**
 **It assembles every prompt before any pod exists, opens a gpunit session, waits for the endpoint through its
 tunnel, renders, and closes the session on every exit.** With no request it renders what each approval lacks of
 its count, in each collection it names, less each `--without`, on one pod, then runs the pending edits of those
-collections. Under `--videos` it makes the queued videos alone, finishing each clip already on disk before it rents,
+collections. A queue whose renders name a Civitai file has its key checked and each link asked for after the free pass
+and before the pod, and the files land over the session's SSH once the endpoint answers, before the first render; a
+refusal at either leaves no pod listed ([D80](#d80--a-civitai-file-lands-at-session-time-by-a-link-that-grants-one-file)).
+Under `--videos` it makes the queued videos alone, finishing each clip already on disk before it rents,
 on the pod of `video/gpunit.toml`. Three bounds hold either session: the laptop's
 watchdog at the session's
 limit; the pod's own stop at that limit, armed by gpunit's boot script and never past its spec's ceiling;
@@ -920,4 +930,24 @@ every paid clip is on disk.
   Reopen when isekai needs a handler of its own.
 - **Refusals:** `isekai render` exits with gpunit's code, 1, 4 or 5, and the drawer names a 4 or a 5 by its kind and
   quotes gpunit's `refused:` line, a form gpunit documents for callers to parse.
-- **Made by:** `0035`, `0043`, `0044`, `0052`, `0058`, `0063`, `0083`, `0097`, `0108`, `0119`, `0207`, `0210`.
+- **Made by:** `0035`, `0043`, `0044`, `0052`, `0058`, `0063`, `0083`, `0097`, `0108`, `0119`, `0207`, `0210`, `0216`.
+
+### D80 · A Civitai file lands at session time, by a link that grants one file
+
+**A file that lives on Civitai is declared in `config/civitai_models.json` and lands on the pod once its endpoint
+answers, by a link this machine asked for.** `isekai render` reads `CIVITAI_API_KEY` from its environment, asks
+Civitai's download address for each file a queued choice names, and takes the redirect's address without following
+it. The links go over the session's SSH, with each file's digest and size, to a script that skips a file the pod
+holds and keeps a downloaded one only when its digest matches. The key enters no pod's environment, no command line
+and no log, and a queue with no such file asks Civitai nothing.
+
+- **Why:** Civitai answers a request with no login by refusing it, and the image's fetcher takes a Hugging Face
+  address at a pinned revision and sends no credential. A key on a rented machine is readable by its operator
+  ([D35](#d35--the-pods-operator-is-a-trust-boundary-accepted-knowingly)); a link grants one file and holds no key. A
+  link lives for hours, so it cannot sit in a manifest, and the landing needs no image rebuild. A missing key or a
+  withdrawn file is found before a pod exists, so it costs nothing.
+- **Accepts:** Civitai's storage sees the pod's address, and the pod's operator can read a link in memory and fetch
+  that one file. A digest written by hand shows its typo at the first landing, as a refusal naming the file, before
+  any render. Reopen when a Civitai file is needed that a link cannot reach, or a file is offered on a host the
+  fetcher takes.
+- **Made by:** `0216`.

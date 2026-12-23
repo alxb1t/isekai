@@ -23,6 +23,8 @@ its new digest.
 - `summon-cartoon-ill` pinned at `d0e4110dcd608d2d7c26306487a08782d15f1f8f400ad271ae319a979c9431ae`: the vivid
   flow's graph behind a LoRA, one choice, Sakimichan cartoonish, offered in the hub after the pixel flow (0216 D2,
   D26, D28).
+- The documents say it: `THREAT_MODEL.md` names the Civitai key and the links, `.env.example` declares the key, and
+  decision D80 is new, amending D26, D27, D28, D36 and D79 (0216 D11, D29).
 
 ## [0.98.0] - 2026-12-22
 

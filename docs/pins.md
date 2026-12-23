@@ -46,6 +46,7 @@ Each pin: what fixes it, where it is declared, and when it is checked.
 | uv | exact version | `pyproject.toml`, `image/pyproject.toml`, `.github/workflows/ci.yml` and `drift.yml`, `Dockerfile` | every `uv` command |
 | CI's actions, runner and Node | commit SHA; runner and Node by version | `.github/workflows/` | every run |
 | the render models | sha256 at an immutable revision | `config/models.json` | on landing, and on every boot |
+| the Civitai models | sha256 and size, as Civitai publishes them for the file | `config/civitai_models.json` | the gate: `tests/test_flow.py` holds each file a flow's choices name to this manifest or `config/models.json`, never both; on the pod, a file is kept only under its digest ([D80](decisions.md#d80--a-civitai-file-lands-at-session-time-by-a-link-that-grants-one-file)) |
 | the tag vocabulary and WD14 | sha256, one revision for both | `config/vocabulary.json` | on landing, and when the tagger opens |
 | the reader's files | sha256 at an immutable revision | `config/reader.json` | on landing, and the Ollama alias's layers before its first call ([D6](decisions.md#d6--ollama-at-a-fixed-local-address-on-a-checked-model)) |
 | the placement models | sha256 at an immutable revision; the archive's members by sha256 and size | `config/placement.json` | on landing, on unpacking, and when the pose or the segmenter opens |
@@ -95,6 +96,9 @@ diff is what to review.
   `uv run python -m isekai.boundary.provision fetch config/reader.json` and
   `ollama create joycaption-beta-one-q4k -f config/joycaption.Modelfile`. For the placement models, then run
   `uv run python -m isekai.boundary.unpack fetch config/placement.json`, which also unpacks the archive.
+- **A Civitai model.** `config/civitai_models.json` has no deriver and no fetch: declare each entry by hand from
+  Civitai's record of the file, its digest, its size and its version and file ids. A wrong digest shows at the first
+  landing, as a refusal naming the file before any render, so the person's first render of the file is its proof.
 - **A flow.** A model added to a flow is a re-pin of that flow, and another look is a new flow; an abandoned
   configuration is re-pinned — update `PINNED` in `tests/test_flow.py` and name the new digest in `CHANGELOG.md`
   ([D14](decisions.md#d14--a-flow-is-one-flat-directory)).
