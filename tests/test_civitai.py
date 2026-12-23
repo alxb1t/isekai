@@ -511,13 +511,22 @@ def test_a_failed_try_is_tried_again_and_three_end_the_session() -> None:
         land_civitai(POD_SSH, b"FILES", [GRANT], said.append, run=failing, pause_s=0)
     assert len(failing.calls) == LAND_TRIES
     assert GRANT not in str(refused.value)
-    # The twin: bytes that are not the manifest's are the same on a second try, so
-    # one try ends the session, and its remedy is the manifest's entry.
+
+
+@pytest.mark.spec(
+    "model-provisioning:landing:bytes-that-are-not-the-manifests-end-the-landing-at-once"
+)
+def test_bytes_that_are_not_the_manifests_end_the_landing_at_once() -> None:
+    # The same bytes fail the same way on a second try, so one try ends the
+    # session, and its remedy is the manifest's entry.
     wrong = _Pod((2, b""))
     with pytest.raises(Refusal, match=r"config/civitai_models\.json") as mismatch:
-        land_civitai(POD_SSH, b"FILES", [GRANT], said.append, run=wrong, pause_s=0)
+        land_civitai(
+            POD_SSH, b"FILES", [GRANT], lambda line: None, run=wrong, pause_s=0
+        )
     assert len(wrong.calls) == 1
     assert "render again, which" not in str(mismatch.value)
+    assert GRANT not in str(mismatch.value)
 
 
 @pytest.mark.spec("model-provisioning:landing:the-pod-is-sent-links-and-never-the-key")

@@ -143,8 +143,16 @@ The digest is checked on the pod, so a withdrawn or swapped file lands nothing.
 #### Scenario: a failed try is tried again and three end the session
 - **Key:** `model-provisioning:landing:a-failed-try-is-tried-again-and-three-end-the-session`
 - **Layers:** unit
-- **WHEN** a try of the landing exits non-zero
+- **WHEN** a try of the landing fails in transfer, exiting non-zero but not as a digest or size mismatch
 - **THEN** it is tried again, and after three failed tries the landing is refused
+- **AND** the refusal names no link
+
+#### Scenario: bytes that are not the manifest's end the landing on the first try
+- **Key:** `model-provisioning:landing:bytes-that-are-not-the-manifests-end-the-landing-at-once`
+- **Layers:** unit
+- **WHEN** a try of the landing exits as a digest or size mismatch
+- **THEN** it is not tried again, since the same bytes would fail the same way
+- **AND** the landing is refused at once, with a refusal naming `config/civitai_models.json`
 - **AND** the refusal names no link
 
 #### Scenario: the pod's lines are printed in printable characters and hide the link
