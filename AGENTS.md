@@ -7,7 +7,7 @@ open image models are run end to end, from container to rented GPU to CLI. Flows
 `control-anime-wai` as `summon` with its face dials at zero, `summon-flat-anime-wai` as `summon` in a flat look,
 `summon-semireal-anime-wai` and `summon-vivid-anime-wai` as `summon` in a semireal and a brighter look,
 `summon-gothic-ill` as `summon` in a gothic look behind a LoRA — all on a WAI-illustrious-SDXL v17.0 base — and
-`summon-pixel-ill` as `summon` in a pixel look snapped to a grid on its own checkpoint, and `summon-cartoon-ill` as `summon` in a cartoon look behind a LoRA from Civitai, driven by staged verbs an operator runs one at a time:
+`summon-pixel-ill` as `summon` in a pixel look snapped to a grid on its own checkpoint or the base's behind a LoRA, and `summon-cartoon-ill` as `summon` in a cartoon look behind a LoRA from Civitai, driven by staged verbs an operator runs one at a time:
 `tag` and `caption` → `sheet` → `review`/`approve` → `generate`, with `show` reading a run and `ui` serving the
 library of collections — each collection's hub, stage ③, its render and its images — in a browser. Everything before `generate` is free and local; only the render costs money.
 

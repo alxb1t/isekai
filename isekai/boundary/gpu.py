@@ -36,6 +36,8 @@ POLL_S = 5.0
 # How often a landing on the pod is sent, and the seconds between two tries.
 LAND_TRIES = 3
 RETRY_S = 15.0
+# The exit of the Civitai landing script for bytes that are not the manifest's.
+MISMATCH_EXIT = 2
 
 # Run over SSH with the manifest on standard input: the image's own fetcher lands it.
 # An SSH session does not carry the image's PATH, so the Python is named whole.
@@ -182,10 +184,12 @@ def _landed(
     pause_s: float,
     what: str,
     hidden: Sequence[str] = (),
+    final: int | None = None,
 ) -> str | None:
     """Return None once `command` on the pod exits 0 on `payload`, else the last reason.
 
-    It is tried `LAND_TRIES` times, `pause_s` apart, saying each retry as `what`'s.
+    It is tried `LAND_TRIES` times, `pause_s` apart, saying each retry as `what`'s;
+    an exit of `final` is not tried again.
     `run` is `subprocess.run`, which kills the child when the watchdog interrupts.
     Each line the pod writes reaches `say` with its printable characters alone and
     each of `hidden` in it as `<link>`, and no try waits for a password.
@@ -209,6 +213,8 @@ def _landed(
         if done.returncode == 0:
             return None
         reason = f"exit {done.returncode}"
+        if done.returncode == final:
+            return reason
         if tried < LAND_TRIES:
             say(f"{what} did not land ({reason}); trying again")
             time.sleep(pause_s)
@@ -263,7 +269,14 @@ def land_civitai(
         pause_s=pause_s,
         what=what,
         hidden=links,
+        final=MISMATCH_EXIT,
     )
+    if reason == f"exit {MISMATCH_EXIT}":
+        raise Refusal(
+            f"{what} landed on the pod with a digest or size that is not the "
+            "manifest's; the session ends with nothing rendered; correct the entry "
+            "in config/civitai_models.json, since rendering again is refused the same"
+        )
     if reason is not None:
         raise Refusal(
             f"{what} did not land on the pod in {LAND_TRIES} tries ({reason}); "

@@ -169,20 +169,21 @@ for dest, sha256, size, link in FILES:
         print(f"{dest}: present")
         continue
     partial = place + ".partial"
+    code = 2  # the bytes arrived and are not the manifest's: the same link will again
     try:
         os.makedirs(os.path.dirname(place), exist_ok=True)
         why = fetched(link, partial, sha256, size)
         if why is None:
             os.replace(partial, place)
     except Exception as failed:
-        why = type(failed).__name__
+        why, code = type(failed).__name__, 1  # a transfer that failed may succeed
     if why is None:
         print(f"{dest}: landed")
         continue
     if os.path.lexists(partial):
         os.remove(partial)
     print(f"{dest}: refused: {why}")
-    sys.exit(1)
+    sys.exit(code)
 """
 
 
