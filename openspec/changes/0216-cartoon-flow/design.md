@@ -105,6 +105,9 @@ Built in phase 3, shaped by [D17](#d17) and [D18](#d18).
 
 Fix note (2026-12-23, R3): bytes that are not the manifest's, by size or digest, end the landing on its first try, as the delta's *bytes that are not the manifest's end the landing at once* says; a failed transfer is still tried three times.
 
+Fix note (2026-12-23, R2, round 2): the delta's requirement sentence says the same as its scenarios — three tries
+when a try fails in transfer, one when it ends as a digest or size mismatch; the edit is conformance R2's.
+
 ### D8
 
 Built in phase 1.
