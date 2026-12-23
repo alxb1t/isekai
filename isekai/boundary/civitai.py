@@ -26,6 +26,8 @@ CLIENT = "isekai"
 ASK_S = 30.0
 # A link the pod reads as one line: none of these, and no control character.
 UNSAFE = frozenset(" \"'\\")
+# Hosts that serve Civitai's pages: a grant points at storage, never at these.
+PAGE_HOSTS = frozenset({"civitai.com", "www.civitai.com"})
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -52,6 +54,8 @@ def _no_grant(link: str, key: str) -> str | None:
     parts = urllib.parse.urlsplit(link)
     if parts.scheme != "https" or not parts.netloc:
         return "is not https"
+    if parts.hostname in PAGE_HOSTS:
+        return "points at Civitai's own pages, so the key is likely not accepted"
     if key and key in link:
         return "holds the key"
     if any(char in UNSAFE or not char.isprintable() for char in link):
@@ -156,6 +160,8 @@ def fetched(link, partial, sha256, size):
                 hashed.update(block)
                 read += len(block)
                 out.write(block)
+    if read < size:
+        raise EOFError("short")  # a cut transfer, which may succeed again
     if read != size:
         return f"{read} bytes, not {size}"
     if hashed.hexdigest() != sha256:

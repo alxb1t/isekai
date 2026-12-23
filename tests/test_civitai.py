@@ -300,6 +300,15 @@ def test_the_opener_follows_no_redirect() -> None:
             id="no-scheme",
         ),
         pytest.param(
+            _Civitai(
+                headers={
+                    "Location": "https://civitai.com/login?returnUrl=%2Fapi%2Fdownload"
+                }
+            ),
+            "points at Civitai's own pages",
+            id="a-login-page",
+        ),
+        pytest.param(
             _Civitai(headers={"Location": f"https://b2.civitai.com/f?token={KEY}"}),
             "holds the key",
             id="holds-the-key",
@@ -439,25 +448,35 @@ def test_a_file_is_landed_beside_its_place_and_moved_in(tmp_path: Path) -> None:
     "model-provisioning:landing:a-digest-that-does-not-match-lands-nothing"
 )
 @pytest.mark.parametrize(
-    ("file", "served", "named"),
+    ("file", "served", "code", "named"),
     [
         pytest.param(
             CivitaiFile(LANDED.dest, DIGEST, len(WEIGHTS), 3, 4),
             True,
+            2,
             "its digest is not the manifest's",
             id="digest",
         ),
         pytest.param(
+            CivitaiFile(LANDED.dest, LANDED.sha256, len(WEIGHTS) - 1, 3, 4),
+            True,
+            2,
+            f"{len(WEIGHTS)} bytes, not {len(WEIGHTS) - 1}",
+            id="size-longer",
+        ),
+        # A body that ends before the manifest's size is a cut transfer, tried again.
+        pytest.param(
             CivitaiFile(LANDED.dest, LANDED.sha256, len(WEIGHTS) + 1, 3, 4),
             True,
-            f"{len(WEIGHTS)} bytes, not {len(WEIGHTS) + 1}",
-            id="size",
+            1,
+            "EOFError",
+            id="size-shorter",
         ),
-        pytest.param(LANDED, False, "URLError", id="no-transfer"),
+        pytest.param(LANDED, False, 1, "URLError", id="no-transfer"),
     ],
 )
 def test_a_digest_that_does_not_match_lands_nothing(
-    tmp_path: Path, file: CivitaiFile, served: bool, named: str
+    tmp_path: Path, file: CivitaiFile, served: bool, code: int, named: str
 ) -> None:
     root = tmp_path / "models"
     root.mkdir()
@@ -466,7 +485,7 @@ def test_a_digest_that_does_not_match_lands_nothing(
     done = _land(root, file, link)
 
     # Bytes that are not the manifest's end on their own exit; a failed transfer on 1.
-    assert done.returncode == (2 if served else 1)
+    assert done.returncode == code
     assert done.stdout == f"{file.dest}: refused: {named}\n"
     assert link not in done.stdout + done.stderr
     assert not (root / file.dest).exists()
