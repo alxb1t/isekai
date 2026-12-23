@@ -103,6 +103,8 @@ Built in phases 2 and 3. The key's reads are `civitai_key` and `without_civitai_
 
 Built in phase 3, shaped by [D17](#d17) and [D18](#d18).
 
+Fix note (2026-12-23, R3): bytes that are not the manifest's, by size or digest, end the landing on its first try, as the delta's *bytes that are not the manifest's end the landing at once* says; a failed transfer is still tried three times.
+
 ### D8
 
 Built in phase 1.
@@ -186,10 +188,14 @@ argv    ssh -o BatchMode=yes -o ConnectTimeout=10 … /opt/ComfyUI/.venv/bin/pyt
 A try's exit is the script's: 0 when every file is present or landed, 1 at the first that is not. A partial file is
 removed on every failing path, so a failed try leaves nothing beside the destination and the next try starts clean.
 
+Fix note (2026-12-23, R3): the script exits 2, `MISMATCH_EXIT`, at the first file whose bytes arrived and are not the manifest's by size or digest, and 1 at the first whose transfer failed; the row's "exits 1 at the first failure" holds for the transfer alone.
+
 ### D18
 
 `land_models` and `land_civitai` differ in what they send, what they name in their refusal and what they hide in a line;
 the loop, the argv and the pause are one function's. `LAND_SCRIPT` and the video's refusal text stay as they are.
+
+Fix note (2026-12-23, R3): `_landed` takes `final`, an exit it does not try again; `land_civitai` passes `MISMATCH_EXIT` and refuses that exit at once naming `config/civitai_models.json`, and `land_models` passes none, so the video's tries stay three.
 
 ### D19
 
