@@ -7,7 +7,7 @@ after: [0215-pixel-flow]
 
 The cartoon flow on Sakimichan cartoonish, and New Pixel Core as the pixel flow's second model, both fetched from Civitai at session time with the key kept on this machine.
 
-Reading map: [design](design.md) holds the Civitai manifest, the ask, the landing, the session's order, the estimate, the bypass and the flows. [tasks](tasks.md) holds the phases in that order. The grilling's answers are in [brief](brief.md).
+Reading map: [design](design.md) holds the Civitai manifest, the ask, the landing, the session's order, the estimate, the bypass and the flows. [tasks](tasks.md) holds the phases in that order. The grilling's answers are in the brief beside this proposal.
 
 ## Why
 
