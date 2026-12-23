@@ -16,7 +16,8 @@ its new digest.
   each file before anything is rented, refusing with nothing rented when the key or a link is lacking; gpunit is
   handed no Civitai key (0216 D6, D9, D16, D19, D20, D21).
 - The session lands those files before the first render, by a stdlib script and their links over its SSH, kept by
-  digest and tried three times; the estimate adds `style_models_s`, and the app needs the key (0216 D7, D17, D22).
+  digest: a failed transfer gets three tries, a mismatch ends the landing at once; the estimate adds
+  `style_models_s`, and the app needs the key (0216 D7, D17, D22).
 - `summon-pixel-ill` re-pinned at `cbed9b4a0f0d77fb867e75ca23c8b4e7b443f451c413eeef2e5b4ea1ea50fa7d`: it offers
   New Pixel Core after Nova Pixels; a choice naming no LoRA renders with the loader left out, and a choice's grid
   dials win (0216 D3, D23, D24, D25, D28).
