@@ -8,7 +8,7 @@ The phases: the Civitai manifest and its gate, the links, the landing and the es
 - [x] 2 — the links: the key read from the environment, the redirect taken and not followed, the refusals before anything is rented · hard
 - [x] 3 — the landing: the script over the session's SSH, the digest check, the retries, the lines printed; `style_models_s` in the estimate · hard
 - [x] 4 — the pixel flow's second choice: the roles, the bypass, the flow re-pinned · hard
-- [ ] 5 — the flow `summon-cartoon-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub · moderate
+- [x] 5 — the flow `summon-cartoon-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub · moderate
 - [ ] 6 — the documents: the threat model, `.env.example`, D80, the amended decisions, the guide, the operator's pages · moderate
 
 ## 1 — the Civitai manifest and its gate: `config/civitai_models.json`, a flow's files held to either manifest
@@ -124,23 +124,23 @@ The phases: the Civitai manifest and its gate, the links, the landing and the es
 
 ## 5 — the flow `summon-cartoon-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub
 
-- [ ] 5.1 **HALT CHECK** The pixel flow is offered in the hub, so the cartoon flow follows it.
+- [x] 5.1 **HALT CHECK** The pixel flow is offered in the hub, so the cartoon flow follows it.
   Verify: `git grep -c summon-pixel-ill -- config/ui.json` exits `0`.
-- [ ] 5.2 **HALT CHECK** No cartoon flow exists yet.
+- [x] 5.2 **HALT CHECK** No cartoon flow exists yet.
   Verify: `test -d flows/summon-cartoon-ill` exits `1`.
-- [ ] 5.3 Write `flows/summon-cartoon-ill/schema.json` as the schema of `summon-vivid-anime-wai` byte for byte, and `flows/summon-cartoon-ill/graph.json` as that flow's graph with the loader of [D26](design.md#d26).
+- [x] 5.3 Write `flows/summon-cartoon-ill/schema.json` as the schema of `summon-vivid-anime-wai` byte for byte, and `flows/summon-cartoon-ill/graph.json` as that flow's graph with the loader of [D26](design.md#d26).
   Verify: `test -f flows/summon-cartoon-ill/graph.json` exits `0`.
-- [ ] 5.4 Write `flows/summon-cartoon-ill/flow.json` of [D2](design.md#d2) and [D26](design.md#d26): the vivid manifest with the new identifier, `ip_weight` 0.9, the flow's own prompt `trailer` and `negative` set to the words of [D2](design.md#d2) (the choice carries no prompt, as [D26](design.md#d26) says), the node role `lora`, the LoRA in `models`, the one choice and an empty draft.
+- [x] 5.4 Write `flows/summon-cartoon-ill/flow.json` of [D2](design.md#d2) and [D26](design.md#d26): the vivid manifest with the new identifier, `ip_weight` 0.9, the flow's own prompt `trailer` and `negative` set to the words of [D2](design.md#d2) (the choice carries no prompt, as [D26](design.md#d26) says), the node role `lora`, the LoRA in `models`, the one choice and an empty draft.
   Verify: `uv run python -c "from isekai.foundation.flow import load_flow; print(load_flow('summon-cartoon-ill').choice(None).id)"` prints `sakimichan`.
-- [ ] 5.5 Print the flow's digest with `uv run python -c "from isekai.foundation.flow import manifest_digest as m; print(m('summon-cartoon-ill'))"` and add it to `PINNED` in `tests/test_flow.py`; the phase's changelog entry names it ([D28](design.md#d28)).
+- [x] 5.5 Print the flow's digest with `uv run python -c "from isekai.foundation.flow import manifest_digest as m; print(m('summon-cartoon-ill'))"` and add it to `PINNED` in `tests/test_flow.py`; the phase's changelog entry names it ([D28](design.md#d28)).
   Verify: `uv run pytest tests/test_flow.py -k "pinned_at_all or default_choices_files or file_a_choice_names or manifest_entry or carries_the_manifests_digest or graph_needs"` exits `0`.
-- [ ] 5.6 Add to `tests/test_flow.py` `test_the_cartoon_schema_equals_the_vivid_flows`, `test_the_cartoon_graph_differs_only_in_the_loader`, `test_the_cartoon_manifest_differs_only_in_its_style` and `test_the_cartoon_flows_one_model_names_a_civitai_file`, binding their keys under `image-generation:cartoon:`.
+- [x] 5.6 Add to `tests/test_flow.py` `test_the_cartoon_schema_equals_the_vivid_flows`, `test_the_cartoon_graph_differs_only_in_the_loader`, `test_the_cartoon_manifest_differs_only_in_its_style` and `test_the_cartoon_flows_one_model_names_a_civitai_file`, binding their keys under `image-generation:cartoon:`.
   Verify: `uv run pytest tests/test_flow.py -k "cartoon_schema or cartoon_graph or cartoon_manifest or cartoon_flows_one_model"` exits `0`.
-- [ ] 5.7 Add to `tests/test_generate.py`, over the tracked flow, `test_the_cartoon_flow_builds_its_loader_from_its_choice`, binding `image-generation:cartoon:its-one-model-names-a-civitai-file`.
+- [x] 5.7 Add to `tests/test_generate.py`, over the tracked flow, `test_the_cartoon_flow_builds_its_loader_from_its_choice`, binding `image-generation:cartoon:its-one-model-names-a-civitai-file`.
   Verify: `uv run pytest tests/test_generate.py -k cartoon_flow_builds` exits `0`.
-- [ ] 5.8 In `config/ui.json` add `summon-cartoon-ill` after `summon-pixel-ill`, then regenerate the recorded pass under `tests/record/` with `uv run python -m tests.record`.
+- [x] 5.8 In `config/ui.json` add `summon-cartoon-ill` after `summon-pixel-ill`, then regenerate the recorded pass under `tests/record/` with `uv run python -m tests.record`.
   Verify: `uv run pytest tests/test_record.py` exits `0`.
-- [ ] 5.9 The goldens name no cartoon flow and stay as they were on `main`.
+- [x] 5.9 The goldens name no cartoon flow and stay as they were on `main`.
   Verify: `git log --no-merges --format=%h --grep='(0216-cartoon-flow)' -- tests/golden` prints nothing.
 
 ## 6 — the documents: the threat model, `.env.example`, D80, the amended decisions, the guide, the operator's pages

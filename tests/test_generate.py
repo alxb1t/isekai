@@ -1941,6 +1941,23 @@ def test_the_pixel_flows_second_model_builds_a_finer_grid(tmp_path: Path) -> Non
     assert graph["8"]["inputs"]["model"] == [flow.node("lora"), 0]
 
 
+@pytest.mark.spec("image-generation:cartoon:its-one-model-names-a-civitai-file")
+def test_the_cartoon_flow_builds_its_loader_from_its_choice(tmp_path: Path) -> None:
+    flow = load_flow("summon-cartoon-ill")
+    choice = flow.choice(None)
+    assert choice.lora is not None
+    loader = flow.node("lora")
+
+    graph = build_graph(flow, _photo_of(tmp_path), None, PROMPT, 7)
+
+    loading = graph[loader]["inputs"]
+    assert loading["lora_name"] == choice.lora.name == "Sakimi_Cartoon_Ill.safetensors"
+    assert (loading["strength_model"], loading["strength_clip"]) == (0.6, 0.6)
+    assert graph["8"]["inputs"]["model"] == [loader, 0]
+    assert graph["23"]["inputs"]["clip"] == [loader, 1]
+    assert graph["11"]["inputs"]["vae"] == ["1", 2]
+
+
 # --- what a prompt and a render record ----------------------------------------
 
 

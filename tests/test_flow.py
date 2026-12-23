@@ -68,6 +68,9 @@ PINNED: dict[str, str] = {
     "summon-anime-wai": (
         "75edd28673410e3eb74ed51a38ccfc8e8eb24bf2e07c20b8404f6438795dfa96"
     ),
+    "summon-cartoon-ill": (
+        "d0e4110dcd608d2d7c26306487a08782d15f1f8f400ad271ae319a979c9431ae"
+    ),
     "summon-flat-anime-wai": (
         "c022915903ac30098e6d84bf6e132a704a0e63b7079012d45dbdcb0f90bb60fd"
     ),
@@ -1567,15 +1570,15 @@ GOTHIC = "summon-gothic-ill"
 SEMIREAL = "summon-semireal-anime-wai"
 
 
-def _gothic_graph_differs(gothic_dir: Path, subject_dir: Path) -> bool:
+def _loader_graph_differs(look_dir: Path, subject_dir: Path) -> bool:
     """Return whether the graph differs from the subject's beyond its loader.
 
     The loader's reads go back to the checkpoint it reads, and no node but the
     loader may still read the checkpoint's model or clip.
     """
-    ours = json.loads((gothic_dir / GRAPH_NAME).read_text())
+    ours = json.loads((look_dir / GRAPH_NAME).read_text())
     theirs = json.loads((subject_dir / GRAPH_NAME).read_text())
-    loader = _manifest_without(gothic_dir)["nodes"]["lora"]
+    loader = _manifest_without(look_dir)["nodes"]["lora"]
     loading = ours.pop(loader)["inputs"]
     checkpoint = loading["model"][0]
     reads = {(loader, 0): loading["model"], (loader, 1): loading["clip"]}
@@ -1607,7 +1610,7 @@ def _gothic_differences(gothic_dir: Path, subject_dir: Path) -> list[str]:
         subject_dir / SCHEMA_NAME
     ).read_bytes():
         differing.append(SCHEMA_NAME)
-    if _gothic_graph_differs(gothic_dir, subject_dir):
+    if _loader_graph_differs(gothic_dir, subject_dir):
         differing.append(GRAPH_NAME)
     if _gothic_manifest(gothic_dir) != _gothic_manifest(subject_dir):
         differing.append(MANIFEST_NAME)
@@ -1792,6 +1795,96 @@ def test_the_pixel_flow_offers_two_models_and_holds_their_files() -> None:
     } <= held
     assert "upscale_models/RealESRGAN_x4plus_anime_6B.pth" not in held
     assert not {"hires_resize", "hires_sampler"} & set(tracked.nodes)
+
+
+# --- the cartoon flow is the vivid flow behind a LoRA --------------------------
+
+CARTOON = "summon-cartoon-ill"
+CARTOON_PROMPT = ("trailer", "negative")
+CARTOON_KEYS = ("nodes", "models", "model_choices")
+
+
+def _cartoon_manifest(directory: Path) -> dict:
+    """Return a manifest without the keys the cartoon flow sets aside."""
+    document = _manifest_without(directory, ("ip_weight",), CARTOON_PROMPT)
+    for key in CARTOON_KEYS:
+        document.pop(key)
+    return document
+
+
+def _cartoon_differences(cartoon_dir: Path, subject_dir: Path) -> list[str]:
+    """Return the files separating the cartoon flow from the vivid flow.
+
+    e.g. `["schema.json"]` when the schema differs by a byte.
+    """
+    differing = []
+    if (cartoon_dir / SCHEMA_NAME).read_bytes() != (
+        subject_dir / SCHEMA_NAME
+    ).read_bytes():
+        differing.append(SCHEMA_NAME)
+    if _loader_graph_differs(cartoon_dir, subject_dir):
+        differing.append(GRAPH_NAME)
+    if _cartoon_manifest(cartoon_dir) != _cartoon_manifest(subject_dir):
+        differing.append(MANIFEST_NAME)
+    return differing
+
+
+@pytest.mark.spec("image-generation:cartoon:the-schema-equals-the-vivid-flows")
+def test_the_cartoon_schema_equals_the_vivid_flows(tmp_path: Path) -> None:
+    ours, subject = _pair(tmp_path, CARTOON, VIVID)
+    assert _cartoon_differences(ours, subject) == []
+
+    (ours / SCHEMA_NAME).write_text("{}\n")
+    assert _cartoon_differences(ours, subject) == [SCHEMA_NAME]
+
+
+@pytest.mark.spec("image-generation:cartoon:the-graph-differs-only-in-the-loader")
+def test_the_cartoon_graph_differs_only_in_the_loader(tmp_path: Path) -> None:
+    ours, subject = _pair(tmp_path, CARTOON, VIVID)
+    tracked = load_flow(CARTOON)
+    graph = tracked.graph()
+    loader = tracked.nodes["lora"]
+    assert _cartoon_differences(ours, subject) == []
+    assert graph[loader]["class_type"] == "LoraLoader"
+    assert graph[tracked.nodes["identity"]]["inputs"]["model"][0] == loader
+    assert graph[tracked.nodes["clip_skip"]]["inputs"]["clip"][0] == loader
+
+    graph[tracked.nodes["hires_sampler"]]["inputs"]["denoise"] = 0.5
+    (ours / GRAPH_NAME).write_text(json.dumps(graph, indent=2) + "\n")
+    assert _cartoon_differences(ours, subject) == [GRAPH_NAME]
+
+    graph = tracked.graph()
+    checkpoint = graph[loader]["inputs"]["model"]
+    graph[tracked.nodes["identity"]]["inputs"]["model"] = checkpoint
+    (ours / GRAPH_NAME).write_text(json.dumps(graph, indent=2) + "\n")
+    assert _cartoon_differences(ours, subject) == [GRAPH_NAME]
+
+
+@pytest.mark.spec("image-generation:cartoon:the-manifest-differs-only-in-its-style")
+def test_the_cartoon_manifest_differs_only_in_its_style(tmp_path: Path) -> None:
+    ours, subject = _pair(tmp_path, CARTOON, VIVID)
+    assert _cartoon_differences(ours, subject) == []
+    assert load_flow(CARTOON).dials["ip_weight"] == 0.9
+
+    document = json.loads((ours / MANIFEST_NAME).read_text())
+    document["dials"]["identity_cn_strength"] = 0.5
+    (ours / MANIFEST_NAME).write_text(json.dumps(document, indent=2) + "\n")
+    assert _cartoon_differences(ours, subject) == [MANIFEST_NAME]
+
+
+@pytest.mark.spec("image-generation:cartoon:its-one-model-names-a-civitai-file")
+def test_the_cartoon_flows_one_model_names_a_civitai_file() -> None:
+    tracked = load_flow(CARTOON)
+    choice = tracked.choice(None)
+    civitai = load_civitai_models()
+
+    assert tracked.choice_ids == ("sakimichan",)
+    assert choice.lora is not None
+    assert choice.lora.name == "Sakimi_Cartoon_Ill.safetensors"
+    assert choice.lora.strength == 0.6
+    assert civitai_dest(choice.lora.name, civitai) == f"loras/{choice.lora.name}"
+    assert _graph_disagrees(tracked) == []
+    assert _undeclared_choice_files(tracked) == []
 
 
 # --- an edit -------------------------------------------------------------------
