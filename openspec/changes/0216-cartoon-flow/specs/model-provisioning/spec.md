@@ -81,8 +81,9 @@ download link with the key `CIVITAI_API_KEY` names, take the redirect's address 
 that is not https or that holds the key; SHALL send the pod over the session's SSH, on standard input, a script of the
 standard library and a line a file of destination, digest, size and link; and SHALL have the pod skip a file it holds
 with that digest, else download it beside its place, hash it and move it in only when the digest matches. It SHALL
-send the key to no pod, command line or log, SHALL try the landing three times, print the pod's lines in printable
-characters alone and no link, and end the session before any render when no try lands the files.
+send the key to no pod, command line or log, SHALL try the landing three times when a try fails in transfer and once
+when a try ends as a digest or size mismatch, print the pod's lines in printable characters alone and no link, and end
+the session before any render when no try lands the files.
 
 ```
 this machine   key ─▶ Civitai ─▶ link for one file ──── SSH, standard input ────▶ pod
