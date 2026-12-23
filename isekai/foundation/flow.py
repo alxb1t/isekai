@@ -423,8 +423,8 @@ def _lora(where: str, entry: Mapping[str, Any]) -> LoraChoice:
 def _choice(flow: str, document: Mapping[str, Any], entry: Mapping[str, Any]) -> Choice:
     """Return one model choice, refusing naming the flow and the choice.
 
-    A role the choice patches must be one the flow declares, and a flow with a
-    `lora` role needs a LoRA in each choice, or one would render another's file.
+    A role the choice patches must be one the flow declares. A choice naming no
+    LoRA in a flow with the `lora` role renders with the loader left out.
     """
     where = f"{flow}/{MANIFEST_NAME}: model choice {dict(entry)!r}"
     choice_id = entry.get("id")
@@ -453,11 +453,6 @@ def _choice(flow: str, document: Mapping[str, Any], entry: Mapping[str, Any]) ->
                 f"{where} names a {role} and `nodes` declares no {role!r} role; "
                 f"add the role to the manifest, or take the {role} out of the choice"
             )
-    if "lora" in nodes and lora is None:
-        raise Refusal(
-            f"{where} names no LoRA and the flow declares the 'lora' role; each "
-            "choice of such a flow names the LoRA it loads"
-        )
     prompt = entry.get("prompt", {})
     if not isinstance(prompt, dict) or any(
         key not in CHOICE_PROMPT or not isinstance(value, str)

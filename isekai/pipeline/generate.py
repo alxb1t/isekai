@@ -402,7 +402,8 @@ def build_graph(
 
     The choice `model` names, or the first, sets its checkpoint, its LoRA and its
     dials over the flow's; a choice naming none of them leaves the graph the
-    flow's own. The dials come from the manifest and not from the graph file.
+    flow's own, save that one naming no LoRA leaves the `lora` role's loader out.
+    The dials come from the manifest and not from the graph file.
     `summon-anime-wai`'s graph carries cfg 7 and identity strength 0.5; the
     measured configuration is
     5 and 0.8, and a render that used the file's values would be a configuration
@@ -441,6 +442,8 @@ def build_graph(
             strength_model=strength,
             strength_clip=strength,
         )
+    elif "lora" in flow.nodes:
+        _without_loader(flow, graph)
     patch("positive", text=prompt["positive"])
     patch("negative", text=prompt["negative"])
     patch("latent", width=width, height=height)
@@ -479,6 +482,28 @@ def build_graph(
         )
         patch("grid_up", width=width, height=height)
     return graph
+
+
+def _without_loader(flow: Flow, graph: Workflow) -> None:
+    """Take the `lora` role's loader out of `graph`, its readers reading what it read.
+
+    e.g. `["38", 0]` -> the loader's `model`, `["38", 1]` -> its `clip`.
+    """
+    loader = flow.node("lora")
+    held = graph.pop(loader)["inputs"]
+    sources = {0: held["model"], 1: held["clip"]}
+    for node, entry in graph.items():
+        inputs = entry["inputs"]
+        for name, value in inputs.items():
+            if not isinstance(value, list) or value[:1] != [loader]:
+                continue
+            if value[1:] not in ([0], [1]):
+                raise Refusal(
+                    f"flow {flow.id}: node {node} reads the loader {loader} at "
+                    f"{value[1:]!r}, and a choice with no LoRA leaves the loader out; "
+                    "read its model at 0 or its clip at 1, under a new flow identifier"
+                )
+            inputs[name] = list(sources[value[1]])
 
 
 def _hires_target(

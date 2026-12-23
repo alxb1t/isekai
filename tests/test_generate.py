@@ -1886,6 +1886,61 @@ def test_the_nova_flow_builds_its_grid_from_the_photographs_size(
     assert graph["1"]["inputs"]["ckpt_name"] == "novaPixelsXL_v30.safetensors"
 
 
+@pytest.mark.spec_exempt("structural: a choice's dials reach the grid's reader")
+def test_a_choice_sets_the_grid(tmp_path: Path) -> None:
+    grid = _grid_flow(tmp_path)
+    finer = _offering(grid, dials={"grid_cell": 4, "grid_method": "nearest-exact"})
+    photo = _photo_of(tmp_path)
+    width, height = photo_resolution(photo)
+
+    styled = build_graph(finer, photo, None, PROMPT, 7, model=STYLED)[GRID_DOWN]
+    first = build_graph(finer, photo, None, PROMPT, 7)[GRID_DOWN]
+
+    assert (styled["inputs"]["width"], styled["inputs"]["height"]) == (
+        width // 4,
+        height // 4,
+    )
+    assert styled["inputs"]["upscale_method"] == "nearest-exact"
+    assert (first["inputs"]["width"], first["inputs"]["height"]) == (
+        width // 8,
+        height // 8,
+    )
+    assert first["inputs"]["upscale_method"] == "area"
+
+
+@pytest.mark.spec("image-generation:pixel:its-first-model-builds-without-the-loader")
+def test_the_pixel_flows_first_model_builds_without_the_loader(
+    tmp_path: Path,
+) -> None:
+    flow = load_flow("summon-pixel-ill")
+    loader = flow.node("lora")
+
+    graph = build_graph(flow, _photo_of(tmp_path), None, PROMPT, 7)
+
+    assert loader not in graph
+    assert graph["1"]["inputs"]["ckpt_name"] == "novaPixelsXL_v30.safetensors"
+    assert graph["8"]["inputs"]["model"] == ["1", 0]
+    assert graph["23"]["inputs"]["clip"] == ["1", 1]
+
+
+@pytest.mark.spec("image-generation:pixel:its-second-model-builds-a-finer-grid")
+def test_the_pixel_flows_second_model_builds_a_finer_grid(tmp_path: Path) -> None:
+    flow = load_flow("summon-pixel-ill")
+    photo = _photo_of(tmp_path)
+    width, height = photo_resolution(photo)
+
+    graph = build_graph(flow, photo, None, PROMPT, 7, model="core")
+
+    down = graph[flow.node("grid_down")]["inputs"]
+    assert (down["width"], down["height"]) == (width // 4, height // 4)
+    assert down["upscale_method"] == "nearest-exact"
+    loader = graph[flow.node("lora")]["inputs"]
+    assert loader["lora_name"] == "new_pixel_core-ILL.safetensors"
+    assert (loader["strength_model"], loader["strength_clip"]) == (0.8, 0.8)
+    assert graph["1"]["inputs"]["ckpt_name"] == "waiIllustriousSDXL_v170.safetensors"
+    assert graph["8"]["inputs"]["model"] == [flow.node("lora"), 0]
+
+
 # --- what a prompt and a render record ----------------------------------------
 
 
@@ -1958,8 +2013,13 @@ def _photo_of(tmp_path: Path) -> Path:
 
 
 def _behind_a_lora(flow: Flow, tmp_path: Path) -> Flow:
-    """Return `flow` with a `LoraLoader` as its `lora` role, each choice a LoRA."""
+    """Return `flow` with a `LoraLoader` as its `lora` role, each choice a LoRA.
+
+    The loader reads node `1`'s model and clip, and nodes `8` and `23` read it.
+    """
     graph = flow.graph()
+    graph["8"]["inputs"]["model"] = [LORA_NODE, 0]
+    graph["23"]["inputs"]["clip"] = [LORA_NODE, 1]
     graph[LORA_NODE] = {
         "class_type": "LoraLoader",
         "inputs": {
@@ -2016,6 +2076,54 @@ def test_a_choice_lora_is_patched_into_the_graph(tmp_path: Path, flow: Flow) -> 
     assert (loader["strength_model"], loader["strength_clip"]) == (0.6, 0.6)
     assert first[LORA_NODE]["inputs"]["lora_name"] == "own.safetensors"
     assert {node for node in styled if styled[node] != first[node]} == {LORA_NODE}
+
+
+def _loaderless(behind: Flow) -> Flow:
+    """Return `behind` with its `styled` choice naming no LoRA."""
+    first, styled = behind.model_choices
+    plain = dataclasses.replace(styled, lora=None)
+    return dataclasses.replace(behind, model_choices=(first, plain))
+
+
+@pytest.mark.spec(
+    "image-generation:render-model:a-choice-without-a-lora-leaves-the-loader-out"
+)
+def test_a_choice_without_a_lora_leaves_the_loader_out(
+    tmp_path: Path, flow: Flow
+) -> None:
+    behind = _loaderless(_behind_a_lora(flow, tmp_path))
+    photo = _photo_of(tmp_path)
+
+    plain = build_graph(behind, photo, "up.png", PROMPT, 42, model=STYLED)
+    first = build_graph(behind, photo, "up.png", PROMPT, 42)
+
+    assert LORA_NODE not in plain
+    assert plain["8"]["inputs"]["model"] == ["1", 0]
+    assert plain["23"]["inputs"]["clip"] == ["1", 1]
+    assert not any(
+        value[:1] == [LORA_NODE]
+        for entry in plain.values()
+        for value in entry["inputs"].values()
+        if isinstance(value, list)
+    )
+    assert first[LORA_NODE]["inputs"]["lora_name"] == "own.safetensors"
+    assert first["8"]["inputs"]["model"] == [LORA_NODE, 0]
+
+
+@pytest.mark.spec_exempt("structural: the loader has two outputs")
+def test_a_loader_read_at_another_output_is_refused(tmp_path: Path, flow: Flow) -> None:
+    """Its twin is the test above, whose readers at 0 and 1 build."""
+    behind = _loaderless(_behind_a_lora(flow, tmp_path))
+    graph = behind.graph()
+    graph["11"]["inputs"]["vae"] = [LORA_NODE, 2]
+    (tmp_path / GRAPH_NAME).write_text(json.dumps(graph))
+
+    with pytest.raises(Refusal) as refused:
+        build_graph(behind, _photo_of(tmp_path), "up.png", PROMPT, 42, model=STYLED)
+
+    assert f"flow {behind.id}: node 11 reads the loader {LORA_NODE} at [2]" in str(
+        refused.value
+    )
 
 
 @pytest.mark.spec(

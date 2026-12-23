@@ -7,7 +7,7 @@ The phases: the Civitai manifest and its gate, the links, the landing and the es
 - [x] 1 — the Civitai manifest and its gate: `config/civitai_models.json`, a flow's files held to either manifest · moderate
 - [x] 2 — the links: the key read from the environment, the redirect taken and not followed, the refusals before anything is rented · hard
 - [x] 3 — the landing: the script over the session's SSH, the digest check, the retries, the lines printed; `style_models_s` in the estimate · hard
-- [ ] 4 — the pixel flow's second choice: the roles, the bypass, the flow re-pinned · hard
+- [x] 4 — the pixel flow's second choice: the roles, the bypass, the flow re-pinned · hard
 - [ ] 5 — the flow `summon-cartoon-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub · moderate
 - [ ] 6 — the documents: the threat model, `.env.example`, D80, the amended decisions, the guide, the operator's pages · moderate
 
@@ -93,33 +93,33 @@ The phases: the Civitai manifest and its gate, the links, the landing and the es
 
 ## 4 — the pixel flow's second choice: the roles, the bypass, the flow re-pinned
 
-- [ ] 4.1 **HALT CHECK** The pixel flow declares no `lora` role yet.
+- [x] 4.1 **HALT CHECK** The pixel flow declares no `lora` role yet.
   Verify: `git grep -c '"lora"' -- flows/summon-pixel-ill/flow.json` exits `1` and prints nothing.
-- [ ] 4.2 **HALT CHECK** The living spec, or the open delta of `style-models` that adds it, still holds the rule that a flow with the `lora` role needs a LoRA in each choice.
+- [x] 4.2 **HALT CHECK** The living spec, or the open delta of `style-models` that adds it, still holds the rule that a flow with the `lora` role needs a LoRA in each choice.
   Verify: `git grep -c a-lora-flow-needs-a-lora-in-each-choice -- openspec/specs openspec/changes/0213-style-models` exits `0`.
-- [ ] 4.3 In `isekai/foundation/flow.py` take out the refusal at load of a flow with the role `lora` whose choice names no LoRA ([D23](design.md#d23)).
+- [x] 4.3 In `isekai/foundation/flow.py` take out the refusal at load of a flow with the role `lora` whose choice names no LoRA ([D23](design.md#d23)).
   Take that case, and the marker `image-generation:models:a-lora-flow-needs-a-lora-in-each-choice` if the test carries it, out of `test_a_choice_that_cannot_resolve_is_refused_at_load` in `tests/test_flow.py` and add `test_a_choice_without_a_lora_is_allowed_in_a_lora_flow`, binding `image-generation:models:a-choice-without-a-lora-is-allowed-in-a-lora-flow`.
   Verify: `uv run pytest tests/test_flow.py -k without_a_lora_is_allowed` exits `0`.
-- [ ] 4.4 In `build_graph` of `isekai/pipeline/generate.py` leave the loader out for a choice naming no LoRA in a flow with the role `lora`, as [D23](design.md#d23) says, in a helper `_without_loader`.
+- [x] 4.4 In `build_graph` of `isekai/pipeline/generate.py` leave the loader out for a choice naming no LoRA in a flow with the role `lora`, as [D23](design.md#d23) says, in a helper `_without_loader`.
   Verify: `git grep -c -w _without_loader -- isekai/pipeline/generate.py` exits `0`.
-- [ ] 4.5 Add to `tests/test_generate.py`, over the scratch flow with the role `lora` that `test_a_choice_lora_is_patched_into_the_graph` writes, `test_a_choice_without_a_lora_leaves_the_loader_out`, binding `image-generation:render-model:a-choice-without-a-lora-leaves-the-loader-out`, and `test_a_loader_read_at_another_output_is_refused`, carrying `spec_exempt("structural: the loader has two outputs")`.
+- [x] 4.5 Add to `tests/test_generate.py`, over the scratch flow with the role `lora` that `test_a_choice_lora_is_patched_into_the_graph` writes, `test_a_choice_without_a_lora_leaves_the_loader_out`, binding `image-generation:render-model:a-choice-without-a-lora-leaves-the-loader-out`, and `test_a_loader_read_at_another_output_is_refused`, carrying `spec_exempt("structural: the loader has two outputs")`.
   Verify: `uv run pytest tests/test_generate.py -k "leaves_the_loader_out or read_at_another_output"` exits `0`.
-- [ ] 4.6 Make `_grid_target` and the patch of `grid_down` in `isekai/pipeline/generate.py` read the dials the choice sets over the flow's ([D24](design.md#d24)).
+- [x] 4.6 Make `_grid_target` and the patch of `grid_down` in `isekai/pipeline/generate.py` read the dials the choice sets over the flow's ([D24](design.md#d24)).
   Add to `tests/test_generate.py`, over `_grid_flow`, `test_a_choice_sets_the_grid`, carrying `spec_exempt("structural: a choice's dials reach the grid's reader")`.
   Verify: `uv run pytest tests/test_generate.py -k choice_sets_the_grid` exits `0`.
-- [ ] 4.7 In `flows/summon-pixel-ill/graph.json` add the node `38` of [D25](design.md#d25) and make node `8`'s `model` and node `23`'s `clip` read it.
+- [x] 4.7 In `flows/summon-pixel-ill/graph.json` add the node `38` of [D25](design.md#d25) and make node `8`'s `model` and node `23`'s `clip` read it.
   Verify: `uv run python -c "import json; print(json.load(open('flows/summon-pixel-ill/graph.json'))['38']['class_type'])"` prints `LoraLoader`.
-- [ ] 4.8 In `flows/summon-pixel-ill/flow.json` add the node role `lora` `38`, the base checkpoint and the LoRA to `models` in dest order, and the choice `core` of [D3](design.md#d3) and [D25](design.md#d25) after `nova`.
+- [x] 4.8 In `flows/summon-pixel-ill/flow.json` add the node role `lora` `38`, the base checkpoint and the LoRA to `models` in dest order, and the choice `core` of [D3](design.md#d3) and [D25](design.md#d25) after `nova`.
   Verify: `uv run python -c "from isekai.foundation.flow import load_flow; print(load_flow('summon-pixel-ill').choice('core').label)"` prints `New Pixel Core`.
-- [ ] 4.9 In `tests/test_flow.py` replace `test_the_pixel_flow_offers_the_one_model_and_holds_its_checkpoint`, its exemption of 1.9 with it, by `test_the_pixel_flow_offers_two_models_and_holds_their_files`, binding `image-generation:pixel:it-offers-two-models-and-holds-their-files`, and make `test_the_pixel_graph_differs_only_in_the_grid` set the loader and the inputs that read it aside.
+- [x] 4.9 In `tests/test_flow.py` replace `test_the_pixel_flow_offers_the_one_model_and_holds_its_checkpoint`, its exemption of 1.9 with it, by `test_the_pixel_flow_offers_two_models_and_holds_their_files`, binding `image-generation:pixel:it-offers-two-models-and-holds-their-files`, and make `test_the_pixel_graph_differs_only_in_the_grid` set the loader and the inputs that read it aside.
   Verify: `uv run pytest tests/test_flow.py -k "pixel_flow_offers or pixel_graph_differs or pixel_manifest_differs or pixel_schema"` exits `0`.
-- [ ] 4.10 Add to `tests/test_generate.py`, over the tracked flow, `test_the_pixel_flows_first_model_builds_without_the_loader` and `test_the_pixel_flows_second_model_builds_a_finer_grid`, binding `image-generation:pixel:its-first-model-builds-without-the-loader` and `image-generation:pixel:its-second-model-builds-a-finer-grid`.
+- [x] 4.10 Add to `tests/test_generate.py`, over the tracked flow, `test_the_pixel_flows_first_model_builds_without_the_loader` and `test_the_pixel_flows_second_model_builds_a_finer_grid`, binding `image-generation:pixel:its-first-model-builds-without-the-loader` and `image-generation:pixel:its-second-model-builds-a-finer-grid`.
   Verify: `uv run pytest tests/test_generate.py -k "first_model_builds or second_model_builds"` exits `0`.
-- [ ] 4.11 Print the flow's digest with `uv run python -c "from isekai.foundation.flow import manifest_digest as m; print(m('summon-pixel-ill'))"`, set it as the pixel flow's in `PINNED` of `tests/test_flow.py`, and name it in the phase's changelog entry ([D28](design.md#d28)).
+- [x] 4.11 Print the flow's digest with `uv run python -c "from isekai.foundation.flow import manifest_digest as m; print(m('summon-pixel-ill'))"`, set it as the pixel flow's in `PINNED` of `tests/test_flow.py`, and name it in the phase's changelog entry ([D28](design.md#d28)).
   Verify: `uv run pytest tests/test_flow.py -k "pixel or committed_digest or pinned_at_all or default_choices_files or file_a_choice_names or manifest_entry or carries_the_manifests_digest"` exits `0`.
-- [ ] 4.12 Regenerate the recorded pass under `tests/record/` with `uv run python -m tests.record`.
+- [x] 4.12 Regenerate the recorded pass under `tests/record/` with `uv run python -m tests.record`.
   Verify: `uv run pytest tests/test_record.py` exits `0`.
-- [ ] 4.13 The goldens name no pixel flow and stay as they were on `main`.
+- [x] 4.13 The goldens name no pixel flow and stay as they were on `main`.
   Verify: `git log --no-merges --format=%h --grep='(0216-cartoon-flow)' -- tests/golden` prints nothing.
 
 ## 5 — the flow `summon-cartoon-ill`: graph, manifest, schema, its digest pinned and in the changelog, offered in the hub

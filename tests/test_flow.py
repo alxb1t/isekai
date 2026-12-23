@@ -75,7 +75,7 @@ PINNED: dict[str, str] = {
         "834ff82a1581411ade17a03f096e8066b1f975b1c238820e2f722f7704de293e"
     ),
     "summon-pixel-ill": (
-        "a4d05c9e81f8be55640b155bcb3e9bbc405d9ffaaa27413b468cbadd052fac00"
+        "cbed9b4a0f0d77fb867e75ca23c8b4e7b443f451c413eeef2e5b4ea1ea50fa7d"
     ),
     "summon-semireal-anime-wai": (
         "933091d7963953a7279d2dc38a931dd32925f45471018fa8b96e63c96fbd90dd"
@@ -1065,12 +1065,6 @@ def _offering(
             id="lora-without-its-role",
         ),
         pytest.param(
-            [PLAIN],
-            {"lora": "1"},
-            ["'wai-v17'", "names no LoRA"],
-            id="lora-role-without-a-lora",
-        ),
-        pytest.param(
             [{**PLAIN, "lora": {"name": "style.safetensors"}}],
             {"lora": "1"},
             ["'wai-v17'", "`lora`"],
@@ -1129,6 +1123,20 @@ def test_a_choice_naming_only_what_its_flow_declares_loads(tmp_path: Path) -> No
     assert dict(first.dials) == {"cfg": 6}
     assert flow.choice("other").lora == LoraChoice("style.safetensors", 1.0)
     assert flow.choice("other").checkpoint is None
+
+
+@pytest.mark.spec(
+    "image-generation:models:a-choice-without-a-lora-is-allowed-in-a-lora-flow"
+)
+def test_a_choice_without_a_lora_is_allowed_in_a_lora_flow(tmp_path: Path) -> None:
+    styled = {"id": "styled", "label": "Styled", "lora": LORA}
+    root = _offering(tmp_path, [PLAIN, styled], {"lora": "1"})
+
+    flow = load_flow("summon-anime-wai", root)
+
+    assert flow.node("lora") == "1"
+    assert flow.choice(None).lora is None
+    assert flow.choice("styled").lora == LoraChoice("style.safetensors", 0.6)
 
 
 @pytest.mark.spec("image-generation:models:a-draft-rule-naming-no-field-is-refused")
@@ -1675,14 +1683,18 @@ def _saved(graph: dict[str, Any]) -> str:
 def _pixel_graph_differs(pixel_dir: Path, vivid_dir: Path) -> bool:
     """Return whether the graph differs from the vivid flow's beyond its grid.
 
-    Set aside: the hires nodes, the two grid nodes, the checkpoint's file name and
-    the save node's source.
+    Set aside: the hires nodes, the two grid nodes, the loader and the inputs
+    reading it, the checkpoint's file name and the save node's source.
     """
     ours = json.loads((pixel_dir / GRAPH_NAME).read_text())
     theirs = json.loads((vivid_dir / GRAPH_NAME).read_text())
     nodes = _manifest_without(pixel_dir)["nodes"]
-    for node in (nodes["grid_down"], nodes["grid_up"]):
+    for node in (nodes["grid_down"], nodes["grid_up"], nodes["lora"]):
         ours.pop(node)
+    for node, entry in ours.items():
+        for name, value in entry["inputs"].items():
+            if isinstance(value, list) and value[:1] == [nodes["lora"]]:
+                entry["inputs"][name] = theirs.get(node, {}).get("inputs", {}).get(name)
     for node in HIRES_NODES:
         theirs.pop(node)
     checkpoint = nodes["checkpoint"]
@@ -1760,18 +1772,24 @@ def test_the_pixel_manifest_differs_only_in_its_look(tmp_path: Path) -> None:
     assert _pixel_differences(ours, subject) == [MANIFEST_NAME]
 
 
-@pytest.mark.spec_exempt("structural: the pixel flow's one model and its checkpoint")
-def test_the_pixel_flow_offers_the_one_model_and_holds_its_checkpoint() -> None:
+@pytest.mark.spec("image-generation:pixel:it-offers-two-models-and-holds-their-files")
+def test_the_pixel_flow_offers_two_models_and_holds_their_files() -> None:
     tracked = load_flow(PIXEL)
     held = {model.dest for model in tracked.models}
-    checkpoint = tracked.choice(None).checkpoint
+    nova, core = tracked.choice("nova"), tracked.choice("core")
+    loaded = tracked.graph()[tracked.node("checkpoint")]["inputs"]["ckpt_name"]
 
-    assert tracked.choice_ids == ("nova",)
-    assert checkpoint == "novaPixelsXL_v30.safetensors"
+    assert tracked.choice_ids == ("nova", "core")
+    assert nova.checkpoint == loaded == "novaPixelsXL_v30.safetensors"
+    assert core.checkpoint == "waiIllustriousSDXL_v170.safetensors"
+    assert core.lora is not None
     assert _graph_disagrees(tracked) == []
     assert _undeclared_choice_files(tracked) == []
-    assert f"checkpoints/{checkpoint}" in held
-    assert "checkpoints/waiIllustriousSDXL_v170.safetensors" not in held
+    assert {
+        f"checkpoints/{nova.checkpoint}",
+        f"checkpoints/{core.checkpoint}",
+        f"loras/{core.lora.name}",
+    } <= held
     assert "upscale_models/RealESRGAN_x4plus_anime_6B.pth" not in held
     assert not {"hires_resize", "hires_sampler"} & set(tracked.nodes)
 

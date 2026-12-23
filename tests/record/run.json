@@ -962,8 +962,8 @@
       "duration": 0.0,
       "edited": false,
       "flow": "summon-pixel-ill",
-      "flow_digest": "a4d05c9e81f8be55640b155bcb3e9bbc405d9ffaaa27413b468cbadd052fac00",
-      "flow_graph_sha256": "56d2cd96def90ad62a42a6a67db125b5c6792e1c8a6de8a01b978f3d7b12e0c7",
+      "flow_digest": "cbed9b4a0f0d77fb867e75ca23c8b4e7b443f451c413eeef2e5b4ea1ea50fa7d",
+      "flow_graph_sha256": "2c489410e58ebd6bd903f2b6ff47f1bb9dd234125cce7453dba57125b6eca941",
       "graph_sha256": "b8302e607f098d05c1ddfe8bc76f679877024de95751c736a4bdd097bab3b654",
       "model": "nova",
       "pinned": false,
@@ -990,7 +990,7 @@
     "json": {
       "edited": false,
       "flow": "summon-pixel-ill",
-      "flow_digest": "a4d05c9e81f8be55640b155bcb3e9bbc405d9ffaaa27413b468cbadd052fac00",
+      "flow_digest": "cbed9b4a0f0d77fb867e75ca23c8b4e7b443f451c413eeef2e5b4ea1ea50fa7d",
       "negative": "anime, illustration, cartoon, painting, sketch, (worst quality, bad quality:1.2), lowres, bad anatomy, bad hands, jpeg artifacts, signature, watermark, realistic, photorealistic, 3d, monochrome, greyscale",
       "positive": "masterpiece, best quality, amazing quality, 4k, very aesthetic, ultra-detailed, (pixel art, dithering, pixelated, sprite art, 8-bit:1.2)",
       "producer": {
@@ -1078,7 +1078,7 @@
         "pose": [],
         "skin_ancestry": []
       },
-      "flow_digest": "a4d05c9e81f8be55640b155bcb3e9bbc405d9ffaaa27413b468cbadd052fac00",
+      "flow_digest": "cbed9b4a0f0d77fb867e75ca23c8b4e7b443f451c413eeef2e5b4ea1ea50fa7d",
       "producer": {
         "artifacts": {
           "wd14/model.onnx": {
