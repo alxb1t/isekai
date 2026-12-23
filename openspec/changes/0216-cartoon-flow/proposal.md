@@ -48,9 +48,13 @@ Per requirement:
 - ADDED `A render whose choice names a Civitai file is refused before anything is rented when its key or its link is lacking` (`cli`).
 - ADDED `Render is disabled for a queue naming a Civitai file when the surface holds no Civitai key` (`ui`).
 - MODIFIED `A flow is a flat directory of named files whose manifest declares and never computes` (`image-generation`).
-- MODIFIED `A flow offers the models its manifest lists, and the first is its default` (`image-generation`).
+- REMOVED `A flow offers the models its manifest lists, and the first is its default` (`image-generation`), and ADDED
+  as `A flow offers the models its manifest lists, the first of them its default`: a MODIFIED block cannot drop the
+  scenario of a `lora` role with a choice naming no LoRA.
 - MODIFIED `A render applies the model its approval names, and records it` (`image-generation`).
-- MODIFIED `A pixel flow is the vivid flow's face chain on its own checkpoint, snapped to a grid` (`image-generation`).
+- REMOVED `A pixel flow is the vivid flow's face chain on its own checkpoint, snapped to a grid` (`image-generation`),
+  and ADDED as `A pixel flow is the vivid flow's face chain on the models it offers, snapped to a grid`: a MODIFIED
+  block cannot drop the scenario of the one model.
 - ADDED `A cartoon flow is the vivid flow's graph behind a LoRA` (`image-generation`).
 
 ## Capabilities

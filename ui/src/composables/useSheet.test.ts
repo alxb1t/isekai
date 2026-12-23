@@ -140,6 +140,23 @@ spec('ui:model-pick:a-pick-is-saved-with-the-draft', async () => {
   sheet.commit('hair', 'short hair', null)
   void sheet.flush()
   expect(JSON.parse(String(calls[0].init?.body))).not.toHaveProperty('model')
+  await answer('/api/c/b/review/a/f/draft', receipt(13))
+
+  // A read answered before the pick's save lands keeps the pick: the operator moves to b and back inside
+  // the round trip, and a later edit must still name the model the select shows.
+  sheet.setModel('moriimee')
+  void sheet.flush()
+  const away = sheet.open('b')
+  await answer('/api/c/b/review/b/f', detail('b', 20))
+  await away
+  const back = sheet.open('a')
+  await answer('/api/c/b/review/a/f', { ...detail('a', 13), model: 'sinozick' })
+  await back
+  expect(sheet.model.value).toBe('moriimee')
+  await answer('/api/c/b/review/a/f/draft', receipt(14))
+  sheet.commit('hair', 'red hair', null)
+  void sheet.flush()
+  expect(JSON.parse(String(calls[0].init?.body)).model).toBe('moriimee')
 })
 
 spec('ui:save:a-pending-edit-is-sent-on-leaving', async () => {

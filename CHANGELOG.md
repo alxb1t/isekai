@@ -10,6 +10,44 @@ its new digest.
 
 ## [Unreleased]
 
+- New `config/civitai_models.json` declares the two Civitai files by destination, digest, size and ids, and a flow's
+  files are held to it or to the models manifest, never both (0216 D8, D14, D15, D27).
+- A render session whose queued choices name a Civitai file reads `CIVITAI_API_KEY` and asks Civitai for a link to
+  each file before anything is rented, refusing with nothing rented when the key or a link is lacking; gpunit is
+  handed no Civitai key (0216 D6, D9, D16, D19, D20, D21).
+- The session lands those files before the first render, by a stdlib script and their links over its SSH, kept by
+  digest and tried three times; the estimate adds `style_models_s`, and the app needs the key (0216 D7, D17, D22).
+
+## [0.98.0] - 2026-12-22
+
+Gate: local 1m37s · CI not read under mf-ship · 0.97.0: local 1m41s · CI not read under mf-ship
+
+- A flow may declare the grid roles `grid_down` and `grid_up`, both or neither; a render scales the decode down to the
+  canvas over `grid_cell` by `grid_method` and back up, and refuses an uneven cell or an unknown method (0215 D20, D21).
+- The models manifest gains the checkpoint `novaPixelsXL_v30.safetensors` with two pinned sources, and
+  `config/image.json` follows it; a render's `boot_s` is 600, for the window's longer first boot (0215 D8, D17, D24).
+- New flow `summon-pixel-ill` at `a4d05c9e81f8be55640b155bcb3e9bbc405d9ffaaa27413b468cbadd052fac00`: the vivid flow
+  on the Nova Pixels checkpoint, snapped to a grid, offered in the hub; a checkpoint beyond the base that no flow's
+  choice names fails the suite (0215 D15, D16, D22, D23, D25, D28).
+- The guide, the README's tree and the data-flow page name `summon-pixel-ill` and the grid roles with their dials
+  (0215 D15).
+
+## [0.97.0] - 2026-12-22
+
+Gate: local 1m41s · CI not read under mf-ship · 0.96.0: local 1m58s · CI not read under mf-ship
+
+- The review input and a draft update carry the flow's models and the draft's `model`; the budget counts its words.
+  A render's detail names its record's model and label, and another model is a change to a revision (0214 D21-D25).
+- Review's ④ opens on a `model` select of the flow's models, saved with the draft once picked; a flow with one model,
+  an approved sheet and an id the flow lacks show text (0214 D26, D27).
+- The large view's side panel names the render's model under its heading, by label, else id, else no line (0214 D28).
+- The design spec's Review and large view, the data-flow page and the README say where the model is picked and read
+  (0214 D14).
+
+## [0.96.0] - 2026-12-22
+
+Gate: local 1m58s · CI not read under mf-ship · 0.95.0: local 1m37s · CI not read under mf-ship
+
 - BREAKING: the flow manifest is format 6, with the required keys `model_choices`, the models a flow offers, its
   default first, and `draft`, the rules a draft starts by. A choice or a rule that cannot resolve is refused at load
   (0213 D3, D20, D21, D22).
@@ -38,28 +76,6 @@ its new digest.
 - The decisions say so: D79 is new, and D8, D12, D14, D15 and D29 are amended; the pins page counts a model added to a
   flow as a re-pin, and the guide, the data-flow page and the README name the gothic flow and where the model is read
   (0213 D12).
-- The review input and a draft update carry the flow's models and the draft's `model`; the budget counts its words.
-  A render's detail names its record's model and label, and another model is a change to a revision (0214 D21-D25).
-- Review's ④ opens on a `model` select of the flow's models, saved with the draft once picked; a flow with one model,
-  an approved sheet and an id the flow lacks show text (0214 D26, D27).
-- The large view's side panel names the render's model under its heading, by label, else id, else no line (0214 D28).
-- The design spec's Review and large view, the data-flow page and the README say where the model is picked and read
-  (0214 D14).
-- A flow may declare the grid roles `grid_down` and `grid_up`, both or neither; a render scales the decode down to the
-  canvas over `grid_cell` by `grid_method` and back up, and refuses an uneven cell or an unknown method (0215 D20, D21).
-- The models manifest gains the checkpoint `novaPixelsXL_v30.safetensors` with two pinned sources, and
-  `config/image.json` follows it; a render's `boot_s` is 600, for the window's longer first boot (0215 D8, D17, D24).
-- New flow `summon-pixel-ill` at `a4d05c9e81f8be55640b155bcb3e9bbc405d9ffaaa27413b468cbadd052fac00`: the vivid flow
-  on the Nova Pixels checkpoint, snapped to a grid, offered in the hub (0215 D15, D16, D22, D23, D25).
-- A checkpoint beyond the base that no flow's choice names fails the suite (0215 D28).
-- The guide, the README's tree and the data-flow page name `summon-pixel-ill` and the grid roles with their dials.
-- New `config/civitai_models.json` declares the two Civitai files by destination, digest, size and ids, and a flow's
-  files are held to it or to the models manifest, never both (0216 D8, D14, D15, D27).
-- A render session whose queued choices name a Civitai file reads `CIVITAI_API_KEY` and asks Civitai for a link to
-  each file before anything is rented, refusing with nothing rented when the key or a link is lacking; gpunit is
-  handed no Civitai key (0216 D6, D9, D16, D19, D20, D21).
-- The session lands those files before the first render, by a stdlib script and their links over its SSH, kept by
-  digest and tried three times; the estimate adds `style_models_s`, and the app needs the key (0216 D7, D17, D22).
 
 ## [0.95.0] - 2026-12-17
 

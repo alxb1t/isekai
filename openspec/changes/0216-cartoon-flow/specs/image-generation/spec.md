@@ -66,7 +66,68 @@ A key that can hold only one value is not a declaration, so the manifest names n
 - **THEN** loading it is refused naming that field
 - **AND** the refusal does not require the flow to be executed
 
-### Requirement: A flow offers the models its manifest lists, and the first is its default
+### Requirement: A render applies the model its approval names, and records it
+
+The system SHALL, when it assembles a prompt and builds a graph, apply the choice the approval names, or the flow's
+first choice where the approval names none: the choice's checkpoint on the `checkpoint` role, its LoRA's name and
+strength for model and clip on the `lora` role, its prompt words over the flow's, and its dials over the flow's.
+Where the flow has the `lora` role and the choice names no LoRA, the system SHALL leave the loader out of the graph, so
+that every input that read the loader reads what the loader read. It SHALL refuse an approval naming an id the flow
+does not offer, naming the ids it offers, before any graph is submitted. It SHALL record in each render the id of the
+choice applied, as an optional key that moves no format version.
+
+```
+loader node removed     every input reading [loader, 0] reads the loader's own `model`
+                        every input reading [loader, 1] reads the loader's own `clip`
+```
+
+A graph that names no checkpoint or LoRA of the choice's is the flow's own, so a flow with one plain choice builds
+the graph it always built, and the record's digests still bind what ran. The id is what a person reads. A loader at
+strength zero would still need a file to name, so a choice without a LoRA drops the node instead.
+
+#### Scenario: a choice's LoRA is patched into the graph
+- **Key:** `image-generation:render-model:a-choices-lora-is-patched-into-the-graph`
+- **Layers:** unit
+- **WHEN** a graph is built for a flow whose second choice names a LoRA
+- **THEN** the `lora` role's node holds that LoRA's name and strength for model and clip
+
+#### Scenario: a choice without a LoRA leaves the loader out
+- **Key:** `image-generation:render-model:a-choice-without-a-lora-leaves-the-loader-out`
+- **Layers:** unit
+- **WHEN** a graph is built for a flow with the `lora` role and a choice that names no LoRA
+- **THEN** the graph holds no loader node
+- **AND** every input that read the loader reads what the loader read
+
+#### Scenario: a choice's words replace the flow's
+- **Key:** `image-generation:render-model:a-choices-words-replace-the-flows`
+- **Layers:** unit
+- **WHEN** a prompt is assembled for a choice that sets a trailer and a negative
+- **THEN** the prompt holds the choice's trailer where the flow's would be
+- **AND** the negative is the choice's
+
+#### Scenario: an approval naming no model renders the first choice
+- **Key:** `image-generation:render-model:no-model-renders-the-first-choice`
+- **Layers:** unit
+- **WHEN** a flow with one plain choice is rendered from an approval that names no model
+- **THEN** the graph submitted equals the flow's own graph patched as it always was
+- **AND** the render records the first choice's id
+
+#### Scenario: an approval naming a model the flow does not offer is refused
+- **Key:** `image-generation:render-model:an-unoffered-model-is-refused`
+- **Layers:** unit
+- **WHEN** an approval names an id the flow's choices lack
+- **THEN** the render is refused naming the id and the ids the flow offers
+- **AND** no graph is submitted
+
+#### Scenario: a render records the model it applied
+- **Key:** `image-generation:render-model:a-render-records-its-model`
+- **Layers:** unit
+- **WHEN** a render is written from an approval that names a model
+- **THEN** its record holds that id as `model`
+
+## ADDED Requirements
+
+### Requirement: A flow offers the models its manifest lists, the first of them its default
 
 The system SHALL read from every flow manifest a non-empty list of model choices, the first the default, and the
 rules a draft starts by. A choice SHALL hold an identifier-safe `id` that is unique in the flow and a `label`, and
@@ -130,66 +191,7 @@ without ([D79](../../../docs/decisions.md#d79--a-flow-offers-models-and-the-appr
 - **THEN** its checkpoint and LoRA names are the first choice's, where the first choice names them
 - **AND** every file any choice names is among the flow's `models`
 
-### Requirement: A render applies the model its approval names, and records it
-
-The system SHALL, when it assembles a prompt and builds a graph, apply the choice the approval names, or the flow's
-first choice where the approval names none: the choice's checkpoint on the `checkpoint` role, its LoRA's name and
-strength for model and clip on the `lora` role, its prompt words over the flow's, and its dials over the flow's.
-Where the flow has the `lora` role and the choice names no LoRA, the system SHALL leave the loader out of the graph, so
-that every input that read the loader reads what the loader read. It SHALL refuse an approval naming an id the flow
-does not offer, naming the ids it offers, before any graph is submitted. It SHALL record in each render the id of the
-choice applied, as an optional key that moves no format version.
-
-```
-loader node removed     every input reading [loader, 0] reads the loader's own `model`
-                        every input reading [loader, 1] reads the loader's own `clip`
-```
-
-A graph that names no checkpoint or LoRA of the choice's is the flow's own, so a flow with one plain choice builds
-the graph it always built, and the record's digests still bind what ran. The id is what a person reads. A loader at
-strength zero would still need a file to name, so a choice without a LoRA drops the node instead.
-
-#### Scenario: a choice's LoRA is patched into the graph
-- **Key:** `image-generation:render-model:a-choices-lora-is-patched-into-the-graph`
-- **Layers:** unit
-- **WHEN** a graph is built for a flow whose second choice names a LoRA
-- **THEN** the `lora` role's node holds that LoRA's name and strength for model and clip
-
-#### Scenario: a choice without a LoRA leaves the loader out
-- **Key:** `image-generation:render-model:a-choice-without-a-lora-leaves-the-loader-out`
-- **Layers:** unit
-- **WHEN** a graph is built for a flow with the `lora` role and a choice that names no LoRA
-- **THEN** the graph holds no loader node
-- **AND** every input that read the loader reads what the loader read
-
-#### Scenario: a choice's words replace the flow's
-- **Key:** `image-generation:render-model:a-choices-words-replace-the-flows`
-- **Layers:** unit
-- **WHEN** a prompt is assembled for a choice that sets a trailer and a negative
-- **THEN** the prompt holds the choice's trailer where the flow's would be
-- **AND** the negative is the choice's
-
-#### Scenario: an approval naming no model renders the first choice
-- **Key:** `image-generation:render-model:no-model-renders-the-first-choice`
-- **Layers:** unit
-- **WHEN** a flow with one plain choice is rendered from an approval that names no model
-- **THEN** the graph submitted equals the flow's own graph patched as it always was
-- **AND** the render records the first choice's id
-
-#### Scenario: an approval naming a model the flow does not offer is refused
-- **Key:** `image-generation:render-model:an-unoffered-model-is-refused`
-- **Layers:** unit
-- **WHEN** an approval names an id the flow's choices lack
-- **THEN** the render is refused naming the id and the ids the flow offers
-- **AND** no graph is submitted
-
-#### Scenario: a render records the model it applied
-- **Key:** `image-generation:render-model:a-render-records-its-model`
-- **Layers:** unit
-- **WHEN** a render is written from an approval that names a model
-- **THEN** its record holds that id as `model`
-
-### Requirement: A pixel flow is the vivid flow's face chain on its own checkpoint, snapped to a grid
+### Requirement: A pixel flow is the vivid flow's face chain on the models it offers, snapped to a grid
 
 The system SHALL hold `summon-pixel-ill` equal to `summon-vivid-anime-wai` but for its look: the schema byte for byte;
 the graph equal once the hires nodes, the two grid nodes, a `LoraLoader` node and the inputs that read it, the
@@ -255,8 +257,6 @@ and the sampler stay the vivid flow's, so what differs is the look and nothing e
 - **THEN** the first grid node is the canvas divided by 4 with the method `nearest-exact`
 - **AND** the loader holds `core`'s LoRA at its strength and the checkpoint is the base's
 
-## ADDED Requirements
-
 ### Requirement: A cartoon flow is the vivid flow's graph behind a LoRA
 
 The system SHALL hold `summon-cartoon-ill` equal to `summon-vivid-anime-wai` but for its LoRA and its words: the schema
@@ -300,3 +300,29 @@ The cartoon look is a LoRA over the vivid look, so what else it differs in is a 
 - **WHEN** the cartoon flow is loaded
 - **THEN** its one choice is `sakimichan` and names a LoRA the Civitai manifest declares
 - **AND** the graph builds the loader from that choice at its strength
+
+## REMOVED Requirements
+
+### Requirement: A flow offers the models its manifest lists, and the first is its default
+
+**Reason:** Its scenario `image-generation:models:a-lora-flow-needs-a-lora-in-each-choice` refused a flow with the
+`lora` role whose choice names no LoRA, and this change lets such a choice load and leaves the loader out of its graph.
+The scenario cannot be dropped in place — `openspec` treats a MODIFIED requirement as a whole-block replacement and
+refuses to drop a scenario from one — so the requirement is removed and re-added.
+
+**Migration:** *A flow offers the models its manifest lists, the first of them its default*, in this change's ADDED
+block. Every other scenario is carried with its key. The refusal's place is taken by
+`image-generation:models:a-choice-without-a-lora-is-allowed-in-a-lora-flow`, and the loader's bypass is
+`image-generation:render-model:a-choice-without-a-lora-leaves-the-loader-out`.
+
+### Requirement: A pixel flow is the vivid flow's face chain on its own checkpoint, snapped to a grid
+
+**Reason:** Its scenario `image-generation:pixel:it-offers-the-one-model-and-holds-its-checkpoint` held the pixel flow
+to one choice and its `models` to no base checkpoint, and this change gives it a second choice, `core`, on the base
+checkpoint and a LoRA. The scenario cannot be dropped from a MODIFIED block, so the requirement is removed and re-added.
+
+**Migration:** *A pixel flow is the vivid flow's face chain on the models it offers, snapped to a grid*, in this
+change's ADDED block. Every other scenario is carried with its key. The one-model scenario's place is taken by
+`image-generation:pixel:it-offers-two-models-and-holds-their-files`, beside
+`image-generation:pixel:its-first-model-builds-without-the-loader` and
+`image-generation:pixel:its-second-model-builds-a-finer-grid`.

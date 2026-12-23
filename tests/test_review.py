@@ -1133,6 +1133,7 @@ def test_a_draft_without_a_model_approves_as_before(
 
 
 @pytest.mark.spec("review:model:a-copy-across-flows-carries-no-model")
+@pytest.mark.spec("review:copy-from:a-copy-takes-the-targets-draft-rules")
 def test_an_approval_copied_across_flows_carries_no_model(
     run: Run, schema: Schema, vocabulary: Vocabulary, flow: Flow
 ) -> None:
@@ -1146,6 +1147,15 @@ def test_an_approval_copied_across_flows_carries_no_model(
     body = read(copied, APPROVED_FILE)
     assert "model" not in body
     assert body["fields"] == read(source, APPROVED_FILE)["fields"]
+
+    # The target's draft rules take the copied fields, as a draft from them would.
+    ruled, _ = approve(run, CONTROL, schema, vocabulary, source=FLOW, rules=RULES)
+
+    assert ruled is not None and ruled != copied
+    fields = read(ruled, APPROVED_FILE)["fields"]
+    assert fields["clothes"] == ["collared shirt"]
+    assert fields["hair_colour"] == []
+    assert "glasses" in fields["accessories"]
 
 
 @pytest.mark.spec("review:draft-rules:a-rule-tag-outside-the-vocabulary-is-refused")
@@ -1777,7 +1787,8 @@ def test_an_unedited_waiting_draft_is_replaced_at_its_number(
 
 
 @pytest.mark.spec("review:draft-from:an-edited-waiting-draft-is-refused")
-@pytest.mark.parametrize("edit", ["fields", "renders", "revision"])
+@pytest.mark.spec("review:draft-from:a-waiting-draft-naming-a-model-is-refused")
+@pytest.mark.parametrize("edit", ["fields", "renders", "revision", "model"])
 def test_an_edited_waiting_draft_is_refused_naming_its_discard(
     run: Run, schema: Schema, vocabulary: Vocabulary, edit: str
 ) -> None:
@@ -1790,6 +1801,8 @@ def test_an_edited_waiting_draft_is_refused_naming_its_discard(
         _edit(waiting, bangs=[])
     elif edit == "renders":
         save_draft(run, CONJURE, fields, {"count": 4, "seeds": [11, 22, 33, 44]})
+    elif edit == "model":
+        save_draft(run, CONJURE, fields, model="styled", offered=OFFERED)
     else:
         assert approve(run, CONJURE, conjure, vocabulary)[0] is not None
         _image(run, 1, SEED, CONJURE)
@@ -1973,14 +1986,26 @@ def test_a_revision_records_its_image_through_a_seed_change_and_approval(
 
 
 @pytest.mark.spec("review:revise:a-waiting-draft-refuses")
+@pytest.mark.spec("review:revise:a-waiting-draft-naming-a-model-refuses")
 def test_an_edited_waiting_draft_refuses_a_revision_and_nothing_is_written(
     run: Run, schema: Schema, vocabulary: Vocabulary
 ) -> None:
     _approved(run, schema, vocabulary)
     waiting = review(run, FLOW, new_version=True)
     assert waiting is not None
-    _edit(waiting, bangs=[])
     _image(run, 1, SEED)
+    # A model is an edit of its own: a draft equal to its sheet naming one holds work.
+    save_draft(
+        run, FLOW, read(waiting, DRAFT_FILE)["fields"], model="styled", offered=OFFERED
+    )
+    before = snapshot(run.directory(FLOW, "review"))
+
+    with pytest.raises(Refusal, match="002.draft.json waiting with edits"):
+        revise(run, FLOW, 1, SEED)
+
+    assert snapshot(run.directory(FLOW, "review")) == before
+
+    _edit(waiting, bangs=[])
     before = snapshot(run.directory(FLOW, "review"))
 
     with pytest.raises(Refusal, match="002.draft.json waiting with edits"):
@@ -2005,22 +2030,30 @@ def test_an_unedited_waiting_draft_is_replaced_by_a_revision_at_its_number(
 
 
 @pytest.mark.spec("review:revise:an-unchanged-revision-is-refused")
+@pytest.mark.spec("review:revise:a-model-alone-is-a-change")
 @pytest.mark.parametrize("listed", [[SEED], []], ids=["listed", "drawn-and-rendered"])
 def test_an_unchanged_revision_is_refused_naming_the_images_it_would_reproduce(
-    run: Run, schema: Schema, vocabulary: Vocabulary, listed: list[int]
+    run: Run, schema: Schema, vocabulary: Vocabulary, flow: Flow, listed: list[int]
 ) -> None:
     # Drawn: the approval lists no seed, and the revised image is one it drew.
     _approved(run, schema, vocabulary, {"count": 1, "seeds": listed})
     _image(run, 1, SEED)
     draft = revise(run, FLOW, 1, SEED)
+    offering = _offering(flow)
 
     with pytest.raises(Refusal) as refused:
-        approve(run, FLOW, schema, vocabulary)
+        approve(run, FLOW, schema, vocabulary, definition=offering)
 
     assert f"seeds {SEED}," in str(refused.value)
     assert f"{run.id}/{FLOW}/outputs/001/" in str(refused.value)
     assert draft.exists()
     assert approved_versions(run.directory(FLOW, "review")) == [1]
+
+    # A model of its own is a change: the same seed renders other images.
+    save_draft(run, FLOW, _fields_of(draft), model="styled", offered=OFFERED)
+    approved, _ = approve(run, FLOW, schema, vocabulary, definition=offering)
+    assert approved is not None
+    assert read(approved, APPROVED_FILE).get("model") == "styled"
 
 
 @pytest.mark.spec("review:revise:a-record-without-its-image-is-refused")

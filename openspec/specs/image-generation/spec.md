@@ -311,9 +311,9 @@ the suite green.
 The system SHALL define a flow as a directory containing exactly the manifest and its named siblings — a
 graph and a schema — all of them directly in that directory, with no sub-directory
 and no other file. The manifest SHALL declare its required inputs, the vocabulary and the models its
-render is pinned to, whether it needs the tagger, its node roles, its
-prompt fragments and its dials. The manifest SHALL NOT name any of its sibling files, SHALL declare the
-version of its own format, and SHALL contain no computed or conditional value.
+render is pinned to, the models it offers and the rules a draft of it starts by, whether it needs the tagger,
+its node roles, its prompt fragments and its dials. The manifest SHALL NOT name any of its sibling files, SHALL
+declare the version of its own format, and SHALL contain no computed or conditional value.
 
 ```
 flows/<id>/
@@ -339,8 +339,8 @@ A key that can hold only one value is not a declaration, so the manifest names n
 - **Key:** `image-generation:manifest:flow-declares-its-inputs`
 - **Layers:** unit
 - **WHEN** a flow manifest is loaded
-- **THEN** it names its required inputs, its vocabulary, its models, whether it needs the tagger, its node
-  roles and every dial the render uses
+- **THEN** it names its required inputs, its vocabulary, its models, the models it offers, the rules a draft
+  starts by, whether it needs the tagger, its node roles and every dial the render uses
 - **AND** no value in it is derived at load time
 
 #### Scenario: the manifest declares the version of its own format
@@ -944,3 +944,255 @@ outputs/001/ 42.png 42.render.json 77.png 77.render.json 001.error.1.transient.j
 - **WHEN** the path given is a sidecar, a prompt, or a file outside an outputs group
 - **THEN** the discard is refused, naming the form a render's path takes
 - **AND** no file is deleted
+
+### Requirement: A flow offers the models its manifest lists, and the first is its default
+
+The system SHALL read from every flow manifest a non-empty list of model choices, the first the default, and the
+rules a draft starts by. A choice SHALL hold an identifier-safe `id` that is unique in the flow and a `label`, and
+MAY hold a checkpoint's file name, a LoRA's name and strength, prompt words that replace the flow's prefix, trailer
+or negative, and values for dials the flow declares. The system SHALL refuse at load, naming the flow and the choice,
+a list that is empty, an `id` that is unsafe or repeated, a key it does not read, a choice naming a checkpoint in a
+flow with no `checkpoint` role, a choice naming a LoRA in a flow with no `lora` role, a flow with a `lora` role whose
+choice names no LoRA, a dial the flow does not declare, and a draft rule naming a field the schema lacks.
+
+```
+model_choices[0]  the default   its checkpoint and LoRA are the ones graph.json names
+model_choices[1…] the others    each patched over the graph at render
+```
+
+A model is chosen once, by id, and every render names it. A choice that needs a node the graph lacks, or names a
+dial nothing reads, would fail on a rented GPU, so each is refused where a test can see it. A flow with a `lora`
+role and a choice without one would render another choice's LoRA under its name
+([D79](../../../docs/decisions.md#d79--a-flow-offers-models-and-the-approval-picks-one)).
+
+#### Scenario: a flow with no choice is refused
+- **Key:** `image-generation:models:a-flow-with-no-choice-is-refused`
+- **Layers:** unit
+- **WHEN** a manifest's `model_choices` is empty
+- **THEN** loading it is refused naming the flow and the key
+
+#### Scenario: an unsafe or repeated id is refused
+- **Key:** `image-generation:models:an-unsafe-or-repeated-id-is-refused`
+- **Layers:** unit
+- **WHEN** two choices of one flow share an `id`, or an `id` is not identifier-safe
+- **THEN** loading it is refused naming the id
+
+#### Scenario: a choice needing a role the flow lacks is refused
+- **Key:** `image-generation:models:a-choice-needing-a-missing-role-is-refused`
+- **Layers:** unit
+- **WHEN** a choice names a checkpoint and the flow has no `checkpoint` role, or names a LoRA and the flow has no
+  `lora` role
+- **THEN** loading it is refused naming the choice and the role
+
+#### Scenario: a choice with a dial the flow lacks is refused
+- **Key:** `image-generation:models:a-choice-dial-the-flow-lacks-is-refused`
+- **Layers:** unit
+- **WHEN** a choice's `dials` names a dial the flow does not declare
+- **THEN** loading it is refused naming the choice and the dial
+
+#### Scenario: a draft rule naming no field is refused
+- **Key:** `image-generation:models:a-draft-rule-naming-no-field-is-refused`
+- **Layers:** unit
+- **WHEN** a manifest's `draft` names a field the flow's schema does not declare
+- **THEN** loading it is refused naming the field
+
+#### Scenario: a flow with a LoRA role and a choice without one is refused
+- **Key:** `image-generation:models:a-lora-flow-needs-a-lora-in-each-choice`
+- **Layers:** unit
+- **WHEN** a flow declares the `lora` role and one of its choices names no LoRA
+- **THEN** loading it is refused naming the choice
+
+#### Scenario: the graph holds the default choice's files
+- **Key:** `image-generation:models:the-graph-holds-the-default-choices-files`
+- **Layers:** unit
+- **WHEN** a tracked flow's graph is read
+- **THEN** its checkpoint and LoRA names are the first choice's, where the first choice names them
+- **AND** every file any choice names is among the flow's `models`
+
+### Requirement: A render applies the model its approval names, and records it
+
+The system SHALL, when it assembles a prompt and builds a graph, apply the choice the approval names, or the flow's
+first choice where the approval names none: the choice's checkpoint on the `checkpoint` role, its LoRA's name and
+strength for model and clip on the `lora` role, its prompt words over the flow's, and its dials over the flow's.
+It SHALL refuse an approval naming an id the flow does not offer, naming the ids it offers, before any graph is
+submitted. It SHALL record in each render the id of the choice applied, as an optional key that moves no format
+version.
+
+A graph that names no checkpoint or LoRA of the choice's is the flow's own, so a flow with one plain choice builds
+the graph it always built, and the record's digests still bind what ran. The id is what a person reads.
+
+#### Scenario: a choice's LoRA is patched into the graph
+- **Key:** `image-generation:render-model:a-choices-lora-is-patched-into-the-graph`
+- **Layers:** unit
+- **WHEN** a graph is built for a flow whose second choice names a LoRA
+- **THEN** the `lora` role's node holds that LoRA's name and strength for model and clip
+
+#### Scenario: a choice's words replace the flow's
+- **Key:** `image-generation:render-model:a-choices-words-replace-the-flows`
+- **Layers:** unit
+- **WHEN** a prompt is assembled for a choice that sets a trailer and a negative
+- **THEN** the prompt holds the choice's trailer where the flow's would be
+- **AND** the negative is the choice's
+
+#### Scenario: an approval naming no model renders the first choice
+- **Key:** `image-generation:render-model:no-model-renders-the-first-choice`
+- **Layers:** unit
+- **WHEN** a flow with one plain choice is rendered from an approval that names no model
+- **THEN** the graph submitted equals the flow's own graph patched as it always was
+- **AND** the render records the first choice's id
+
+#### Scenario: an approval naming a model the flow does not offer is refused
+- **Key:** `image-generation:render-model:an-unoffered-model-is-refused`
+- **Layers:** unit
+- **WHEN** an approval names an id the flow's choices lack
+- **THEN** the render is refused naming the id and the ids the flow offers
+- **AND** no graph is submitted
+
+#### Scenario: a render records the model it applied
+- **Key:** `image-generation:render-model:a-render-records-its-model`
+- **Layers:** unit
+- **WHEN** a render is written from an approval that names a model
+- **THEN** its record holds that id as `model`
+
+### Requirement: A gothic flow is the semireal flow's graph behind a LoRA
+
+The system SHALL hold `summon-gothic-ill` equal to `summon-semireal-anime-wai` but for its LoRA and its choices: the
+schema byte for byte; the graph equal once a `LoraLoader` node is set aside, with every input that read the
+checkpoint's model or clip reading the loader and the VAE still the checkpoint's; and the manifest equal once the
+identifier, `ip_weight`, the nodes, the models, the choices, the draft rules and the prompt's trailer and negative
+are set aside. A difference anywhere else SHALL fail the suite naming the file.
+
+```
+checkpoint ─▶ LoraLoader ─▶ identity ─▶ sampler ─▶ hires pass
+     └─ clip ─▶ LoraLoader ─▶ clip skip ─▶ the prompts
+     └─ vae ──────────────────────────────▶ every decode and encode
+```
+
+The gothic look is a LoRA over the semireal look, so what else it differs in is a tuning nobody measured
+([D79](../../../docs/decisions.md#d79--a-flow-offers-models-and-the-approval-picks-one)).
+
+#### Scenario: its schema equals the semireal flow's
+- **Key:** `image-generation:gothic:the-schema-equals-the-semireal-flows`
+- **Layers:** unit
+- **WHEN** the gothic flow's schema is compared with the semireal flow's
+- **THEN** it is byte-identical
+
+#### Scenario: its graph differs only in the loader
+- **Key:** `image-generation:gothic:the-graph-differs-only-in-the-loader`
+- **Layers:** unit
+- **WHEN** the gothic flow's graph is compared with the semireal flow's, the loader set aside
+- **THEN** every input that read the checkpoint's model or clip reads the loader, and nothing else differs
+
+#### Scenario: its manifest differs only in its style
+- **Key:** `image-generation:gothic:the-manifest-differs-only-in-its-style`
+- **Layers:** unit
+- **WHEN** the gothic flow's manifest is compared with the semireal flow's, the listed keys set aside
+- **THEN** they are equal
+- **AND** `ip_weight` is 0.9
+
+### Requirement: A grid role snaps the decode to a coarse grid, from the photograph's size
+
+The system SHALL let a flow declare the node roles `grid_down` and `grid_up`, both or neither, and SHALL refuse at load,
+naming the flow and the missing role, a flow declaring one without the other. The role `grid_down` SHALL cost the dials
+`grid_cell` and `grid_method`, and a manifest missing one SHALL be refused at load naming it. A render SHALL patch
+`grid_down` with the canvas divided by `grid_cell` and with `grid_method` as its scaling method, and `grid_up` with the
+canvas, the canvas being the size the photograph's own header gives. It SHALL refuse, before any graph is submitted, a
+cell that is not a positive whole number dividing both sides of the canvas, and a method the scaler does not offer.
+
+```
+decode ─▶ grid_down  canvas ÷ cell, grid_method ─▶ grid_up  canvas, nearest-exact ─▶ save
+```
+
+A snap down by a cell and back up by the nearest pixel makes every cell one flat block. The two nodes agree about the
+canvas, so a flow with one of them would save a small image or resize nothing, and the suite is green: each is refused
+where a test can see it. A cell that does not divide the canvas would round the blocks unevenly, so it is refused
+rather than rounded.
+
+#### Scenario: a grid role costs its dials
+- **Key:** `image-generation:grid:a-grid-role-costs-its-dials`
+- **Layers:** unit
+- **WHEN** a manifest declares `grid_down` and its `dials` lack `grid_cell` or `grid_method`
+- **THEN** loading it is refused naming the dial
+
+#### Scenario: one grid role without the other is refused
+- **Key:** `image-generation:grid:one-grid-role-without-the-other-is-refused`
+- **Layers:** unit
+- **WHEN** a manifest declares `grid_down` and not `grid_up`, or `grid_up` and not `grid_down`
+- **THEN** loading it is refused naming the flow and the missing role
+
+#### Scenario: the grid is patched from the photograph's size
+- **Key:** `image-generation:grid:the-grid-is-patched-from-the-photographs-size`
+- **Layers:** unit
+- **WHEN** a graph is built for a flow declaring both grid roles, from a photograph whose canvas the cell divides
+- **THEN** `grid_down` holds the canvas divided by the cell and the method the dials name
+- **AND** `grid_up` holds the canvas
+
+#### Scenario: a cell that does not divide the canvas is refused
+- **Key:** `image-generation:grid:a-cell-that-does-not-divide-the-canvas-is-refused`
+- **Layers:** unit
+- **WHEN** a graph is built for a flow whose `grid_cell` does not divide a side of the canvas
+- **THEN** the build is refused naming the flow, the cell and the canvas
+- **AND** no graph is submitted
+
+#### Scenario: a method the scaler lacks is refused
+- **Key:** `image-generation:grid:a-method-the-scaler-lacks-is-refused`
+- **Layers:** unit
+- **WHEN** a graph is built for a flow whose `grid_method` is not one the scaler offers
+- **THEN** the build is refused naming the flow and the method
+- **AND** no graph is submitted
+
+#### Scenario: a flow with no grid roles builds as it did
+- **Key:** `image-generation:grid:a-flow-with-no-grid-roles-builds-as-it-did`
+- **Layers:** unit
+- **WHEN** a graph is built for a flow declaring neither grid role
+- **THEN** no node is patched by either role and the graph is the one it was
+
+### Requirement: A pixel flow is the vivid flow's face chain on its own checkpoint, snapped to a grid
+
+The system SHALL hold `summon-pixel-ill` equal to `summon-vivid-anime-wai` but for its look: the schema byte for byte;
+the graph equal once the hires nodes, the two grid nodes, the checkpoint's file name and the save node's source are set
+aside; and the manifest equal once the identifier, `ip_weight`, the nodes, the dials, the models, the prompt's prefix,
+trailer and negative, and the model choices are set aside. A difference anywhere else SHALL fail the suite naming the
+file. The flow SHALL declare no hires role and the dials of none, SHALL offer one choice, `nova`, naming its checkpoint,
+and SHALL hold the checkpoint in its `models` and neither the base checkpoint nor the upscaler.
+
+```
+summon-vivid-anime-wai ─▶ no hires pass, a grid snap after the decode, its own checkpoint ─▶ summon-pixel-ill
+```
+
+The prototype's hires pass smeared the grid, and a snap after the decode squares the pixels. The face chain, the pose
+and the sampler stay the vivid flow's, so what differs is the look and nothing else
+([D15](../../../docs/decisions.md#d15--a-flow-is-named-for-what-it-is)).
+
+#### Scenario: its schema equals the vivid flow's
+- **Key:** `image-generation:pixel:the-schema-equals-the-vivid-flows`
+- **Layers:** unit
+- **WHEN** the pixel flow's schema is compared with the vivid flow's
+- **THEN** it is byte-identical
+
+#### Scenario: its graph differs only in the grid
+- **Key:** `image-generation:pixel:the-graph-differs-only-in-the-grid`
+- **Layers:** unit
+- **WHEN** the pixel flow's graph is compared with the vivid flow's, the listed nodes and inputs set aside
+- **THEN** every other node and input is equal
+- **AND** the save node reads the second grid node, which reads the first, which reads the first decode
+
+#### Scenario: its manifest differs only in its look
+- **Key:** `image-generation:pixel:the-manifest-differs-only-in-its-look`
+- **Layers:** unit
+- **WHEN** the pixel flow's manifest is compared with the vivid flow's, the listed keys set aside
+- **THEN** they are equal
+- **AND** `ip_weight` is 0.9, `grid_cell` is 8 and `grid_method` is `area`
+
+#### Scenario: it offers the one model and holds its checkpoint
+- **Key:** `image-generation:pixel:it-offers-the-one-model-and-holds-its-checkpoint`
+- **Layers:** unit
+- **WHEN** the pixel flow is loaded
+- **THEN** its first choice is `nova` and names the checkpoint the graph loads
+- **AND** its `models` hold that checkpoint and neither the base checkpoint nor the upscaler
+
+#### Scenario: it builds its grid from the photograph's size
+- **Key:** `image-generation:pixel:it-builds-its-grid-from-the-photographs-size`
+- **Layers:** unit
+- **WHEN** a graph is built for the pixel flow from a photograph
+- **THEN** its first grid node is the canvas divided by 8 and its second is the canvas

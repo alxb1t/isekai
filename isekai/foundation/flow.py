@@ -655,6 +655,12 @@ def load_flow(flow: str, flows_dir: Path = FLOWS_DIR) -> Flow:
             f"{missing!r}; a flow declares both grid roles or neither -- add "
             f"{missing!r}, under a new flow identifier"
         )
+    if len(lone) == len(GRID_ROLES) and len({document["nodes"][r] for r in lone}) == 1:
+        raise Refusal(
+            f"{flow}/{MANIFEST_NAME}: `nodes` names one node for both grid roles; "
+            "the second patch would write the full canvas over the first and the "
+            "render would save no snap -- name two nodes, under a new flow identifier"
+        )
     # Role-conditional: only the dials the roles this flow *declares* are read.
     # A flow with no identity adapter and no pose preprocessor declares neither
     # `ip_weight` nor `openpose_strength`, and is correct.

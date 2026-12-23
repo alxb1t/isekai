@@ -1,5 +1,6 @@
 ---
 bump: minor
+version: v0.98
 after: [0214-model-pick]
 ---
 
