@@ -10,6 +10,10 @@ its new digest.
 
 ## [Unreleased]
 
+## [0.99.0] - 2026-12-23
+
+Gate: local 3m48s · CI not read under mf-ship · 0.98.0: local 1m37s · CI not read under mf-ship
+
 - New `config/civitai_models.json` declares the two Civitai files by destination, digest, size and ids, and a flow's
   files are held to it or to the models manifest, never both (0216 D8, D14, D15, D27).
 - A render session whose queued choices name a Civitai file reads `CIVITAI_API_KEY` and asks Civitai for a link to

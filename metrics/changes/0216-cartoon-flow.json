@@ -1,0 +1,58 @@
+{
+  "change": "0216-cartoon-flow",
+  "version": "v0.99",
+  "base": "ea3cdecc",
+  "analyzed": "9c72b2a9",
+  "measured_on": "local",
+  "collected_at": "2026-12-23T10:53:43+02:00",
+  "mf_version": "v0.152.1",
+  "executor": "unidentified",
+  "model": "unidentified",
+  "values": {
+    "tests-unit": {
+      "value": 3164
+    },
+    "tests-browser": {
+      "value": 23
+    },
+    "gate-seconds": {
+      "value": 228
+    },
+    "open-backlog-cards": {
+      "value": 16
+    },
+    "commits-without-trailer": {
+      "value": 0
+    },
+    "minions-files-tracked": {
+      "value": 0
+    },
+    "amends": {
+      "value": 5
+    },
+    "broken-references": {
+      "value": 0
+    },
+    "diff-lines": {
+      "value": 4829
+    },
+    "diff-files": {
+      "value": 50
+    },
+    "phases": {
+      "value": 6
+    },
+    "shared-reading-set": {
+      "value": 20805
+    },
+    "pinned-flows": {
+      "value": 9
+    },
+    "living-scenarios": {
+      "value": 1372
+    },
+    "decisions": {
+      "value": 81
+    }
+  }
+}
