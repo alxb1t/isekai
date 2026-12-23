@@ -95,7 +95,7 @@
         0
       ],
       "model": [
-        "1",
+        "38",
         0
       ],
       "positive": [
@@ -257,7 +257,7 @@
     "inputs": {
       "stop_at_clip_layer": -2,
       "clip": [
-        "1",
+        "38",
         1
       ]
     },
@@ -296,6 +296,25 @@
     "class_type": "ImageScale",
     "_meta": {
       "title": "Back up to the canvas, square pixels"
+    }
+  },
+  "38": {
+    "inputs": {
+      "lora_name": "new_pixel_core-ILL.safetensors",
+      "strength_model": 0.8,
+      "strength_clip": 0.8,
+      "model": [
+        "1",
+        0
+      ],
+      "clip": [
+        "1",
+        1
+      ]
+    },
+    "class_type": "LoraLoader",
+    "_meta": {
+      "title": "Load LoRA"
     }
   }
 }

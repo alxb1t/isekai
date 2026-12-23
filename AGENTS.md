@@ -7,7 +7,7 @@ open image models are run end to end, from container to rented GPU to CLI. Flows
 `control-anime-wai` as `summon` with its face dials at zero, `summon-flat-anime-wai` as `summon` in a flat look,
 `summon-semireal-anime-wai` and `summon-vivid-anime-wai` as `summon` in a semireal and a brighter look,
 `summon-gothic-ill` as `summon` in a gothic look behind a LoRA — all on a WAI-illustrious-SDXL v17.0 base — and
-`summon-pixel-ill` as `summon` in a pixel look snapped to a grid on its own checkpoint, driven by staged verbs an operator runs one at a time:
+`summon-pixel-ill` as `summon` in a pixel look snapped to a grid on its own checkpoint or the base's behind a LoRA, and `summon-cartoon-ill` as `summon` in a cartoon look behind a LoRA from Civitai, driven by staged verbs an operator runs one at a time:
 `tag` and `caption` → `sheet` → `review`/`approve` → `generate`, with `show` reading a run and `ui` serving the
 library of collections — each collection's hub, stage ③, its render and its images — in a browser. Everything before `generate` is free and local; only the render costs money.
 
@@ -119,7 +119,7 @@ they decide.**
 ## Guardrails (invariants — hold for every role)
 
 - **Never commit a secret, or a *real* absolute path from the machine the run is on** — the RunPod API key,
-  **a pod id**, the operator's home, or this repository's own root, transcribed out of a run
+  the Civitai API key (read on this machine alone, never handed to a pod, a log or a command line), **a pod id**, the operator's home, or this repository's own root, transcribed out of a run
   artefact or a tool's output into tracked prose. `.gpunit/`, where gpunit keeps a session's pod id and
   keys, is gitignored for that reason; no pod id is in `CHANGELOG.md`, and this rule keeps it so.
   `.env` is gitignored and holds all of it; `.env.example` declares shape only. A path a fixture

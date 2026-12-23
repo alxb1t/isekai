@@ -10,6 +10,27 @@ its new digest.
 
 ## [Unreleased]
 
+## [0.99.0] - 2026-12-23
+
+Gate: local 3m48s · CI not read under mf-ship · 0.98.0: local 1m37s · CI not read under mf-ship
+
+- New `config/civitai_models.json` declares the two Civitai files by destination, digest, size and ids, and a flow's
+  files are held to it or to the models manifest, never both (0216 D8, D14, D15, D27).
+- A render session whose queued choices name a Civitai file reads `CIVITAI_API_KEY` and asks Civitai for a link to
+  each file before anything is rented, refusing with nothing rented when the key or a link is lacking; gpunit is
+  handed no Civitai key (0216 D6, D9, D16, D19, D20, D21).
+- The session lands those files before the first render, by a stdlib script and their links over its SSH, kept by
+  digest: a failed transfer gets three tries, a mismatch ends the landing at once; the estimate adds
+  `style_models_s`, and the app needs the key (0216 D7, D17, D22).
+- `summon-pixel-ill` re-pinned at `cbed9b4a0f0d77fb867e75ca23c8b4e7b443f451c413eeef2e5b4ea1ea50fa7d`: it offers
+  New Pixel Core after Nova Pixels; a choice naming no LoRA renders with the loader left out, and a choice's grid
+  dials win (0216 D3, D23, D24, D25, D28).
+- `summon-cartoon-ill` pinned at `d0e4110dcd608d2d7c26306487a08782d15f1f8f400ad271ae319a979c9431ae`: the vivid
+  flow's graph behind a LoRA, one choice, Sakimichan cartoonish, offered in the hub after the pixel flow (0216 D2,
+  D26, D28).
+- The documents say it: `THREAT_MODEL.md` names the Civitai key and the links, `.env.example` declares the key, and
+  decision D80 is new, amending D26, D27, D28, D36 and D79 (0216 D11, D29).
+
 ## [0.98.0] - 2026-12-22
 
 Gate: local 1m37s · CI not read under mf-ship · 0.97.0: local 1m41s · CI not read under mf-ship

@@ -633,6 +633,162 @@
       }
     }
   },
+  "ed706d21a2c3_ada/summon-cartoon-ill/outputs/001/42.png": {
+    "pixels": "c72beb9242565e3c76a096722b8051e0405608ef2b9b91388819afe01febcb10"
+  },
+  "ed706d21a2c3_ada/summon-cartoon-ill/outputs/001/42.render.json": {
+    "json": {
+      "duration": 0.0,
+      "edited": false,
+      "flow": "summon-cartoon-ill",
+      "flow_digest": "d0e4110dcd608d2d7c26306487a08782d15f1f8f400ad271ae319a979c9431ae",
+      "flow_graph_sha256": "802f16364fb97d3bcd086743e5ff09d14bc8e13d53066d531c5c9a2c4c91807f",
+      "graph_sha256": "3392c48f7eb3626834a834e31815a105b07ee9b06274e67ef1fc8c1c4ce6a501",
+      "model": "sakimichan",
+      "pinned": false,
+      "producer": {
+        "from": 1,
+        "implementation": "render",
+        "source": "prompts"
+      },
+      "runtime": {
+        "comfyui_version": "0.3.60",
+        "device": "cuda:0 NVIDIA L4 : cudaMallocAsync",
+        "python_version": "3.12.14 (main, Oct 1 2025, 00:00:00) [GCC 13.3.0]",
+        "pytorch_version": "2.8.0+cu128"
+      },
+      "schema": {
+        "name": "render",
+        "version": 1
+      },
+      "seed": 42,
+      "sheet": 1
+    }
+  },
+  "ed706d21a2c3_ada/summon-cartoon-ill/prompts/001.json": {
+    "json": {
+      "edited": false,
+      "flow": "summon-cartoon-ill",
+      "flow_digest": "d0e4110dcd608d2d7c26306487a08782d15f1f8f400ad271ae319a979c9431ae",
+      "negative": "bad quality, worst quality, sketch, lens flare, light particles, dust, realistic, photorealistic, 3d, monochrome, greyscale, muted color, anime coloring, anime screencap, see-through, large breasts, signature, watermark, artist name",
+      "positive": "masterpiece, best quality, amazing quality, newest, sakimicartoon, western cartoon, painterly, soft shading, detailed eyes, soft lighting",
+      "producer": {
+        "from": 1,
+        "implementation": "assemble",
+        "source": "review"
+      },
+      "schema": {
+        "name": "prompt",
+        "version": 1
+      },
+      "sheet": 1
+    }
+  },
+  "ed706d21a2c3_ada/summon-cartoon-ill/review/001.approved.json": {
+    "json": {
+      "field_map": {
+        "name": "tests/stages.py",
+        "revision": 1,
+        "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      "fields": {
+        "accessories": [],
+        "age_band": [],
+        "background": [],
+        "body_shape": [],
+        "clothes": [],
+        "count": [],
+        "expression": [],
+        "eye_colour": [],
+        "eyebrows": [],
+        "framing": [],
+        "gaze": [],
+        "hair_colour": [],
+        "hair_silhouette": [],
+        "marks": [],
+        "pose": [],
+        "skin_ancestry": []
+      },
+      "flow": "summon-cartoon-ill",
+      "producer": {
+        "approved_from": 1,
+        "edited": false,
+        "from": 1,
+        "implementation": "review",
+        "source": "sheets"
+      },
+      "schema": {
+        "name": "review",
+        "version": 1
+      },
+      "schema_document": {
+        "name": "identity"
+      },
+      "sheet": 1,
+      "vocabulary": {
+        "name": "wd14/selected_tags.csv",
+        "revision": "ffffffffffffffffffffffffffffffffffffffff",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  "ed706d21a2c3_ada/summon-cartoon-ill/sheets/001.json": {
+    "json": {
+      "field_map": {
+        "name": "tests/stages.py",
+        "revision": 1,
+        "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      },
+      "fields": {
+        "accessories": [],
+        "age_band": [],
+        "background": [],
+        "body_shape": [],
+        "clothes": [],
+        "count": [],
+        "expression": [],
+        "eye_colour": [],
+        "eyebrows": [],
+        "framing": [],
+        "gaze": [],
+        "hair_colour": [],
+        "hair_silhouette": [],
+        "marks": [],
+        "pose": [],
+        "skin_ancestry": []
+      },
+      "flow_digest": "d0e4110dcd608d2d7c26306487a08782d15f1f8f400ad271ae319a979c9431ae",
+      "producer": {
+        "artifacts": {
+          "wd14/model.onnx": {
+            "sha256": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm"
+          },
+          "wd14/selected_tags.csv": {
+            "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          }
+        },
+        "floor": 0.15,
+        "from": 1,
+        "implementation": "wd14",
+        "models": [
+          "wd14/model.onnx"
+        ],
+        "pinned": true
+      },
+      "schema": {
+        "name": "sheet",
+        "version": 1
+      },
+      "schema_document": {
+        "name": "identity"
+      },
+      "vocabulary": {
+        "name": "wd14/selected_tags.csv",
+        "revision": "ffffffffffffffffffffffffffffffffffffffff",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
   "ed706d21a2c3_ada/summon-flat-anime-wai/outputs/001/42.png": {
     "pixels": "c72beb9242565e3c76a096722b8051e0405608ef2b9b91388819afe01febcb10"
   },
@@ -962,8 +1118,8 @@
       "duration": 0.0,
       "edited": false,
       "flow": "summon-pixel-ill",
-      "flow_digest": "a4d05c9e81f8be55640b155bcb3e9bbc405d9ffaaa27413b468cbadd052fac00",
-      "flow_graph_sha256": "56d2cd96def90ad62a42a6a67db125b5c6792e1c8a6de8a01b978f3d7b12e0c7",
+      "flow_digest": "cbed9b4a0f0d77fb867e75ca23c8b4e7b443f451c413eeef2e5b4ea1ea50fa7d",
+      "flow_graph_sha256": "2c489410e58ebd6bd903f2b6ff47f1bb9dd234125cce7453dba57125b6eca941",
       "graph_sha256": "b8302e607f098d05c1ddfe8bc76f679877024de95751c736a4bdd097bab3b654",
       "model": "nova",
       "pinned": false,
@@ -990,7 +1146,7 @@
     "json": {
       "edited": false,
       "flow": "summon-pixel-ill",
-      "flow_digest": "a4d05c9e81f8be55640b155bcb3e9bbc405d9ffaaa27413b468cbadd052fac00",
+      "flow_digest": "cbed9b4a0f0d77fb867e75ca23c8b4e7b443f451c413eeef2e5b4ea1ea50fa7d",
       "negative": "anime, illustration, cartoon, painting, sketch, (worst quality, bad quality:1.2), lowres, bad anatomy, bad hands, jpeg artifacts, signature, watermark, realistic, photorealistic, 3d, monochrome, greyscale",
       "positive": "masterpiece, best quality, amazing quality, 4k, very aesthetic, ultra-detailed, (pixel art, dithering, pixelated, sprite art, 8-bit:1.2)",
       "producer": {
@@ -1078,7 +1234,7 @@
         "pose": [],
         "skin_ancestry": []
       },
-      "flow_digest": "a4d05c9e81f8be55640b155bcb3e9bbc405d9ffaaa27413b468cbadd052fac00",
+      "flow_digest": "cbed9b4a0f0d77fb867e75ca23c8b4e7b443f451c413eeef2e5b4ea1ea50fa7d",
       "producer": {
         "artifacts": {
           "wd14/model.onnx": {

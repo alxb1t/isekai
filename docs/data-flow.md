@@ -377,5 +377,18 @@ dialog: quote ─▶ confirm ─▶ gpunit volume up ─▶ render --limit … -
           ─▶ gpunit volume down, unless kept ─▶ the render drawer ─▶ the hub
 ```
 
+A render whose approval's choice names a Civitai file adds two steps to the session, and a queue naming none adds
+neither ([D80](decisions.md#d80--a-civitai-file-lands-at-session-time-by-a-link-that-grants-one-file)):
+
+```
+  free pass ─▶ key ─▶ ask Civitai for each file's link ─▶ rent ─▶ endpoint answers ─▶ land each file ─▶ first render
+  this machine, free: a refusal costs nothing          the pod, over the session's SSH: a digest mismatch ends it
+```
+
+The key is `CIVITAI_API_KEY` of `.env`, read here and kept here: a missing key or a withdrawn file refuses before a pod
+exists. The links and each file's digest go over the session's SSH on standard input, and the pod keeps a file only
+under its digest, skipping one it holds. The quote's boot and the session's limit carry the landing, `style_models_s`
+of `config/render.json`.
+
 `caption` and `tag` reach a model too, but a local one: Ollama over HTTP to this
 machine. It costs a warm model and no money.

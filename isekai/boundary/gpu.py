@@ -19,8 +19,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from isekai.boundary.civitai import KEY_NAME, ask_link
 from isekai.boundary.comfy import ComfyClient, ComfyTransport
 from isekai.boundary.ffmpeg import Codec, Ffmpeg
+from isekai.foundation.civitai import CivitaiFile
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import REPOSITORY
 
@@ -31,9 +33,11 @@ VIDEO_PROJECT = REPOSITORY / "video"
 WAIT_S = 300
 POLL_S = 5.0
 
-# How often the video's models are sent, and the seconds between two tries.
+# How often a landing on the pod is sent, and the seconds between two tries.
 LAND_TRIES = 3
 RETRY_S = 15.0
+# The exit of the Civitai landing script for bytes that are not the manifest's.
+MISMATCH_EXIT = 2
 
 # Run over SSH with the manifest on standard input: the image's own fetcher lands it.
 # An SSH session does not carry the image's PATH, so the Python is named whole.
@@ -42,6 +46,9 @@ cat > /opt/isekai/video_models.json
 /opt/ComfyUI/.venv/bin/python -u /opt/isekai/isekai/boundary/provision.py \\
   fetch --models-dir /opt/ComfyUI/models /opt/isekai/video_models.json
 """
+
+# Run over SSH with `landing_input`'s script and files on standard input.
+CIVITAI_COMMAND = "/opt/ComfyUI/.venv/bin/python -u -"
 
 
 class Pod(Protocol):
@@ -160,10 +167,58 @@ class Seams:
     codec: Codec = Ffmpeg()
     ssh_run: Callable[..., subprocess.CompletedProcess[bytes]] = subprocess.run
     retry_s: float = RETRY_S
+    ask_link: Callable[[CivitaiFile, str], str] = ask_link
 
 
 # Where each line of gpunit's output goes, without its newline.
 Say = Callable[[str], None]
+
+
+def _landed(
+    ssh: Sequence[str],
+    command: str,
+    payload: bytes,
+    say: Say,
+    *,
+    run: Callable[..., subprocess.CompletedProcess[bytes]],
+    pause_s: float,
+    what: str,
+    hidden: Sequence[str] = (),
+    final: int | None = None,
+) -> str | None:
+    """Return None once `command` on the pod exits 0 on `payload`, else the last reason.
+
+    It is tried `LAND_TRIES` times, `pause_s` apart, saying each retry as `what`'s;
+    an exit of `final` is not tried again.
+    `run` is `subprocess.run`, which kills the child when the watchdog interrupts.
+    Each line the pod writes reaches `say` with its printable characters alone and
+    each of `hidden` in it as `<link>`, and no try waits for a password.
+    """
+    argv = [ssh[0], *"-o BatchMode=yes -o ConnectTimeout=10".split(), *ssh[1:]]
+    reason = ""
+    for tried in range(1, LAND_TRIES + 1):
+        done = run(
+            [*argv, command],
+            input=payload,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+        lines = (done.stdout or b"").decode(errors="replace").splitlines()
+        for line in lines:
+            shown = "".join(char for char in line if char.isprintable())
+            for link in (each for each in hidden if each):
+                shown = shown.replace(link, "<link>")
+            say(shown)
+        if done.returncode == 0:
+            return None
+        reason = f"exit {done.returncode}"
+        if done.returncode == final:
+            return reason
+        if tried < LAND_TRIES:
+            say(f"{what} did not land ({reason}); trying again")
+            time.sleep(pause_s)
+    return reason
 
 
 def land_models(
@@ -176,33 +231,58 @@ def land_models(
 ) -> None:
     """Land `manifest` on the pod through `ssh`; refuse after `LAND_TRIES` failed tries.
 
-    `run` is `subprocess.run`, which kills the child when the watchdog interrupts.
-    Each line the pod writes reaches `say` with its printable characters alone, and
-    no try waits for a password.
+    The image's own fetcher lands it, by `LAND_SCRIPT`; `_landed` sends and retries.
     """
-    argv = [ssh[0], *"-o BatchMode=yes -o ConnectTimeout=10".split(), *ssh[1:]]
-    reason = ""
-    for tried in range(1, LAND_TRIES + 1):
-        done = run(
-            [*argv, LAND_SCRIPT],
-            input=manifest,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            check=False,
-        )
-        lines = (done.stdout or b"").decode(errors="replace").splitlines()
-        for line in lines:
-            say("".join(char for char in line if char.isprintable()))
-        if done.returncode == 0:
-            return
-        reason = f"exit {done.returncode}"
-        if tried < LAND_TRIES:
-            say(f"the video's models did not land ({reason}); trying again")
-            time.sleep(pause_s)
-    raise Refusal(
-        f"the video's models did not land on the pod in {LAND_TRIES} tries "
-        f"({reason}); the session ends, and every video stays queued"
+    what = "the video's models"
+    reason = _landed(
+        ssh, LAND_SCRIPT, manifest, say, run=run, pause_s=pause_s, what=what
     )
+    if reason is not None:
+        raise Refusal(
+            f"{what} did not land on the pod in {LAND_TRIES} tries "
+            f"({reason}); the session ends, and every video stays queued"
+        )
+
+
+def land_civitai(
+    ssh: Sequence[str],
+    payload: bytes,
+    links: Sequence[str],
+    say: Say,
+    *,
+    run: Callable[..., subprocess.CompletedProcess[bytes]],
+    pause_s: float,
+) -> None:
+    """Land the Civitai files `payload` names through `ssh`; refuse after the last try.
+
+    `payload` is `landing_input`'s, run by `CIVITAI_COMMAND`, so no link is on a
+    command line; a line the pod writes says each of `links` as `<link>`, and the
+    refusal names none.
+    """
+    what = "the Civitai files"
+    reason = _landed(
+        ssh,
+        CIVITAI_COMMAND,
+        payload,
+        say,
+        run=run,
+        pause_s=pause_s,
+        what=what,
+        hidden=links,
+        final=MISMATCH_EXIT,
+    )
+    if reason == f"exit {MISMATCH_EXIT}":
+        raise Refusal(
+            f"{what} landed on the pod with a digest or size that is not the "
+            "manifest's; the session ends with nothing rendered; correct the entry "
+            "in config/civitai_models.json, since rendering again is refused the same"
+        )
+    if reason is not None:
+        raise Refusal(
+            f"{what} did not land on the pod in {LAND_TRIES} tries ({reason}); "
+            "the session ends with nothing rendered; render again, which asks for "
+            "new links and lands them in a new session"
+        )
 
 
 # gpunit's documented line for a refusal, `<UTC> refused: <reason>`, for callers
@@ -235,7 +315,8 @@ Gpunit = Callable[[Sequence[str], Say], GpunitExit]
 def run_gpunit(argv: Sequence[str], say: Say, folder: Path = REPOSITORY) -> GpunitExit:
     """Run `gpunit <argv>` in `folder` on the repository's `.env`, saying each line.
 
-    gpunit reads no `.env`, where the key lives, so it is handed one. It runs in
+    gpunit reads no `.env`, where the key lives, so it is handed one, less the
+    Civitai key, which it never needs. It runs in
     its own session, so a Ctrl-C at the caller's terminal never cuts a create or
     a delete halfway. Its output is handed on line by line as it comes, so the
     caller decides how each line reads in its log. The exit carries the last
@@ -245,7 +326,7 @@ def run_gpunit(argv: Sequence[str], say: Say, folder: Path = REPOSITORY) -> Gpun
     with subprocess.Popen(
         [sys.executable, "-m", "gpunit", *argv],
         cwd=folder,
-        env=_dotenv(),
+        env=without_civitai_key(_dotenv()),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -304,3 +385,13 @@ def environ_of(seams: Seams) -> Mapping[str, str]:
 def keyed(seams: Seams) -> bool:
     """Return whether a session on `seams` would be handed a RunPod key."""
     return bool(environ_of(seams).get("RUNPOD_API_KEY"))
+
+
+def civitai_key(seams: Seams) -> str | None:
+    """Return the Civitai key a session on `seams` reads; None if absent or empty."""
+    return environ_of(seams).get(KEY_NAME) or None
+
+
+def without_civitai_key(environ: Mapping[str, str]) -> dict[str, str]:
+    """Return `environ` without the Civitai key, which gpunit is never handed."""
+    return {name: value for name, value in environ.items() if name != KEY_NAME}

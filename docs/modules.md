@@ -102,6 +102,14 @@ In the app, `VideoSessionRoutes` of `interface/ui/routes/video_sessions.py` quot
 `interface/ui/session_job.py`'s; `interface/ui/billing.py` reads the records of the image project and the video
 project, each apart.
 
+**The Civitai pieces.** The manifest's reader and the rules that find a choice's files are `foundation/civitai.py`'s. The
+ask for a link and the script the pod runs are `boundary/civitai.py`'s, which imports the foundation alone, and
+`boundary/gpu.py`'s `land_civitai` sends the script over the session's SSH beside `land_models`, with `civitai_key` and
+`without_civitai_key` holding the key to this machine. The queue's files are `civitai_of` of `interface/plan.py`,
+reading each approval's choice through `queued_choice` of `pipeline/generate.py`; `interface/render.py`'s `_session` asks
+for the links after the free pass and its `_rendered` lands them before the first render
+([D80](decisions.md#d80--a-civitai-file-lands-at-session-time-by-a-link-that-grants-one-file)).
+
 **The proposal's pieces.** `unpack` is `boundary/unpack.py`'s and imports `boundary/provision.py`, which it leaves
 unedited because the pod image copies it; `pose` and `sam2` are `boundary/pose.py`'s and `boundary/sam2.py`'s, each
 importing `provision`, `unpack`, `onnx` (`boundary/onnx.py`'s) and `foundation/refusal.py`, with `onnxruntime`, numpy

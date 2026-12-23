@@ -17,6 +17,7 @@ import pytest
 from isekai.boundary.provision import VOCABULARY_MANIFEST_PATH
 from isekai.foundation import edit as registry
 from isekai.foundation import video as videos
+from isekai.foundation.civitai import civitai_dest, load_civitai_models
 from isekai.foundation.flow import (
     GRAPH_NAME,
     KNOWN,
@@ -67,6 +68,9 @@ PINNED: dict[str, str] = {
     "summon-anime-wai": (
         "75edd28673410e3eb74ed51a38ccfc8e8eb24bf2e07c20b8404f6438795dfa96"
     ),
+    "summon-cartoon-ill": (
+        "d0e4110dcd608d2d7c26306487a08782d15f1f8f400ad271ae319a979c9431ae"
+    ),
     "summon-flat-anime-wai": (
         "c022915903ac30098e6d84bf6e132a704a0e63b7079012d45dbdcb0f90bb60fd"
     ),
@@ -74,7 +78,7 @@ PINNED: dict[str, str] = {
         "834ff82a1581411ade17a03f096e8066b1f975b1c238820e2f722f7704de293e"
     ),
     "summon-pixel-ill": (
-        "a4d05c9e81f8be55640b155bcb3e9bbc405d9ffaaa27413b468cbadd052fac00"
+        "cbed9b4a0f0d77fb867e75ca23c8b4e7b443f451c413eeef2e5b4ea1ea50fa7d"
     ),
     "summon-semireal-anime-wai": (
         "933091d7963953a7279d2dc38a931dd32925f45471018fa8b96e63c96fbd90dd"
@@ -261,18 +265,28 @@ def test_the_manifest_declares_the_version_of_its_own_format(flow: Flow) -> None
 
 @pytest.mark.spec("image-generation:manifest:tracked-flows-are-gate-checked")
 def test_every_model_a_flow_declares_has_a_manifest_entry() -> None:
-    from isekai.boundary.provision import load_manifest
-
-    declared = {entry["dest"] for entry in load_manifest()["entries"]}
+    declared = set(_declared())
     for name in tracked_flows():
         assert {model.dest for model in load_flow(name).models} <= declared
 
 
-def _manifest_digests() -> dict[str, str]:
-    """Return the provisioning manifest's destination-to-digest map."""
+def _declared() -> dict[str, str]:
+    """Return each destination either manifest declares, with its digest."""
     from isekai.boundary.provision import load_manifest
 
-    return {entry["dest"]: entry["sha256"] for entry in load_manifest()["entries"]}
+    models = {entry["dest"]: entry["sha256"] for entry in load_manifest()["entries"]}
+    civitai = {file.dest: file.sha256 for file in load_civitai_models()}
+    return models | civitai
+
+
+@pytest.mark.spec("model-provisioning:civitai:no-file-is-declared-in-both-manifests")
+def test_no_file_is_declared_in_both_manifests() -> None:
+    from isekai.boundary.provision import load_manifest
+
+    models = {entry["dest"] for entry in load_manifest()["entries"]}
+    civitai = {file.dest for file in load_civitai_models()}
+
+    assert models & civitai == set()
 
 
 @pytest.mark.spec("image-generation:manifest:flow-pins-its-models-by-digest")
@@ -280,7 +294,7 @@ def test_every_model_a_flow_declares_carries_the_manifests_digest_for_it() -> No
     # A destination path does not pin bytes. Re-pinning a checkpoint would
     # otherwise make an existing flow identifier render differently with the gate
     # green, on the 6.9 GB that decides what the image looks like.
-    digests = _manifest_digests()
+    digests = _declared()
     for name in tracked_flows():
         flow = load_flow(name)
         assert flow.models
@@ -299,12 +313,30 @@ def test_a_flow_whose_model_digest_disagrees_fails_naming_the_flow(
     document = json.loads((root / "summon-anime-wai" / MANIFEST_NAME).read_text())
     document["models"][0]["sha256"] = "0" * 64
     (root / "summon-anime-wai" / MANIFEST_NAME).write_text(json.dumps(document))
-    digests = _manifest_digests()
+    digests = _declared()
 
     flow = load_flow("summon-anime-wai", root)
     wrong = [model.dest for model in flow.models if model.sha256 != digests[model.dest]]
 
     assert wrong == [flow.models[0].dest]
+
+
+@pytest.mark.spec("image-generation:manifest:flow-pins-its-models-by-digest")
+def test_a_flow_whose_civitai_digest_disagrees_fails_naming_the_flow(
+    tmp_path: Path,
+) -> None:
+    civitai = load_civitai_models()[0]
+    root = _scratch(tmp_path)
+    manifest = root / "summon-anime-wai" / MANIFEST_NAME
+    document = json.loads(manifest.read_text())
+    document["models"].append({"dest": civitai.dest, "sha256": "0" * 64})
+    manifest.write_text(json.dumps(document))
+    digests = _declared()
+
+    flow = load_flow("summon-anime-wai", root)
+    wrong = [model.dest for model in flow.models if model.sha256 != digests[model.dest]]
+
+    assert wrong == [civitai.dest]
 
 
 @pytest.mark.spec("image-generation:manifest:tracked-flows-are-gate-checked")
@@ -322,6 +354,7 @@ def test_every_model_a_flows_graph_needs_is_declared_by_that_flow() -> None:
     )
 
     manifest = load_manifest()
+    civitai = load_civitai_models()
     for name in tracked_flows():
         flow = load_flow(name)
         graph = flow.graph()
@@ -334,7 +367,7 @@ def test_every_model_a_flows_graph_needs_is_declared_by_that_flow() -> None:
         assert needed
         pinned = {model.dest for model in flow.models}
         for filename in needed:
-            dest = manifest_dest(filename, manifest)
+            dest = manifest_dest(filename, manifest) or civitai_dest(filename, civitai)
             assert dest is not None, filename
             assert dest in pinned, filename
 
@@ -1002,7 +1035,6 @@ def _offering(
 @pytest.mark.spec("image-generation:models:an-unsafe-or-repeated-id-is-refused")
 @pytest.mark.spec("image-generation:models:a-choice-needing-a-missing-role-is-refused")
 @pytest.mark.spec("image-generation:models:a-choice-dial-the-flow-lacks-is-refused")
-@pytest.mark.spec("image-generation:models:a-lora-flow-needs-a-lora-in-each-choice")
 @pytest.mark.parametrize(
     ("choices", "roles", "named"),
     [
@@ -1034,12 +1066,6 @@ def _offering(
             {},
             ["'wai-v17'", "'lora' role"],
             id="lora-without-its-role",
-        ),
-        pytest.param(
-            [PLAIN],
-            {"lora": "1"},
-            ["'wai-v17'", "names no LoRA"],
-            id="lora-role-without-a-lora",
         ),
         pytest.param(
             [{**PLAIN, "lora": {"name": "style.safetensors"}}],
@@ -1076,7 +1102,6 @@ def test_a_choice_that_cannot_resolve_is_refused_at_load(
 
 
 @pytest.mark.spec("image-generation:models:a-choice-needing-a-missing-role-is-refused")
-@pytest.mark.spec("image-generation:models:a-lora-flow-needs-a-lora-in-each-choice")
 def test_a_choice_naming_only_what_its_flow_declares_loads(tmp_path: Path) -> None:
     """The twin: every refusal above holds its fire for a choice that resolves."""
     full = {
@@ -1101,6 +1126,20 @@ def test_a_choice_naming_only_what_its_flow_declares_loads(tmp_path: Path) -> No
     assert dict(first.dials) == {"cfg": 6}
     assert flow.choice("other").lora == LoraChoice("style.safetensors", 1.0)
     assert flow.choice("other").checkpoint is None
+
+
+@pytest.mark.spec(
+    "image-generation:models:a-choice-without-a-lora-is-allowed-in-a-lora-flow"
+)
+def test_a_choice_without_a_lora_is_allowed_in_a_lora_flow(tmp_path: Path) -> None:
+    styled = {"id": "styled", "label": "Styled", "lora": LORA}
+    root = _offering(tmp_path, [PLAIN, styled], {"lora": "1"})
+
+    flow = load_flow("summon-anime-wai", root)
+
+    assert flow.node("lora") == "1"
+    assert flow.choice(None).lora is None
+    assert flow.choice("styled").lora == LoraChoice("style.safetensors", 0.6)
 
 
 @pytest.mark.spec("image-generation:models:a-draft-rule-naming-no-field-is-refused")
@@ -1275,7 +1314,8 @@ def _undeclared_choice_files(flow: Flow) -> list[str]:
     from isekai.boundary.provision import load_manifest, manifest_dest
 
     manifest = load_manifest()
-    digests = _manifest_digests()
+    civitai = load_civitai_models()
+    digests = _declared()
     pinned = {model.dest: model.sha256 for model in flow.models}
     named = [
         name for choice in flow.model_choices for name in _choice_files(choice).values()
@@ -1283,7 +1323,8 @@ def _undeclared_choice_files(flow: Flow) -> list[str]:
     return sorted(
         name
         for name in set(named)
-        if (dest := manifest_dest(name, manifest)) is None
+        if (dest := manifest_dest(name, manifest) or civitai_dest(name, civitai))
+        is None
         or pinned.get(dest) != digests[dest]
     )
 
@@ -1305,6 +1346,9 @@ def test_the_graph_holds_the_default_choices_files(tmp_path: Path) -> None:
 @pytest.mark.spec("image-generation:models:the-graph-holds-the-default-choices-files")
 @pytest.mark.spec(
     "model-provisioning:loras:every-file-a-choice-names-is-in-the-manifest"
+)
+@pytest.mark.spec(
+    "model-provisioning:civitai:a-file-a-choice-names-is-held-to-a-manifest-and-its-flow"
 )
 def test_every_file_a_choice_names_is_declared_by_the_flow_and_the_manifest(
     tmp_path: Path,
@@ -1526,15 +1570,15 @@ GOTHIC = "summon-gothic-ill"
 SEMIREAL = "summon-semireal-anime-wai"
 
 
-def _gothic_graph_differs(gothic_dir: Path, subject_dir: Path) -> bool:
+def _loader_graph_differs(look_dir: Path, subject_dir: Path) -> bool:
     """Return whether the graph differs from the subject's beyond its loader.
 
     The loader's reads go back to the checkpoint it reads, and no node but the
     loader may still read the checkpoint's model or clip.
     """
-    ours = json.loads((gothic_dir / GRAPH_NAME).read_text())
+    ours = json.loads((look_dir / GRAPH_NAME).read_text())
     theirs = json.loads((subject_dir / GRAPH_NAME).read_text())
-    loader = _manifest_without(gothic_dir)["nodes"]["lora"]
+    loader = _manifest_without(look_dir)["nodes"]["lora"]
     loading = ours.pop(loader)["inputs"]
     checkpoint = loading["model"][0]
     reads = {(loader, 0): loading["model"], (loader, 1): loading["clip"]}
@@ -1566,7 +1610,7 @@ def _gothic_differences(gothic_dir: Path, subject_dir: Path) -> list[str]:
         subject_dir / SCHEMA_NAME
     ).read_bytes():
         differing.append(SCHEMA_NAME)
-    if _gothic_graph_differs(gothic_dir, subject_dir):
+    if _loader_graph_differs(gothic_dir, subject_dir):
         differing.append(GRAPH_NAME)
     if _gothic_manifest(gothic_dir) != _gothic_manifest(subject_dir):
         differing.append(MANIFEST_NAME)
@@ -1642,14 +1686,18 @@ def _saved(graph: dict[str, Any]) -> str:
 def _pixel_graph_differs(pixel_dir: Path, vivid_dir: Path) -> bool:
     """Return whether the graph differs from the vivid flow's beyond its grid.
 
-    Set aside: the hires nodes, the two grid nodes, the checkpoint's file name and
-    the save node's source.
+    Set aside: the hires nodes, the two grid nodes, the loader and the inputs
+    reading it, the checkpoint's file name and the save node's source.
     """
     ours = json.loads((pixel_dir / GRAPH_NAME).read_text())
     theirs = json.loads((vivid_dir / GRAPH_NAME).read_text())
     nodes = _manifest_without(pixel_dir)["nodes"]
-    for node in (nodes["grid_down"], nodes["grid_up"]):
+    for node in (nodes["grid_down"], nodes["grid_up"], nodes["lora"]):
         ours.pop(node)
+    for node, entry in ours.items():
+        for name, value in entry["inputs"].items():
+            if isinstance(value, list) and value[:1] == [nodes["lora"]]:
+                entry["inputs"][name] = theirs.get(node, {}).get("inputs", {}).get(name)
     for node in HIRES_NODES:
         theirs.pop(node)
     checkpoint = nodes["checkpoint"]
@@ -1727,22 +1775,116 @@ def test_the_pixel_manifest_differs_only_in_its_look(tmp_path: Path) -> None:
     assert _pixel_differences(ours, subject) == [MANIFEST_NAME]
 
 
-@pytest.mark.spec(
-    "image-generation:pixel:it-offers-the-one-model-and-holds-its-checkpoint"
-)
-def test_the_pixel_flow_offers_the_one_model_and_holds_its_checkpoint() -> None:
+@pytest.mark.spec("image-generation:pixel:it-offers-two-models-and-holds-their-files")
+def test_the_pixel_flow_offers_two_models_and_holds_their_files() -> None:
     tracked = load_flow(PIXEL)
     held = {model.dest for model in tracked.models}
-    checkpoint = tracked.choice(None).checkpoint
+    nova, core = tracked.choice("nova"), tracked.choice("core")
+    loaded = tracked.graph()[tracked.node("checkpoint")]["inputs"]["ckpt_name"]
 
-    assert tracked.choice_ids == ("nova",)
-    assert checkpoint == "novaPixelsXL_v30.safetensors"
+    assert tracked.choice_ids == ("nova", "core")
+    assert nova.checkpoint == loaded == "novaPixelsXL_v30.safetensors"
+    assert core.checkpoint == "waiIllustriousSDXL_v170.safetensors"
+    assert core.lora is not None
     assert _graph_disagrees(tracked) == []
     assert _undeclared_choice_files(tracked) == []
-    assert f"checkpoints/{checkpoint}" in held
-    assert "checkpoints/waiIllustriousSDXL_v170.safetensors" not in held
+    assert {
+        f"checkpoints/{nova.checkpoint}",
+        f"checkpoints/{core.checkpoint}",
+        f"loras/{core.lora.name}",
+    } <= held
     assert "upscale_models/RealESRGAN_x4plus_anime_6B.pth" not in held
     assert not {"hires_resize", "hires_sampler"} & set(tracked.nodes)
+
+
+# --- the cartoon flow is the vivid flow behind a LoRA --------------------------
+
+CARTOON = "summon-cartoon-ill"
+CARTOON_PROMPT = ("trailer", "negative")
+CARTOON_KEYS = ("nodes", "models", "model_choices")
+
+
+def _cartoon_manifest(directory: Path) -> dict:
+    """Return a manifest without the keys the cartoon flow sets aside."""
+    document = _manifest_without(directory, ("ip_weight",), CARTOON_PROMPT)
+    for key in CARTOON_KEYS:
+        document.pop(key)
+    return document
+
+
+def _cartoon_differences(cartoon_dir: Path, subject_dir: Path) -> list[str]:
+    """Return the files separating the cartoon flow from the vivid flow.
+
+    e.g. `["schema.json"]` when the schema differs by a byte.
+    """
+    differing = []
+    if (cartoon_dir / SCHEMA_NAME).read_bytes() != (
+        subject_dir / SCHEMA_NAME
+    ).read_bytes():
+        differing.append(SCHEMA_NAME)
+    if _loader_graph_differs(cartoon_dir, subject_dir):
+        differing.append(GRAPH_NAME)
+    if _cartoon_manifest(cartoon_dir) != _cartoon_manifest(subject_dir):
+        differing.append(MANIFEST_NAME)
+    return differing
+
+
+@pytest.mark.spec("image-generation:cartoon:the-schema-equals-the-vivid-flows")
+def test_the_cartoon_schema_equals_the_vivid_flows(tmp_path: Path) -> None:
+    ours, subject = _pair(tmp_path, CARTOON, VIVID)
+    assert _cartoon_differences(ours, subject) == []
+
+    (ours / SCHEMA_NAME).write_text("{}\n")
+    assert _cartoon_differences(ours, subject) == [SCHEMA_NAME]
+
+
+@pytest.mark.spec("image-generation:cartoon:the-graph-differs-only-in-the-loader")
+def test_the_cartoon_graph_differs_only_in_the_loader(tmp_path: Path) -> None:
+    ours, subject = _pair(tmp_path, CARTOON, VIVID)
+    tracked = load_flow(CARTOON)
+    graph = tracked.graph()
+    loader = tracked.nodes["lora"]
+    assert _cartoon_differences(ours, subject) == []
+    assert graph[loader]["class_type"] == "LoraLoader"
+    assert graph[tracked.nodes["identity"]]["inputs"]["model"][0] == loader
+    assert graph[tracked.nodes["clip_skip"]]["inputs"]["clip"][0] == loader
+
+    graph[tracked.nodes["hires_sampler"]]["inputs"]["denoise"] = 0.5
+    (ours / GRAPH_NAME).write_text(json.dumps(graph, indent=2) + "\n")
+    assert _cartoon_differences(ours, subject) == [GRAPH_NAME]
+
+    graph = tracked.graph()
+    checkpoint = graph[loader]["inputs"]["model"]
+    graph[tracked.nodes["identity"]]["inputs"]["model"] = checkpoint
+    (ours / GRAPH_NAME).write_text(json.dumps(graph, indent=2) + "\n")
+    assert _cartoon_differences(ours, subject) == [GRAPH_NAME]
+
+
+@pytest.mark.spec("image-generation:cartoon:the-manifest-differs-only-in-its-style")
+def test_the_cartoon_manifest_differs_only_in_its_style(tmp_path: Path) -> None:
+    ours, subject = _pair(tmp_path, CARTOON, VIVID)
+    assert _cartoon_differences(ours, subject) == []
+    assert load_flow(CARTOON).dials["ip_weight"] == 0.9
+
+    document = json.loads((ours / MANIFEST_NAME).read_text())
+    document["dials"]["identity_cn_strength"] = 0.5
+    (ours / MANIFEST_NAME).write_text(json.dumps(document, indent=2) + "\n")
+    assert _cartoon_differences(ours, subject) == [MANIFEST_NAME]
+
+
+@pytest.mark.spec("image-generation:cartoon:its-one-model-names-a-civitai-file")
+def test_the_cartoon_flows_one_model_names_a_civitai_file() -> None:
+    tracked = load_flow(CARTOON)
+    choice = tracked.choice(None)
+    civitai = load_civitai_models()
+
+    assert tracked.choice_ids == ("sakimichan",)
+    assert choice.lora is not None
+    assert choice.lora.name == "Sakimi_Cartoon_Ill.safetensors"
+    assert choice.lora.strength == 0.6
+    assert civitai_dest(choice.lora.name, civitai) == f"loras/{choice.lora.name}"
+    assert _graph_disagrees(tracked) == []
+    assert _undeclared_choice_files(tracked) == []
 
 
 # --- an edit -------------------------------------------------------------------

@@ -11,7 +11,10 @@ import http.client
 import io
 import json
 import os
+import shutil
 import socket
+import subprocess
+import sys
 import threading
 import tomllib
 from collections.abc import Callable, Iterator, Mapping, Sequence
@@ -27,6 +30,7 @@ import pytest
 from isekai.boundary import gpu
 from isekai.boundary.comfy import ComfyClient, ComfyTransport, TransportFailure
 from isekai.foundation.artifacts import (
+    DRAFT_FILE,
     EDIT_FILE,
     RENDER_FILE,
     SESSION_ID,
@@ -34,15 +38,17 @@ from isekai.foundation.artifacts import (
     read,
     session_id,
 )
-from isekai.foundation.flow import Schema, load_flow
+from isekai.foundation.civitai import CivitaiFile, load_civitai_models
+from isekai.foundation.flow import Flow, Schema, load_flow
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import REPOSITORY, Run, approval_of, open_run
 from isekai.interface import render
 from isekai.interface.cli import _dispatch_argv, build_parser
+from isekai.interface.plan import Line, civitai_of
 from isekai.interface.wiring import Wiring
 from isekai.pipeline.caption import FakeReader
 from isekai.pipeline.generate import prepare
-from isekai.pipeline.review import approve, review
+from isekai.pipeline.review import approve, review, save_draft
 from isekai.pipeline.tagging import FakeTagger
 from isekai.shared.vocabulary import Vocabulary
 from tests.fakes import FAKE_SYSTEM, SESSION_IMAGE, FakeComfyClient
@@ -65,11 +71,12 @@ STATS = {"system": dict(FAKE_SYSTEM), "devices": []}
 
 @dataclass
 class FakeSession:
-    """What gpunit yields: the booted image and the forwarded port."""
+    """What gpunit yields: the booted image, the SSH argv and the forwarded port."""
 
     image: str = SESSION_IMAGE
     host: str = "203.0.113.7"
     local: int = LOCAL_PORT
+    ssh: tuple[str, ...] = ("ssh", "-p", "40022", "root@203.0.113.7")
 
     def port(self, remote: int) -> int:
         assert remote == render.PORT
@@ -85,6 +92,7 @@ class FakeOpen:
     closed: int = 0
     ended: BaseException | None = None
     limits: list[int] = field(default_factory=list)
+    environs: list[dict[str, str]] = field(default_factory=list)
 
     def __call__(
         self,
@@ -94,6 +102,7 @@ class FakeOpen:
         limit_s: int,
     ) -> AbstractContextManager[FakeSession]:
         self.limits.append(limit_s)
+        self.environs.append(dict(environ))
         return self._block()
 
     @contextmanager
@@ -123,6 +132,30 @@ class Calls:
 
     def rendered(self) -> list[list[str]]:
         return [line for line in self.lines if "--server" in line]
+
+
+@dataclass
+class Landings:
+    """An `ssh_run` stand-in: each argv and input, answered in turn, else landed.
+
+    `seen` is asked at each call, and its answers kept in `saw`.
+    """
+
+    answers: list[tuple[int, bytes]] = field(default_factory=list)
+    seen: Callable[[], object] | None = None
+    calls: list[tuple[list[str], bytes]] = field(default_factory=list)
+    saw: list[object] = field(default_factory=list)
+
+    def __call__(
+        self,
+        argv: list[str],
+        **options: Any,  # noqa: ANN401 -- `subprocess.run`'s
+    ) -> subprocess.CompletedProcess[bytes]:
+        self.calls.append((argv, options["input"]))
+        if self.seen is not None:
+            self.saw.append(self.seen())
+        code, out = self.answers.pop(0) if self.answers else (0, b"")
+        return subprocess.CompletedProcess(argv, code, out)
 
 
 def collection(root: Path, *ids: str, name: str = "b") -> Path:
@@ -168,6 +201,8 @@ def session(
         connect=lambda server: client or FakeComfyClient(),
         busy=lambda port: False,
         kill=lambda: None,
+        ssh_run=Landings(),
+        retry_s=0,
     )
     return render.run_session(
         argparse.Namespace(
@@ -633,15 +668,26 @@ def test_the_session_is_opened_on_the_repositorys_gpunit_toml_alone(
 
 
 def approved(
-    root: Path, schema: Schema, vocabulary: Vocabulary, name: str, held: str = "b"
+    root: Path,
+    schema: Schema,
+    vocabulary: Vocabulary,
+    name: str,
+    held: str = "b",
+    *,
+    offering: Flow | None = None,
+    model: str | None = None,
 ) -> Run:
+    """Return a run approved in `FLOW`, as `offering` defines it, naming `model`."""
     photo = root / f"{name}.jpg"
     photo.write_bytes(jpeg_bytes(1200, 900 + 8 * len(name)))
     made = open_run(photo, root / held / "runs")
     caption(made, FakeReader(prose="Brown hair, brown eyes."))
     sheet(made, schema, vocabulary)
-    review(made, FLOW)
-    approve(made, FLOW, schema, vocabulary)
+    draft = review(made, FLOW)
+    if model is not None and offering is not None and draft is not None:
+        fields = read(draft, DRAFT_FILE)["fields"]
+        save_draft(made, FLOW, fields, model=model, offered=offering.choice_ids)
+    approve(made, FLOW, schema, vocabulary, definition=offering)
     return made
 
 
@@ -1419,6 +1465,7 @@ TIMING = render.Timing(
     per_image_s=60,
     per_edit_s=30,
     models_s=360,
+    style_models_s=120,
     per_video_s=360,
     teardown_s=120,
     limit_factor=1.5,
@@ -1802,3 +1849,350 @@ def test_concurrent_starts_reserve_one_whole_record(
         render.Record(tmp_path, "20261024T091201Z", 1200, {FLOW: 2}).open()
     assert occupied.read_bytes() == previous
     assert list(tmp_path.glob("*.partial")) == []
+
+
+# --- the Civitai files a queue names --------------------------------------------
+
+CARTOON = "Sakimi_Cartoon_Ill.safetensors"
+CIVITAI_KEY = "sekret"
+
+
+def civitai_flows(root: Path) -> Path:
+    """Return a flows folder whose `FLOW` offers its own model, then a Civitai LoRA.
+
+    The second choice, `cartoon`, names `CARTOON`; the first names a LoRA no
+    Civitai entry declares.
+    """
+    flows = root / "flows"
+    shutil.copytree(load_flow(FLOW).path, flows / FLOW)
+    graph_path = flows / FLOW / "graph.json"
+    graph = json.loads(graph_path.read_text())
+    graph["36"] = {
+        "class_type": "LoraLoader",
+        "inputs": {
+            "lora_name": "own.safetensors",
+            "strength_model": 1.0,
+            "strength_clip": 1.0,
+            "model": ["1", 0],
+            "clip": ["1", 1],
+        },
+    }
+    graph_path.write_text(json.dumps(graph))
+    manifest = flows / FLOW / "flow.json"
+    document = json.loads(manifest.read_text())
+    document["nodes"]["lora"] = "36"
+    (own,) = document["model_choices"]
+    document["model_choices"] = [
+        {**own, "lora": {"name": "own.safetensors", "strength": 1.0}},
+        {
+            "id": "cartoon",
+            "label": "Cartoon",
+            "lora": {"name": CARTOON, "strength": 0.6},
+        },
+    ]
+    manifest.write_text(json.dumps(document))
+    return flows
+
+
+def cartoon_file() -> CivitaiFile:
+    """Return the Civitai manifest's entry for `CARTOON`."""
+    (found,) = [file for file in load_civitai_models() if file.dest.endswith(CARTOON)]
+    return found
+
+
+@dataclass
+class Asks:
+    """An `ask_link` stand-in: each file and key it is asked, and its answer."""
+
+    answer: Callable[[CivitaiFile], str] = lambda file: (
+        f"https://b2.civitai.com/{file.dest}?grant=g"
+    )
+    asked: list[tuple[str, str]] = field(default_factory=list)
+
+    def __call__(self, file: CivitaiFile, key: str) -> str:
+        self.asked.append((file.dest, key))
+        return self.answer(file)
+
+
+def queued_cartoon(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary, model: str | None
+) -> tuple[Path, Wiring]:
+    """Return a runs root of one run approving `model`, on the scratch flows."""
+    flows = civitai_flows(tmp_path)
+    approved(
+        tmp_path,
+        schema,
+        vocabulary,
+        "ada",
+        offering=load_flow(FLOW, flows),
+        model=model,
+    )
+    runs = tmp_path / "b" / "runs"
+    return runs, dataclasses.replace(wired(runs), flows_dir=flows)
+
+
+@pytest.mark.spec_exempt("structural: the files a queue's choices name")
+def test_civitai_a_queue_names_the_files_its_choices_need(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    flows = civitai_flows(tmp_path)
+    offering = load_flow(FLOW, flows)
+    own = approved(tmp_path, schema, vocabulary, "ada", offering=offering)
+    bea, cy = (
+        approved(tmp_path, schema, vocabulary, name, offering=offering, model="cartoon")
+        for name in ("bea", "cy")
+    )
+    runs = tmp_path / "b" / "runs"
+    wiring = dataclasses.replace(wired(runs), flows_dir=flows)
+
+    def line(*planned: tuple[str, int]) -> Line:
+        return Line(runs, FLOW, ("--flow", FLOW), ("--runs", str(runs)), planned)
+
+    both = [line((own.id, 1), (bea.id, 1)), line((cy.id, 2))]
+    assert civitai_of(both, wiring) == (cartoon_file(),)
+    assert civitai_of([line((own.id, 1))], wiring) == ()
+    assert civitai_of([line((bea.id, 0))], wiring) == ()
+    assert civitai_of([], wiring) == ()
+    # The tracked flow offers no Civitai file, so no approval of it is read.
+    assert civitai_of([line((bea.id, 1))], wired(runs)) == ()
+
+
+@pytest.mark.spec("cli:render-civitai:the-key-reaches-no-session-and-no-log")
+def test_civitai_the_key_reaches_no_session_and_no_log(
+    tmp_path: Path,
+    schema: Schema,
+    vocabulary: Vocabulary,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    runs, wiring = queued_cartoon(tmp_path, schema, vocabulary, "cartoon")
+    opener, asks = FakeOpen(), Asks()
+    environ = {"CIVITAI_API_KEY": CIVITAI_KEY, "RUNPOD_API_KEY": "runpod"}
+
+    status = session(
+        runs, f"{FLOW}=1", opener=opener, wiring=wiring, environ=environ, ask_link=asks
+    )
+
+    assert status == 0, log(runs)
+    assert asks.asked == [(cartoon_file().dest, CIVITAI_KEY)]
+    assert opener.environs == [{"RUNPOD_API_KEY": "runpod"}]
+    # The log tees every line the session says, on either stream.
+    assert "session limit" in log(runs)
+    assert CIVITAI_KEY not in log(runs)
+    assert CIVITAI_KEY not in json.dumps(records(runs))
+    # gpunit's own verbs are handed the environment less the key too.
+    started = subprocess.Popen
+    handed: list[Mapping[str, str]] = []
+
+    def recorded(argv: list[str], **kwargs: Any) -> subprocess.Popen[str]:  # noqa: ANN401 -- Popen's
+        handed.append(kwargs["env"])
+        return started([sys.executable, "-c", ""], **kwargs)
+
+    monkeypatch.setenv("CIVITAI_API_KEY", CIVITAI_KEY)
+    monkeypatch.setattr(gpu.subprocess, "Popen", recorded)
+    assert gpu.run_gpunit(["status"], lambda line: None).code == 0
+    # By name alone, so a failure prints no value of this machine's environment.
+    (names,) = [sorted(env) for env in handed]
+    assert "CIVITAI_API_KEY" not in names
+    assert "PATH" in names
+
+
+@pytest.mark.spec("cli:render-civitai:a-queue-naming-a-civitai-file-needs-the-key")
+@pytest.mark.parametrize(
+    "environ", [{}, {"CIVITAI_API_KEY": ""}], ids=["absent", "empty"]
+)
+def test_civitai_a_queue_naming_a_file_needs_the_key(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary, environ: dict[str, str]
+) -> None:
+    runs, wiring = queued_cartoon(tmp_path, schema, vocabulary, "cartoon")
+    opener, asks = FakeOpen(), Asks()
+
+    status = session(
+        runs, f"{FLOW}=1", opener=opener, wiring=wiring, environ=environ, ask_link=asks
+    )
+
+    assert status == 1
+    assert (opener.opened, asks.asked, records(runs)) == (0, [], [])
+    refused = log(runs)
+    assert f"refused: {cartoon_file().dest}" in refused
+    assert "CIVITAI_API_KEY" in refused
+
+
+@pytest.mark.spec("cli:render-civitai:a-refused-link-ends-the-session-before-renting")
+def test_civitai_a_refused_link_ends_the_session_before_renting(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    runs, wiring = queued_cartoon(tmp_path, schema, vocabulary, "cartoon")
+    opener = FakeOpen()
+
+    def refuse(file: CivitaiFile) -> str:
+        raise Refusal(f"Civitai no longer offers {file.dest} (status 404)")
+
+    asks = Asks(answer=refuse)
+    environ = {"CIVITAI_API_KEY": CIVITAI_KEY}
+
+    status = session(
+        runs, f"{FLOW}=1", opener=opener, wiring=wiring, environ=environ, ask_link=asks
+    )
+
+    assert status == 1
+    assert (opener.opened, records(runs)) == (0, [])
+    assert asks.asked == [(cartoon_file().dest, CIVITAI_KEY)]
+    assert f"refused: Civitai no longer offers {cartoon_file().dest}" in log(runs)
+
+
+@pytest.mark.spec("cli:render-civitai:a-queue-naming-no-civitai-file-asks-nothing")
+def test_civitai_a_queue_naming_no_file_asks_nothing(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    runs, wiring = queued_cartoon(tmp_path, schema, vocabulary, None)
+    opener = FakeOpen()
+
+    def unasked(file: CivitaiFile) -> str:
+        raise AssertionError(f"Civitai was asked for {file.dest}")
+
+    landings = Landings()
+    status = session(
+        runs,
+        f"{FLOW}=1",
+        opener=opener,
+        wiring=wiring,
+        environ={},
+        ask_link=Asks(unasked),
+        ssh_run=landings,
+    )
+
+    assert status == 0, log(runs)
+    assert opener.opened == 1
+    assert landings.calls == []
+    (record,) = records(runs)
+    assert record["outcome"] == "done"
+
+
+KEYED = {"CIVITAI_API_KEY": CIVITAI_KEY}
+
+
+@pytest.mark.spec("cli:render-civitai:the-files-land-before-the-first-render")
+def test_civitai_the_files_land_before_the_first_render(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    runs, wiring = queued_cartoon(tmp_path, schema, vocabulary, "cartoon")
+    opener, calls = FakeOpen(), Calls()
+
+    def seen() -> object:
+        steps = records(runs)[0]["steps"]
+        return opener.opened, len(calls.rendered()), steps
+
+    landings = Landings(seen=seen)
+
+    status = session(
+        runs,
+        f"{FLOW}=1",
+        generate=calls,
+        opener=opener,
+        wiring=wiring,
+        environ=KEYED,
+        ask_link=Asks(),
+        ssh_run=landings,
+    )
+
+    assert status == 0, log(runs)
+    # Once the endpoint answered, which steps the pod ready, and before any render.
+    assert landings.saw == [(1, 0, {"pod": "ready"})]
+    assert len(calls.rendered()) == 1
+    ((argv, _),) = landings.calls
+    ssh = FakeSession().ssh
+    assert argv[0] == ssh[0]
+    assert argv[-1] == gpu.CIVITAI_COMMAND
+
+
+@pytest.mark.spec("cli:render-civitai:the-files-land-before-the-first-render")
+def test_civitai_a_landing_that_fails_ends_the_session_with_nothing_rendered(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    runs, wiring = queued_cartoon(tmp_path, schema, vocabulary, "cartoon")
+    opener, calls = FakeOpen(), Calls()
+    refused = f"{cartoon_file().dest}: refused: URLError\n".encode()
+    landings = Landings([(1, refused)] * gpu.LAND_TRIES)
+
+    status = session(
+        runs,
+        f"{FLOW}=1",
+        generate=calls,
+        opener=opener,
+        wiring=wiring,
+        environ=KEYED,
+        ask_link=Asks(),
+        ssh_run=landings,
+    )
+
+    assert status == 1
+    assert len(landings.calls) == gpu.LAND_TRIES
+    assert calls.rendered() == []
+    assert (opener.opened, opener.closed) == (1, 1)
+    assert isinstance(opener.ended, Refusal)
+    (record,) = records(runs)
+    assert (record["outcome"], record["steps"]["teardown"]) == ("failed", "done")
+    said = log(runs)
+    assert (
+        f"refused: the Civitai files did not land on the pod in {gpu.LAND_TRIES}"
+        in said
+    )
+    assert "nothing rendered; render again, which asks for new links" in said
+    assert "b2.civitai.com" not in said
+
+
+@pytest.mark.spec("model-provisioning:landing:the-pod-is-sent-links-and-never-the-key")
+def test_civitai_the_landing_argv_and_input_hold_no_key(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    runs, wiring = queued_cartoon(tmp_path, schema, vocabulary, "cartoon")
+    asks, landings = Asks(), Landings()
+
+    status = session(
+        runs,
+        f"{FLOW}=1",
+        wiring=wiring,
+        environ=KEYED | {"RUNPOD_API_KEY": "runpod"},
+        ask_link=asks,
+        ssh_run=landings,
+    )
+
+    assert status == 0, log(runs)
+    ((argv, sent),) = landings.calls
+    link = asks.answer(cartoon_file())
+    text = sent.decode()
+    assert CIVITAI_KEY not in " ".join(argv)
+    assert CIVITAI_KEY not in text
+    assert link not in " ".join(argv)
+    assert link in text
+    assert text.startswith('ROOT = "/opt/ComfyUI/models"\n')
+    assert CIVITAI_KEY not in log(runs)
+
+
+@pytest.mark.spec(
+    "cli:render-limit:the-landing-is-in-the-estimate-when-a-choice-names-a-civitai-file"
+)
+def test_civitai_the_landing_is_in_the_estimate_when_a_choice_names_a_file(
+    tmp_path: Path, schema: Schema, vocabulary: Vocabulary
+) -> None:
+    keyed = gpu.Seams(environ=KEYED)
+    queued: dict[str | None, tuple[Path, Wiring]] = {}
+    for model in ("cartoon", None):
+        root = tmp_path / str(model)
+        root.mkdir()
+        queued[model] = queued_cartoon(root, schema, vocabulary, model)
+    cartoon, plain = (
+        render.quote([runs], dataclasses.replace(wiring, session=keyed))
+        for runs, wiring in queued.values()
+    )
+    timing = render.load_timing()
+
+    assert cartoon.estimate.seconds == plain.estimate.seconds + timing.style_models_s
+    assert (cartoon.landing_s, plain.landing_s) == (timing.style_models_s, 0.0)
+    assert plain.estimate.limit_s > render.FLOOR_S
+    # The session takes the quote's estimate, the landing with it.
+    runs, wiring = queued["cartoon"]
+    opener = FakeOpen()
+    status = session(runs, opener=opener, wiring=wiring, environ=KEYED, ask_link=Asks())
+    assert status == 0, log(runs)
+    assert opener.limits == [cartoon.estimate.limit_s]

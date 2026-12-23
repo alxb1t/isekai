@@ -10,6 +10,7 @@ guardrails; a link here names the decision in force.
 |---|---|---|
 | The photographs and the likeness in them | every run copies one, and a render is of that person | ignored roots ([D18](docs/decisions.md#d18--runs-stay-out-of-what-git-tracks)), a source with no metadata ([D43](docs/decisions.md#d43--a-source-holds-pixels-and-orientation-only)) |
 | `.env` and the RunPod key | the key can create and delete what bills | `.env` is gitignored; `.env.example` declares shape alone |
+| The Civitai key | it reads what the account may download | `.env` is gitignored; the key stays on this machine, is stripped from the environment handed to gpunit, and only a link for one file crosses to the pod ([D80](docs/decisions.md#d80--a-civitai-file-lands-at-session-time-by-a-link-that-grants-one-file)) |
 | The money a pod or a volume bills | the GPU and its volume are what costs here, for the render and for the video | a quoted limit and price ([D26](docs/decisions.md#d26--renders-run-on-a-rented-gpu)), the session's bounds ([D36](docs/decisions.md#d36--a-render-session-is-isekai-render)), a person's go |
 | `main` | a release lands there, and the public repository is what is read | the gate, and a ruleset refusing a force-push and a deletion |
 
@@ -19,7 +20,7 @@ guardrails; a link here names the decision in force.
  this machine ───── SSH tunnel ─────▶ rented pod ◀── its host's operator
   │  photographs · .env                memory holds photograph and render
   ├─ loopback ─▶ Ollama · review UI
-  └─ fetches ──▶ npm · PyPI · weight mirrors · GHCR
+  └─ fetches ──▶ npm · PyPI · weight mirrors · Civitai · GHCR
 ```
 
 - **This machine and the pod.** A photograph crosses to be rendered, as its pixels and orientation. The tunnel checks
@@ -28,6 +29,11 @@ guardrails; a link here names the decision in force.
   its metadata stripped, and its prompt. The video's model manifest goes over the session's SSH to the image's own
   fetcher, which verifies each file it lands; the lines the pod writes back are printed with their printable
   characters alone. The video pod and its volume are apart from the render's.
+- **This machine, Civitai and the pod.** A render whose choice names a Civitai file has this machine ask Civitai for
+  a link with the key, and take the redirect's address without following it: the link grants that one file and holds
+  no key. The links go over the session's SSH, and the pod fetches each file from Civitai's storage and keeps it only
+  under its pinned digest. A link is a grant for one file, so whoever holds it, the pod's operator included, can
+  read that file and nothing more ([D80](docs/decisions.md#d80--a-civitai-file-lands-at-session-time-by-a-link-that-grants-one-file)).
 - **The pod's bytes and `ffmpeg`.** A clip is a rented machine's bytes, and this machine's `ffmpeg` decodes it. It is
   read as an MP4 file over the `file` protocol alone: its form is never guessed, since a guessed form can name other
   files on this machine. A flaw in the decoder itself is the installed `ffmpeg`'s.
@@ -46,7 +52,9 @@ guardrails; a link here names the decision in force.
 - **A worker's reach.** A coding agent runs in a worktree that holds tracked files and what `make setup` fetched. The
   primary checkout beside it holds `.env`, `.inputs/` and `.data/`. A worker spends nothing without a phase marked
   metered or a person's go, and commits no secret, pod id or real path.
-- **`isekai render` and `gpunit`.** The one act that makes a pod, and it hands `.env` to gpunit. Free work runs first.
+- **`isekai render` and `gpunit`.** The one act that makes a pod, and it hands `.env` to gpunit without the Civitai key. Free work runs first, and it
+  holds the ask for each link a queued choice needs, so a missing key or a withdrawn file refuses before anything is
+  rented.
   The app's Render runs it as a child after its quote ([D4](docs/decisions.md#d4--the-ui-runs-stages-only-as-the-clis-children)).
   `render --videos` makes the video pod from `video/gpunit.toml`; the app starts it in its video slot, after the video
   dialog's quote.

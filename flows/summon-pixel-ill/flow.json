@@ -41,7 +41,8 @@
     "clip_skip": "23",
     "checkpoint": "1",
     "grid_down": "36",
-    "grid_up": "37"
+    "grid_up": "37",
+    "lora": "38"
   },
   "models": [
     {
@@ -55,6 +56,10 @@
     {
       "dest": "checkpoints/novaPixelsXL_v30.safetensors",
       "sha256": "7ad23f0e280df8acd756c4252858e4ff8eee5e64e0112cb7119c0666355fa144"
+    },
+    {
+      "dest": "checkpoints/waiIllustriousSDXL_v170.safetensors",
+      "sha256": "f116b0c78ff441467b0cdc8f1936e1ed18ea31e9997c7b132b1b8db533f0bd04"
     },
     {
       "dest": "controlnet/instantid/diffusion_pytorch_model.safetensors",
@@ -87,6 +92,10 @@
     {
       "dest": "instantid/ip-adapter.bin",
       "sha256": "02b3618e36d803784166660520098089a81388e61a93ef8002aa79a5b1c546e1"
+    },
+    {
+      "dest": "loras/new_pixel_core-ILL.safetensors",
+      "sha256": "228813350da10758a0ad3909bdff315de17e7d903148a1ce2f8c54fdb925ed17"
     }
   ],
   "model_choices": [
@@ -94,6 +103,24 @@
       "id": "nova",
       "label": "Nova Pixels XL v3",
       "checkpoint": "novaPixelsXL_v30.safetensors"
+    },
+    {
+      "id": "core",
+      "label": "New Pixel Core",
+      "checkpoint": "waiIllustriousSDXL_v170.safetensors",
+      "lora": {
+        "name": "new_pixel_core-ILL.safetensors",
+        "strength": 0.8
+      },
+      "prompt": {
+        "prefix": "masterpiece, best quality, amazing quality, newest",
+        "trailer": "newpixelcore, pixel, many details, pixel art",
+        "negative": "bad quality, worst quality, sketch, lens flare, light particles, dust, realistic, photorealistic, 3d, semi-realistic, monochrome, greyscale, muted color, anime screencap, blurry, jpeg artifacts"
+      },
+      "dials": {
+        "grid_cell": 4,
+        "grid_method": "nearest-exact"
+      }
     }
   ],
   "draft": {

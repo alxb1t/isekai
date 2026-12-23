@@ -449,7 +449,8 @@ is this flag ([D3](../../../docs/decisions.md#d3--the-hand-path-stays)).
 
 The system SHALL bound a render session by a limit: the one `--limit` names, or else one boot plus the images it will
 render, of every collection it names, each at the median duration of that flow's last recorded renders in that
-collection or the configured time per image, whichever is higher, plus teardown, times the configured factor,
+collection or the configured time per image, whichever is higher, plus the configured time to land the Civitai files a
+queued render's choice names when one does, plus teardown, times the configured factor,
 and never below the pod's provisioning hold plus five minutes. It SHALL refuse a limit above the ceiling `gpunit.toml`
 names, and SHALL give the same estimate the surface quotes.
 
@@ -525,6 +526,13 @@ first's source instead, which renders the same seeds.
 - **WHEN** a session's line holds a source request whose source is the flow of another source request
 - **THEN** the invocation is refused naming both requests and the source request that renders the same seeds
 - **AND** no session is opened
+
+#### Scenario: the landing of Civitai files is in the estimate when a choice names one
+- **Key:** `cli:render-limit:the-landing-is-in-the-estimate-when-a-choice-names-a-civitai-file`
+- **Layers:** unit
+- **WHEN** the limit is estimated for a queue holding a render whose choice names a Civitai file, and for one
+  holding none
+- **THEN** the first estimate is the second's plus the configured time to land the files
 
 ### Requirement: A render session reports its steps as JSON lines when asked
 
@@ -1019,3 +1027,55 @@ prepare r1/summon r2/summon r2/conjure
 - **WHEN** a cell names a flow that is not tracked, holds no `/`, or names no run under the runs root
 - **THEN** the invocation is refused, naming the flows that are tracked for a flow that is not, and the cell otherwise
 - **AND** no run is opened and nothing is written
+
+### Requirement: A render whose choice names a Civitai file is refused before anything is rented when its key or its link is lacking
+
+The system SHALL, before it opens a session, read the choice each queued render's approval names and, for a choice
+naming a Civitai file, require the key `CIVITAI_API_KEY` names and ask for the file's link, refusing with nothing rented
+when the key is absent or a link is refused; SHALL ask Civitai nothing and need no key for a queue naming no such file;
+and SHALL land the files once the endpoint answers and before the first render, ending the session when they do
+not land.
+
+```
+free pass ─▶ choices read ─▶ key ─▶ links asked ─▶ pod ─▶ endpoint answers ─▶ files land ─▶ renders ─▶ teardown
+```
+
+A key or a withdrawn file found after the pod is made has cost a boot, so both are found in the free pass
+([D36](../../../docs/decisions.md#d36--a-render-session-is-isekai-render),
+[D80](../../../docs/decisions.md#d80--a-civitai-file-lands-at-session-time-by-a-link-that-grants-one-file)). The key is
+read where the session reads its environment, and gpunit is handed none of it.
+
+#### Scenario: a queue naming a Civitai file needs the key
+- **Key:** `cli:render-civitai:a-queue-naming-a-civitai-file-needs-the-key`
+- **Layers:** unit
+- **WHEN** a queue holds a render whose choice names a Civitai file and the environment holds no key
+- **THEN** the session is refused naming the file and the key's name
+- **AND** no session is opened
+
+#### Scenario: a refused link ends the session before renting
+- **Key:** `cli:render-civitai:a-refused-link-ends-the-session-before-renting`
+- **Layers:** unit
+- **WHEN** Civitai refuses the link of a file a queued choice names
+- **THEN** the session is refused naming the file
+- **AND** no session is opened
+
+#### Scenario: a queue naming no Civitai file asks nothing
+- **Key:** `cli:render-civitai:a-queue-naming-no-civitai-file-asks-nothing`
+- **Layers:** unit
+- **WHEN** no queued render's choice names a Civitai file and the environment holds no key
+- **THEN** Civitai is not asked
+- **AND** the session opens as it did
+
+#### Scenario: the files land before the first render
+- **Key:** `cli:render-civitai:the-files-land-before-the-first-render`
+- **Layers:** unit
+- **WHEN** a session renders a choice that names a Civitai file
+- **THEN** the files land after the endpoint answers and before the first render
+- **AND** a landing that fails ends the session with nothing rendered and the pod torn down
+
+#### Scenario: the key reaches no session and no log
+- **Key:** `cli:render-civitai:the-key-reaches-no-session-and-no-log`
+- **Layers:** unit
+- **WHEN** a session runs with the key in its environment
+- **THEN** the environment handed to gpunit's session holds no key
+- **AND** no line the session says holds it

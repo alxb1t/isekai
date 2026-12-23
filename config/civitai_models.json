@@ -1,0 +1,19 @@
+{
+  "manifest_version": 1,
+  "entries": [
+    {
+      "dest": "loras/Sakimi_Cartoon_Ill.safetensors",
+      "sha256": "870c0c50ab576275ade22bcaa5bb04ad655c0b6e45bce9f575d262edb0e8d212",
+      "bytes": 228454596,
+      "version": 1549429,
+      "file": 1449228
+    },
+    {
+      "dest": "loras/new_pixel_core-ILL.safetensors",
+      "sha256": "228813350da10758a0ad3909bdff315de17e7d903148a1ce2f8c54fdb925ed17",
+      "bytes": 228461428,
+      "version": 2392525,
+      "file": 2282688
+    }
+  ]
+}

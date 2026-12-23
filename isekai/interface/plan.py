@@ -1,4 +1,4 @@
-"""The plan of a session: its timing, its estimate and a render's pending edits.
+"""A session's plan: its timing, its estimate, its pending edits, its Civitai files.
 
 It reads folders and config, never a process, and never imports `render.py`, which
 imports it.
@@ -14,6 +14,7 @@ from pathlib import Path
 
 from isekai.boundary.pod_start import HOLD_SECONDS
 from isekai.foundation.artifacts import VIDEO_FILE, SessionPlan, read
+from isekai.foundation.civitai import CivitaiFile, civitai_files_of, load_civitai_models
 from isekai.foundation.flow import Flow, load_flow, tracked_flows
 from isekai.foundation.refusal import Refusal
 from isekai.foundation.run import (
@@ -29,7 +30,7 @@ from isekai.foundation.run import (
 )
 from isekai.interface.wiring import Wiring
 from isekai.pipeline.edit import duration_of, pending, records
-from isekai.pipeline.generate import duration, shortfall
+from isekai.pipeline.generate import duration, queued_choice, shortfall
 from isekai.pipeline.video import SEGMENT, seconds_of, videos_of
 
 # A session's figures, and the least time an image is quoted at (D26).
@@ -45,14 +46,15 @@ class Timing:
     """`config/render.json`: the figures, and the least time an image is quoted at.
 
     Seconds for the boot, an image, an edit, a video session's landing of its
-    models, a video and the teardown; the limit's factor over the estimate; and the
-    volume's rate per hour.
+    models, a render session's landing of its Civitai files, a video and the
+    teardown; the limit's factor over the estimate; and the volume's rate per hour.
     """
 
     boot_s: float
     per_image_s: float
     per_edit_s: float
     models_s: float
+    style_models_s: float
     per_video_s: float
     teardown_s: float
     limit_factor: float
@@ -135,6 +137,8 @@ def estimate[K, E](
     ceiling_s: int,
     edits: Mapping[E, int] | None = None,
     edit_recorded: Mapping[E, Sequence[float]] | None = None,
+    *,
+    landing_s: float = 0.0,
 ) -> Estimate:
     """Return a session's estimate and its limit, both in seconds.
 
@@ -142,11 +146,11 @@ def estimate[K, E](
     `edit_recorded` share another: a collection. The limit is the estimate times the
     factor, at least `FLOOR_S` and at most `ceiling_s`. Each key's images take its
     recorded median or `per_image_s`, whichever is higher, and its edits the same
-    with `per_edit_s`.
+    with `per_edit_s`; `landing_s` is added with the boot.
     e.g. 4 images at a recorded median of 90 s, per image 95, boot 480,
          teardown 120, factor 1.5 -> Estimate(980.0, 1470, False)
     """
-    seconds = timing.boot_s + timing.teardown_s
+    seconds = timing.boot_s + landing_s + timing.teardown_s
     for key, count in images.items():
         median = statistics.median(recorded.get(key) or [timing.per_image_s])
         seconds += count * max(median, timing.per_image_s)
@@ -223,12 +227,14 @@ def estimated(
     timing: Timing,
     ceiling_s: int,
     edits: Mapping[Path, int] | None = None,
+    landing: bool = False,
 ) -> Estimate:
     """Return one session's estimate for every collection's images in `work`.
 
-    One boot and one teardown; each collection's images at its own recorded
-    durations, and its pending edits, `edits` by runs root, at its own recorded
-    edit durations. The quote and the session both take it here, so the two cannot
+    One boot and one teardown, and `style_models_s` with the boot when `landing`
+    lands Civitai files; each collection's images at its own recorded durations,
+    and its pending edits, `edits` by runs root, at its own recorded edit
+    durations. The quote and the session both take it here, so the two cannot
     disagree.
     """
     images = {(runs, flow): n for runs, _, found in work for flow, n in found.items()}
@@ -241,7 +247,10 @@ def estimated(
     edit_recorded = {
         runs: recent_edits(runs, held.get(runs, [])) for runs in edits or {}
     }
-    return estimate(images, recorded, timing, ceiling_s, edits, edit_recorded)
+    landing_s = timing.style_models_s if landing else 0.0
+    return estimate(
+        images, recorded, timing, ceiling_s, edits, edit_recorded, landing_s=landing_s
+    )
 
 
 @dataclass(frozen=True)
@@ -394,6 +403,33 @@ def short(
     return Short(lines, wanted, left_out, refused)
 
 
+def civitai_of(lines: Sequence[Line], wired: Wiring) -> tuple[CivitaiFile, ...]:
+    """Return the Civitai files the choices `lines` render name, each once, in order.
+
+    Each run a line plans images for is read for its approval's choice, as the
+    render reads it; a flow none of whose choices names a Civitai file reads none.
+    e.g. a line whose approval picks a choice naming `a.safetensors`
+         -> (CivitaiFile("loras/a.safetensors", …),)
+    """
+    if not lines:
+        return ()
+    declared = load_civitai_models()
+    loaded: dict[str, Flow] = {}
+    found: dict[str, CivitaiFile] = {}
+    for line in lines:
+        if line.flow not in loaded:
+            loaded[line.flow] = load_flow(line.flow, wired.flows_dir)
+        flow = loaded[line.flow]
+        if not any(civitai_files_of(each, declared) for each in flow.model_choices):
+            continue
+        for run_id, images in line.planned:
+            if images:
+                choice = queued_choice(Run(run_id, line.runs / run_id), flow)
+                for file in civitai_files_of(choice, declared):
+                    found.setdefault(file.dest, file)
+    return tuple(found.values())
+
+
 def _unready(run: Run, flow: str) -> str:
     """Return why `flow` is not approved in `run`, as the dialog names it."""
     if current_draft(run.directory(flow, REVIEW)) is not None:
@@ -419,6 +455,10 @@ class Quote:
     about: float
     at_most: float
     keep_open: float
+    # Seconds the estimate holds to land Civitai files, with the boot.
+    landing_s: float = 0.0
+    # Why a queue naming a Civitai file cannot render with no key, else None.
+    unkeyed: str | None = None
 
     @property
     def images(self) -> int:
@@ -434,15 +474,17 @@ class Quote:
     def blocked(self) -> str | None:
         """Return why nothing would render, or None while the session may start.
 
-        A refused count first, then no image short and no bake queued, then an
-        estimate whose limit would pass the ceiling: the session would end before
-        its work.
+        A refused count first, then no image short and no bake queued, then a
+        Civitai file with no key, then an estimate whose limit would pass the
+        ceiling: the session would end before its work.
         """
         refused = (found.blocked for found in self.shorts.values() if found.refused)
         if (first := next(refused, None)) is not None:
             return first
         if not self.images and not self.bakes:
             return NOTHING_SHORT
+        if self.unkeyed is not None:
+            return self.unkeyed
         if self.estimate.capped:
             return (
                 f"The estimate passes gpunit.toml's ceiling of {self.ceiling_s}s; "
