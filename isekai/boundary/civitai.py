@@ -22,6 +22,7 @@ from isekai.foundation.refusal import Refusal
 # The environment variable the key is read from, on this machine alone.
 KEY_NAME = "CIVITAI_API_KEY"
 DOWNLOAD = "https://civitai.com/api/download/models/{version}"
+# The client both requests name: Civitai's storage refuses the standard library's own.
 CLIENT = "isekai"
 ASK_S = 30.0
 # A link the pod reads as one line: none of these, and no control character.
@@ -128,8 +129,8 @@ def unkeyed(dests: Sequence[str]) -> str:
 # Where the pod's ComfyUI reads its models; a test lands in a scratch folder instead.
 MODELS_ROOT = "/opt/ComfyUI/models"
 
-# Run by the pod's Python after `ROOT` and `FILES`, with the standard library alone.
-# It prints a file's destination and never its link (D80).
+# Run by the pod's Python after `ROOT`, `FILES` and `CLIENT`, with the standard
+# library alone. It prints a file's destination and never its link (D80).
 LANDING_SCRIPT = """
 import hashlib
 import os
@@ -154,7 +155,8 @@ def held(place, sha256, size):
 
 def fetched(link, partial, sha256, size):
     hashed, read = hashlib.sha256(), 0
-    with urllib.request.urlopen(link, timeout=60) as answer:
+    named = urllib.request.Request(link, headers={"User-Agent": CLIENT})
+    with urllib.request.urlopen(named, timeout=60) as answer:
         with open(partial, "wb") as out:
             for block in iter(lambda: answer.read(CHUNK), b""):
                 hashed.update(block)
@@ -194,15 +196,18 @@ for dest, sha256, size, link in FILES:
 
 
 def landing_input(root: str, rows: Sequence[tuple[CivitaiFile, str]]) -> str:
-    """Return the pod's standard input: `ROOT`, `FILES` a line a file, then the script.
+    """Return the pod's standard input: `ROOT`, `FILES`, `CLIENT`, then the script.
 
+    `FILES` holds a line a file.
     A JSON string or whole number is a Python literal, so the script needs no parser.
+    `CLIENT` is the name the script's requests carry, the one `ask_link` sends.
     e.g. ("/opt/ComfyUI/models", [(file, link)]) -> 'ROOT = "/opt/ComfyUI/models"',
-         'FILES = [', '  ["loras/a.safetensors", "<sha256>", 10, "<link>"],', ']', …
+         'FILES = [', '  ["loras/a.safetensors", "<sha256>", 10, "<link>"],', ']',
+         'CLIENT = "isekai"', …
     """
     lines = [f"ROOT = {json.dumps(root)}", "FILES = ["]
     lines += [
         f"  {json.dumps([file.dest, file.sha256, file.bytes, link])},"
         for file, link in rows
     ]
-    return "\n".join([*lines, "]", LANDING_SCRIPT])
+    return "\n".join([*lines, "]", f"CLIENT = {json.dumps(CLIENT)}", LANDING_SCRIPT])

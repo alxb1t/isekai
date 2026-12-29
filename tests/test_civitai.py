@@ -16,6 +16,7 @@ from typing import Any
 import pytest
 
 from isekai.boundary.civitai import (
+    CLIENT,
     MODELS_ROOT,
     OPENER,
     NoRedirect,
@@ -490,6 +491,57 @@ def test_a_digest_that_does_not_match_lands_nothing(
     assert link not in done.stdout + done.stderr
     assert not (root / file.dest).exists()
     assert list((root / "loras").iterdir()) == []
+
+
+# Civitai's storage on the pod's side of the script: a scheme of its own, which
+# serves `WEIGHTS` to a request naming the client and answers any other with 403.
+STORAGE = f"""
+import io
+import urllib.error
+import urllib.request
+import urllib.response
+
+
+class Storage(urllib.request.BaseHandler):
+    def storage_open(self, request):
+        if request.get_header("User-agent") != {CLIENT!r}:
+            raise urllib.error.HTTPError(request.full_url, 403, "Forbidden", None, None)
+        return urllib.response.addinfourl(
+            io.BytesIO({WEIGHTS!r}), {{}}, request.full_url, 200
+        )
+
+
+urllib.request.install_opener(urllib.request.build_opener(Storage))
+"""
+
+
+@pytest.mark.spec("model-provisioning:landing:the-download-names-its-client")
+def test_the_download_names_its_client(tmp_path: Path) -> None:
+    root = tmp_path / "models"
+    root.mkdir()
+    link = "storage://b2.example/a.safetensors"
+    # The pod's Python runs the input from its top, so the storage stands first.
+    sent = STORAGE + landing_input(str(root), [(LANDED, link)])
+
+    done = subprocess.run(
+        [sys.executable, "-I", "-"],
+        input=sent,
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=tmp_path,
+        timeout=60,
+    )
+
+    # A request naming no client is the standard library's own, which Civitai's
+    # storage refuses: the landing would end as `refused: HTTPError`, exit 1.
+    assert (done.returncode, done.stdout, done.stderr) == (
+        0,
+        f"{LANDED.dest}: landed\n",
+        "",
+    )
+    assert (root / LANDED.dest).read_bytes() == WEIGHTS
+    assert f"\nCLIENT = {json.dumps(CLIENT)}\n" in sent
 
 
 # --- the landing: sent over the session's SSH -----------------------------------
