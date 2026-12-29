@@ -1,0 +1,58 @@
+{
+  "change": "0217-civitai-client",
+  "version": "v0.99.1",
+  "base": "f1f7075d",
+  "analyzed": "0dc93189",
+  "measured_on": "local",
+  "collected_at": "2026-12-29T19:47:23+02:00",
+  "mf_version": "v0.152.1",
+  "executor": "unidentified",
+  "model": "unidentified",
+  "values": {
+    "tests-unit": {
+      "value": 3165
+    },
+    "tests-browser": {
+      "value": 23
+    },
+    "gate-seconds": {
+      "value": 101
+    },
+    "open-backlog-cards": {
+      "value": 21
+    },
+    "commits-without-trailer": {
+      "value": 0
+    },
+    "minions-files-tracked": {
+      "value": 0
+    },
+    "amends": {
+      "value": 0
+    },
+    "broken-references": {
+      "value": 0
+    },
+    "diff-lines": {
+      "value": 403
+    },
+    "diff-files": {
+      "value": 10
+    },
+    "phases": {
+      "value": 1
+    },
+    "shared-reading-set": {
+      "value": 20805
+    },
+    "pinned-flows": {
+      "value": 9
+    },
+    "living-scenarios": {
+      "value": 1373
+    },
+    "decisions": {
+      "value": 81
+    }
+  }
+}

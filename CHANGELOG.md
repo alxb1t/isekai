@@ -10,6 +10,14 @@ its new digest.
 
 ## [Unreleased]
 
+## [0.99.1] - 2026-12-29
+
+Gate: local 1m41s · CI 3m34s (build-image at 7cf7fdf) · 0.99.0: local 3m48s · CI not read under mf-ship
+
+- A Civitai file's download on the pod names its client, as this machine's ask does: Civitai's storage refused
+  the unnamed request, so `summon-cartoon-ill` and the pixel flow's `core` model ended their session with nothing
+  rendered (0217 D1, D2).
+
 ## [0.99.0] - 2026-12-23
 
 Gate: local 3m48s · CI not read under mf-ship · 0.98.0: local 1m37s · CI not read under mf-ship
