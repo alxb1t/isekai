@@ -718,3 +718,10 @@ login page is refused before a pod is rented.
 - **WHEN** the pod writes a line holding control characters or a link
 - **THEN** the line is said with its printable characters alone
 - **AND** the link in it is said as `<link>`
+
+#### Scenario: the download names its client
+- **Key:** `model-provisioning:landing:the-download-names-its-client`
+- **Layers:** unit
+- **WHEN** the script downloads a file from a storage that refuses a request naming no client of its own
+- **THEN** the request carries the client name this machine's ask sends
+- **AND** the file is landed

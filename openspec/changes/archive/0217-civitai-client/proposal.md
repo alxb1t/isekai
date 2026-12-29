@@ -1,5 +1,6 @@
 ---
 bump: patch
+version: v0.99.1
 after: []
 ---
 
